@@ -1,0 +1,44 @@
+name: Integration mobile Sell focused acceptance
+
+on:
+  push:
+    branches:
+      - dev/hourly-integration
+    paths:
+      - .github/workflows/integration-mobile-sell-acceptance.yml
+      - index.html
+      - playwright.v1-mobile-sell.config.cjs
+      - tests/e2e/v1-mobile-sell-acceptance.spec.js
+      - scripts/build-staging.cjs
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  local-mobile-sell:
+    if: github.ref == 'refs/heads/dev/hourly-integration'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install pinned test dependencies
+        run: npm ci --ignore-scripts
+      - name: Install Chromium only
+        run: npx playwright install --with-deps chromium
+      - name: Test one-classification mobile Sell, contrast and hardware mapping
+        run: npx playwright test --config=playwright.v1-mobile-sell.config.cjs
+      - name: Preserve failure evidence only
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: integration-mobile-sell-failure
+          path: |
+            test-results/local
+            playwright-report/local
+          if-no-files-found: ignore
+          retention-days: 2
