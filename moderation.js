@@ -167,13 +167,28 @@
  }
  async function act(button,name,payload,question){
   if(busy||!authorizedUser)return;
-  const version=generation,userId=authorizedUser,active=()=>version===generation&&authorizedUser===userId;
+  const version=generation,userId=authorizedUser;
+  let expired=false,writeStarted=false,timer=null;
+  const current=()=>version===generation&&authorizedUser===userId&&!document.hidden;
+  const active=()=>current()&&!expired;
   if(!confirm(question))return;
   busy=true;controls(true);status.textContent='Verifying moderator access…';
+  // Both the pre-write role/MFA check and the write itself must have a deadline.
+  // A late role check must NEVER initiate a write; a late write is unconfirmed,
+  // not a failure that can be retried automatically.
+  async function bounded(promise,message){
+   try{return await Promise.race([promise,new Promise((_,reject)=>{
+    timer=setTimeout(()=>reject(Error(message)),12000);
+   })])}finally{clearTimeout(timer);timer=null}
+  }
   try{
-   const verified=await verifyAccess(active);if(!active())return;
+   const verified=await bounded(verifyAccess(active),'Moderator access timed out');
+   if(!active())return;
    if(verified!==userId)deny('Your account changed. Reload the moderation queue.');
-   const {error}=await client.rpc(name,payload);if(!active())return;if(error)throw error;
+   writeStarted=true;
+   const {error}=await bounded(client.rpc(name,payload),'Moderation write timed out');
+   if(!active())return;
+   if(error)throw error;
    // A successful write and a successful follow-up read are separate outcomes.
    // Never imply that the decision failed merely because the queue refresh failed.
    const reloadVersion=version+1;
@@ -184,10 +199,20 @@
     else if(queueState==='unavailable')
      status.textContent='Review action recorded, but the queue could not be reloaded. Do not repeat the action until you verify the report status and review history.';
    }
-  }catch(error){if(active()){
-   // Database authorization can expire after the pre-write MFA check.
-   // Never retain report evidence or show raw backend details on a denied write.
-   if(error.accessDenied||error.code==='42501'||error.status===401||error.status===403){
+  }catch(error){if(current()){
+   if(error.message==='Moderator access timed out'){
+    expired=true;++generation;clearPrivate();
+    state.textContent='Moderator access check took too long. No review action was sent. Refresh to verify access again.';
+   }else if(error.message==='Moderation write timed out'){
+    expired=true;
+    // The server might still commit the original write. Remove old action
+    // controls and evidence; require a fresh queue read before any new choice.
+    reportsSnapshot=[];reviewDrafts=new Map();out.replaceChildren();
+    coverage.textContent='';filters.forEach(control=>control.disabled=true);
+    queueState='unavailable';queueCheckedAt=null;
+    state.textContent='Moderation decision outcome unconfirmed. Refresh the queue and inspect status/history before any further action.';
+    status.textContent='Review outcome could not be confirmed after 12 seconds. The original decision may still finish. Do not repeat it without checking the current report and audit history.';
+   }else if(error.accessDenied||error.code==='42501'||error.status===401||error.status===403){
     ++generation;clearPrivate();
     state.textContent=error.accessDenied?error.message:'Moderator access could not be verified. Refresh to retry.';
    }else if(error.code==='40001'||error.code==='P0002'){
@@ -196,9 +221,14 @@
     await load();
     if(authorizedUser===userId&&(queueState==='snapshot loaded'||queueState==='bounded snapshot'))
      status.textContent='Report changed or is no longer available. Queue refreshed; review the current evidence and status before taking another action. No change was made by this attempt.';
-   }else status.textContent='Review outcome could not be confirmed. Refresh and check the current report status and history before trying again; do not immediately repeat the action.';
+   }else status.textContent=writeStarted
+    ?'Review outcome could not be confirmed. Refresh and check the current report status and history before trying again; do not immediately repeat the action.'
+    :'Moderator access could not be verified. Refresh before trying again.';
   }}
-  finally{if(active()){busy=false;controls(false)}}
+  finally{
+   clearTimeout(timer);
+   if(current()){busy=false;if(!expired)controls(false);else refresh.disabled=false}
+  }
  }
  function renderSnapshot(){
   if(!authorizedUser)return;
