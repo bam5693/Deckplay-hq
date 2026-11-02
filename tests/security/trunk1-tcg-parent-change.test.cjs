@@ -5,16 +5,16 @@ const fs=require("node:fs");
 const path=require("node:path");
 
 const source=fs.readFileSync(path.resolve(__dirname,"../../index.html"),"utf8");
-const from=source.indexOf("let applyingListingDraft=false,listingDraftEditVersion");
+const from=source.indexOf("let lastListingSportsSport=");
 const to=source.indexOf("function collectListingDraftValues()",from);
 const helperFrom=source.indexOf("function listingExactCardChoice(");
 const helperTo=source.indexOf("function listingSportsBrandValue(",helperFrom);
 assert.ok(from>=0&&to>from&&helperFrom>=0&&helperTo>helperFrom,"T1 source helpers must exist");
-const runtime=source.slice(from,to)+source.slice(helperFrom,helperTo);
+const runtime="let applyingListingDraft=false;\n"+source.slice(from,to)+source.slice(helperFrom,helperTo);
 
 function setup(){
  const ids=["tcgGame","tcgEra","tcgSet","tcgVariant","tcgCustomSet","tcgCustomVariant",
-  "tcgCardNumber","tcgRarity","tcgEdition","listingStatus","listingForm"];
+  "tcgCardNumber","tcgRarity","tcgEdition","gradingCompany","gradingScore","gradingCert","listingStatus","listingForm","sportsSport","sportsBrand","sportsBrandCustom","sportsProductLine","sportsYear","sportsPlayer"];
  const els=Object.fromEntries(ids.map(id=>[id,{value:"",listeners:{},addEventListener(event,fn){
   (this.listeners[event]??=[]).push(fn);
  }}]));
@@ -31,6 +31,20 @@ test("changing from Pokémon to One Piece clears stale card identity but explain
  x.els.tcgGame.value="one_piece";x.change("tcgGame");
  for(const id of ["tcgCustomSet","tcgCustomVariant","tcgCardNumber","tcgRarity","tcgEdition"])assert.equal(x.els[id].value,"",id);
  assert.match(x.els.listingStatus.textContent,/Card game changed/);
+});
+test("switching card games clears prior slab identity without clearing first choice or draft restore",()=>{
+ const x=setup();
+ for(const id of ["gradingCompany","gradingScore","gradingCert"])x.els[id].value="saved";
+ x.els.tcgGame.value="pokemon";x.change("tcgGame");
+ for(const id of ["gradingCompany","gradingScore","gradingCert"])assert.equal(x.els[id].value,"saved","first selection "+id);
+ x.els.tcgGame.value="one_piece";x.change("tcgGame");
+ for(const id of ["gradingCompany","gradingScore","gradingCert"])assert.equal(x.els[id].value,"","game change "+id);
+ assert.match(x.els.listingStatus.textContent,/grading details were cleared/i);
+ const y=setup();y.api.setDraft(true);
+ for(const id of ["gradingCompany","gradingScore","gradingCert"])y.els[id].value="restored";
+ y.els.tcgGame.value="pokemon";y.change("tcgGame");
+ y.els.tcgGame.value="one_piece";y.change("tcgGame");
+ for(const id of ["gradingCompany","gradingScore","gradingCert"])assert.equal(y.els[id].value,"restored","draft "+id);
 });
 test("changing era or choosing a known set clears stale custom set",()=>{
  const x=setup();x.els.tcgCustomSet.value="old";x.els.tcgEra.value="Scarlet & Violet";x.change("tcgEra");
