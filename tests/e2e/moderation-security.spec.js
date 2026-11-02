@@ -177,13 +177,32 @@ test('T8.5: verified operator can prepare a safe incident handoff when report qu
  await expect(page.locator('#incidentCopy')).toBeEnabled();
  // Report health and appeal health are independent. No ticket body may enter a handoff.
  await page.evaluate(()=>{
-  window.appealTestMode='ready';
+  window.appealTestMode='ready';window.supportHealthMode='ready';
   moderationFixture.from=table=>{
    if(table!=='support_tickets')throw Error('Unexpected table');
-   return {select(){return this},eq(){return this},neq(){return this},order(){return this},
+   return {count:false,safety:false,
+    select(columns,options){
+     if(options?.head===true){if(columns!=='id'||options.count!=='exact')throw Error('Unsafe count query');this.count=true}
+     return this;
+    },
+    eq(column,value){
+     if(this.count){if(column!=='category'||value!=='safety')throw Error('Unsafe support filter');this.safety=true}
+     return this;
+    },
+    neq(column,value){
+     if(this.count){
+      if(column!=='status'||value!=='resolved')throw Error('Unsafe support status');
+      return Promise.resolve(supportHealthMode==='ready'
+       ?{count:this.safety?2:5,error:null}
+       :{count:null,error:{message:'PRIVATE SUPPORT DB ERROR'}});
+     }
+     return this;
+    },
+    order(){return this},
     limit(){return Promise.resolve(appealTestMode==='ready'
      ?{data:[{status:'waiting_on_staff',updated_at:'2026-11-01T18:30:00Z',body:'PRIVATE APPEAL BODY'}],error:null}
      :{data:null,error:{message:'PRIVATE APPEAL DATABASE ERROR'}})}};
+
   };
  });
  await page.locator('#appealsRefresh').click();
@@ -205,6 +224,27 @@ test('T8.5: verified operator can prepare a safe incident handoff when report qu
  expect(failedAppealDraft).toContain('Moderation appeals: Unavailable (verified staff; appeal request failed)');
  expect(failedAppealDraft).toContain('Last successful appeal check (UTC): None this session');
  expect(failedAppealDraft).not.toContain('PRIVATE APPEAL DATABASE ERROR');
+ // Support health is independently verified; transitions invalidate handoffs.
+ await page.locator('#supportHealthRefresh').click();
+ await expect(page.locator('#supportOpenCount')).toHaveText('5');
+ await expect(page.locator('#supportSafetyCount')).toHaveText('2');
+ await expect(page.locator('#incidentSummary')).toHaveValue('');
+ await expect(page.locator('#incidentCopy')).toBeDisabled();
+ await page.locator('#incidentPrepare').click();
+ const healthySupportDraft=await page.locator('#incidentSummary').inputValue();
+ expect(healthySupportDraft).toContain('Support queues: Loaded; RLS-scoped unresolved totals (snapshot only)');
+ expect(healthySupportDraft).toMatch(/Last successful support check \(UTC\): 20\d\d-/);
+ expect(healthySupportDraft).not.toContain('PRIVATE APPEAL BODY');
+ await page.evaluate(()=>{supportHealthMode='error'});
+ await page.locator('#supportHealthRefresh').click();
+ await expect(page.locator('#supportHealthStatus')).toContainText('totals unavailable');
+ await expect(page.locator('#incidentSummary')).toHaveValue('');
+ await expect(page.locator('#incidentCopy')).toBeDisabled();
+ await page.locator('#incidentPrepare').click();
+ const failedSupportDraft=await page.locator('#incidentSummary').inputValue();
+ expect(failedSupportDraft).toContain('Support queues: Unavailable (verified staff; support request failed)');
+ expect(failedSupportDraft).toContain('Last successful support check (UTC): None this session');
+ expect(failedSupportDraft).not.toContain('PRIVATE SUPPORT DB ERROR');
  await page.evaluate(()=>fireModerationAuth('SIGNED_OUT',null));
  await expect(page.locator('#incidentPanel')).toBeHidden();
  await expect(page.locator('#incidentSummary')).toHaveValue('');
