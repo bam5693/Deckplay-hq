@@ -933,3 +933,22 @@ test('T8.5: report queue settlement invalidates prepared loading-state handoff',
   await expect(page.locator('#incidentStatus')).not.toContainText('PRIVATE BACKEND ERROR');
  }
 });
+
+test('T8.2: idle private report evidence expires without a review action',async({page})=>{
+ await page.clock.install();
+ await moderator(page);
+ await expect(page.locator('#reports')).toContainText('Private synthetic evidence');
+ await page.locator('#incidentPrepare').click();
+ await expect(page.locator('#incidentSummary')).toHaveValue(/Moderation queue: Loaded/);
+ await page.clock.fastForward(300001);
+ await expect(page.locator('#reports')).toBeEmpty();
+ await expect(page.locator('#state')).toContainText('Private report snapshot expired');
+ await expect(page.locator('#actionStatus')).toContainText('cleared automatically');
+ await expect(page.locator('[data-report-filter="all"]')).toBeDisabled();
+ await expect(page.locator('#incidentSummary')).toHaveValue('');
+ await expect(page.locator('#incidentCopy')).toBeDisabled();
+ await expect(page.locator('#refreshReports')).toBeEnabled();
+ expect(await page.evaluate(()=>moderationCalls)).not.toContain('review_deckplay_report');
+ await page.locator('#refreshReports').click();
+ await expect(page.locator('#reports')).toContainText('Private synthetic evidence');
+});
