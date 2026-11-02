@@ -894,3 +894,42 @@ test('T8.5: copying a prepared incident handoff rechecks live staff MFA and role
  await expect(page.locator('#incidentSummary')).toHaveValue('');
  expect(await page.evaluate(()=>copiedHandoffs)).toHaveLength(1);
 });
+
+
+test('T8.5: report queue settlement invalidates prepared loading-state handoff',async({page})=>{
+ await moderator(page);
+ await expect(page.locator('#reports')).toContainText('Private synthetic evidence');
+ // Model a queue request that remains pending after moderator verification.
+ // Staff can document an outage while loading, but the draft must be cleared
+ // when that same request settles, whether it succeeds or fails.
+ await page.evaluate(()=>{
+  window.pendingReportQueues=[];
+  moderationFixture.rpc=async name=>{
+   moderationCalls.push(name);
+   if(name==='is_deckplay_moderator')return {data:true,error:null};
+   if(name==='moderation_report_queue')return new Promise(resolve=>pendingReportQueues.push(resolve));
+   throw Error('Unexpected write RPC');
+  };
+ });
+ for(const outcome of ['success','error']){
+  await page.locator('#refreshReports').click();
+  await expect.poll(()=>page.evaluate(()=>pendingReportQueues.length)).toBe(1);
+  await expect(page.locator('#incidentPanel')).toBeVisible();
+  await expect(page.locator('#state')).toContainText('Loading private report queue');
+  await expect(page.locator('#appealsStatus')).toContainText('unavailable');
+  await expect(page.locator('#supportHealthStatus')).toContainText('unavailable');
+  await page.locator('#incidentPrepare').click();
+  await expect(page.locator('#incidentSummary')).toHaveValue(/Moderation queue: Still loading/);
+  await expect(page.locator('#incidentCopy')).toBeEnabled();
+  await page.evaluate(result=>{
+   pendingReportQueues.shift()(result==='success'
+    ?{data:[{id:'settled-report',reason:'Synthetic review',details:'Private settled evidence',status:'open'}],error:null}
+    :{data:null,error:{message:'PRIVATE BACKEND ERROR'}});
+  },outcome);
+  await expect(page.locator('#state')).toContainText(outcome==='success'?'1 report returned':'Private report queue unavailable');
+  await expect(page.locator('#incidentSummary')).toHaveValue('');
+  await expect(page.locator('#incidentCopy')).toBeDisabled();
+  await expect(page.locator('#incidentStatus')).toContainText('Queue state changed');
+  await expect(page.locator('#incidentStatus')).not.toContainText('PRIVATE BACKEND ERROR');
+ }
+});
