@@ -7,7 +7,7 @@ const path = require('node:path');
 const vm = require('node:vm');
 const html = fs.readFileSync(path.join(__dirname, '../../index.html'), 'utf8');
 const sourceFunction = (name) => {
-  const match = html.match(new RegExp('function '+name+'\\([^\\n]*?\\)\\{[\\s\\S]*?\\n\\}'));
+  const match = html.match(new RegExp('function '+name+'\\([^\\n]*?\\)\\{[^\\n]*\\}'));
   assert.ok(match, name + ' exists in seller/buyer source');
   return vm.runInNewContext('(' + match[0] + ')', { marketplaceSearchText: normalizer, sportsListingDetail: sportsDetail });
 };
