@@ -2558,11 +2558,11 @@ document.getElementById("collectionInquiryForm").addEventListener("submit",async
  const requestVersion=++collectionInquiryRequestVersion;
  const current=()=>requestVersion===collectionInquiryRequestVersion&&currentUser?.id===userId&&collectionInquiryOwner===userId&&collectionInquiryRecipient===recipient&&document.getElementById("collectionInquiryModal").classList.contains("open");
  form.dataset.pending="true";form.querySelectorAll("input,textarea,select,button").forEach(x=>x.disabled=true);status.textContent="Sending inquiry…";
- try{const {error}=await readMarketplaceRequest(supabaseClient.rpc("send_collection_inquiry",{p_recipient:recipient,p_item:item,p_intent:intent,p_body:body}),10000);if(!current())return;if(error)throw error;form.reset();closeModal("collectionInquiryModal");await showInboxPage(recipient);toast("Inquiry sent. Continue in your inbox.")}
+ try{const {error}=await readMarketplaceRequest(supabaseClient.rpc("send_collection_inquiry",{p_recipient:recipient,p_item:item,p_intent:intent,p_body:body}),10000);if(!current())return;if(error)throw error;collectionInquiryDraft=null;form.reset();closeModal("collectionInquiryModal");await showInboxPage(recipient);toast("Inquiry sent. Continue in your inbox.")}
  catch(error){if(current()){
   const message=String(error?.message||"");
   if(/timed out/i.test(message)){
-   form.dataset.deliveryUncertain="true";
+   form.dataset.deliveryUncertain="true";rememberCollectionInquiryDraft();
    status.textContent="We could not confirm whether your inquiry was sent. Check your Inbox before trying again. Your draft is preserved.";
    continueButton.textContent="Check inbox";continueButton.dataset.existingConversation="false";continueButton.hidden=false;continueButton.style.display="inline-flex";
   }else if(/already inquired about this item/i.test(message)){
@@ -2580,7 +2580,9 @@ document.getElementById("collectionInquiryForm").addEventListener("submit",async
 document.getElementById("collectionInquiryContinue").addEventListener("click",async()=>{
  const button=document.getElementById("collectionInquiryContinue"),userId=currentUser?.id,recipient=collectionInquiryRecipient;
  if(!userId||userId!==collectionInquiryOwner||!recipient||button.hidden)return;
- const existing=button.dataset.existingConversation==="true";closeModal("collectionInquiryModal");await showInboxPage(existing?recipient:null);
+ const existing=button.dataset.existingConversation==="true";
+ if(collectionInquiryDraftFor(userId,recipient)?.uncertain){collectionInquiryDraft.uncertain=false;delete document.getElementById("collectionInquiryForm").dataset.deliveryUncertain;}
+ closeModal("collectionInquiryModal");await showInboxPage(existing?recipient:null);
 });
 async function sellerRatingHtml(sellerId){
  const {data,error}=await supabaseClient.from("seller_reviews").select("rating,comment,created_at").eq("seller_id",sellerId).order("created_at",{ascending:false}).limit(50);
@@ -2588,7 +2590,22 @@ async function sellerRatingHtml(sellerId){
  const avg=(data.reduce((sum,x)=>sum+Number(x.rating),0)/data.length).toFixed(1);
  return `<section class="seller-rating-section"><h3>★ ${avg} / 5 <small>(${data.length} reviews)</small></h3>${data.slice(0,5).map(x=>`<div class="seller-rating-entry"><strong>${"★".repeat(x.rating)}${"☆".repeat(5-x.rating)}</strong><small>${new Date(x.created_at).toLocaleDateString()}</small><p>${escapeHtml(x.comment||"Rating only")}</p></div>`).join("")}</section>`;
 }
-let publicProfileVersion=0,collectionInquiryRecipient=null,collectionInquiryOwner=null,collectionInquiryMode="off",collectionInquiryRequestVersion=0;
+let publicProfileVersion=0,collectionInquiryRecipient=null,collectionInquiryOwner=null,collectionInquiryMode="off",collectionInquiryRequestVersion=0,collectionInquiryDraft=null;
+function collectionInquiryDraftFor(owner,recipient){
+ const draft=collectionInquiryDraft;
+ return draft?.owner===owner&&draft.recipient===recipient?draft:null;
+}
+function rememberCollectionInquiryDraft(){
+ if(!collectionInquiryOwner||!collectionInquiryRecipient||currentUser?.id!==collectionInquiryOwner)return;
+ const form=document.getElementById("collectionInquiryForm");
+ collectionInquiryDraft={owner:collectionInquiryOwner,recipient:collectionInquiryRecipient,
+  item:document.getElementById("collectionInquiryItem").value,
+  body:document.getElementById("collectionInquiryBody").value,
+  intent:document.getElementById("collectionInquiryIntent").value,
+  uncertain:form.dataset.deliveryUncertain==="true"};
+}
+document.getElementById("collectionInquiryForm").addEventListener("input",rememberCollectionInquiryDraft);
+document.getElementById("collectionInquiryForm").addEventListener("change",rememberCollectionInquiryDraft);
 function safeCollectionUrl(value){try{const u=new URL(value);if(u.protocol!=="https:"||u.username||u.password||u.port||u.search||u.hash||u.href.length>500||!/^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,63}$/i.test(u.hostname)||/(^|\.)(localhost|local|internal|test|invalid|example)$/i.test(u.hostname))return "";return u.href}catch{return ""}}
 function publicCollectionHtml(p,id,isBlocked){
  const links=(Array.isArray(p.collection_links)?p.collection_links:[]).slice(0,3).filter(l=>safeCollectionUrl(l.url));if(!links.length)return "";
@@ -2712,7 +2729,28 @@ async function showPublicProfile(id){
    finally{if(current()){loadingMoreListings=false;renderStorefront()}}
    return;
   }
-  const inquiry=e.target.closest("[data-collection-inquiry]");if(inquiry){if(!currentUser){openModal("authModal");return}collectionInquiryRecipient=id;collectionInquiryOwner=currentUser.id;collectionInquiryMode=p.collection_inquiry_mode;++collectionInquiryRequestVersion;const inquiryForm=document.getElementById("collectionInquiryForm");delete inquiryForm.dataset.pending;delete inquiryForm.dataset.deliveryUncertain;inquiryForm.querySelectorAll("input,textarea,select,button").forEach(x=>x.disabled=false);inquiryForm.reset();document.getElementById("collectionInquiryIntent").querySelector('[value="buy"]').disabled=collectionInquiryMode==="trades";document.getElementById("collectionInquiryStatus").textContent="";const continueButton=document.getElementById("collectionInquiryContinue");continueButton.hidden=true;continueButton.style.display="none";continueButton.dataset.existingConversation="false";closeModal("publicProfileModal");openModal("collectionInquiryModal");return}const tab=e.target.closest("[data-public-tab]");if(tab){showTab(tab.dataset.publicTab);return}const follow=e.target.closest("[data-follow-profile]");if(follow){
+  const inquiry=e.target.closest("[data-collection-inquiry]");if(inquiry){if(!currentUser){openModal("authModal");return}
+ rememberCollectionInquiryDraft();
+ collectionInquiryRecipient=id;collectionInquiryOwner=currentUser.id;collectionInquiryMode=p.collection_inquiry_mode;++collectionInquiryRequestVersion;
+ const inquiryForm=document.getElementById("collectionInquiryForm"),draft=collectionInquiryDraftFor(currentUser.id,id);
+ delete inquiryForm.dataset.pending;delete inquiryForm.dataset.deliveryUncertain;
+ inquiryForm.querySelectorAll("input,textarea,select,button").forEach(x=>x.disabled=false);inquiryForm.reset();
+ const intent=document.getElementById("collectionInquiryIntent");
+ intent.querySelector('[value="buy"]').disabled=collectionInquiryMode==="trades";
+ const status=document.getElementById("collectionInquiryStatus"),continueButton=document.getElementById("collectionInquiryContinue");
+ status.textContent="";continueButton.hidden=true;continueButton.style.display="none";continueButton.dataset.existingConversation="false";
+ if(draft){
+  document.getElementById("collectionInquiryItem").value=draft.item;
+  document.getElementById("collectionInquiryBody").value=draft.body;
+  intent.value=collectionInquiryMode==="trades"?"trade":draft.intent;
+  if(draft.uncertain){
+   inquiryForm.dataset.deliveryUncertain="true";
+   inquiryForm.querySelector('button[type="submit"]').disabled=true;
+   status.textContent="Your previous inquiry may have been sent. Check your Inbox before trying again; your draft is restored.";
+   continueButton.textContent="Check inbox";continueButton.hidden=false;continueButton.style.display="inline-flex";
+  }else if(draft.item||draft.body)status.textContent="Your unsent inquiry draft was restored. Check Inbox before resending if an earlier attempt timed out.";
+ }
+ closeModal("publicProfileModal");openModal("collectionInquiryModal");return}const tab=e.target.closest("[data-public-tab]");if(tab){showTab(tab.dataset.publicTab);return}const follow=e.target.closest("[data-follow-profile]");if(follow){
    if(!currentUser){openModal("authModal");return}
    if(follow.disabled)return;
    if(followUnavailable){await showPublicProfile(id);return}
@@ -2967,7 +3005,7 @@ function syncInboxDraftUser(){
   if(!document.getElementById("inboxPage").hidden)selectInboxMessages();
   for(const name of ["profilePageContent","ownSellerRatings"])document.getElementById(name).replaceChildren();
   for(const name of ["pageHandle","pageBio","pageMeta","settingsAccountEmail","settingsSecurityStatus","composeStatus"])document.getElementById(name).textContent="";
-  const oldInquiryForm=document.getElementById("collectionInquiryForm");oldInquiryForm.reset();delete oldInquiryForm.dataset.pending;delete oldInquiryForm.dataset.deliveryUncertain;oldInquiryForm.querySelectorAll("input,textarea,select,button").forEach(x=>x.disabled=false);document.getElementById("collectionInquiryStatus").textContent="";closeModal("collectionInquiryModal");collectionInquiryRecipient=null;collectionInquiryOwner=null;++publicProfileVersion;document.getElementById("publicProfileContent").replaceChildren();closeModal("publicProfileModal");document.getElementById("profileForm").reset();setProfileInterest("");document.getElementById("collectorAvatar").textContent="C";document.getElementById("collectorHandle").textContent="";
+  collectionInquiryDraft=null;++collectionInquiryRequestVersion;const oldInquiryForm=document.getElementById("collectionInquiryForm");oldInquiryForm.reset();delete oldInquiryForm.dataset.pending;delete oldInquiryForm.dataset.deliveryUncertain;oldInquiryForm.querySelectorAll("input,textarea,select,button").forEach(x=>x.disabled=false);document.getElementById("collectionInquiryStatus").textContent="";closeModal("collectionInquiryModal");collectionInquiryRecipient=null;collectionInquiryOwner=null;++publicProfileVersion;document.getElementById("publicProfileContent").replaceChildren();closeModal("publicProfileModal");document.getElementById("profileForm").reset();setProfileInterest("");document.getElementById("collectorAvatar").textContent="C";document.getElementById("collectorHandle").textContent="";
   document.getElementById("pageAvatar").textContent="C";document.getElementById("composeBody").value="";
   for(const name of ["profileModal","settingsModal","blockedUsersModal","composeModal","priceOffersModal","tradesModal","counterModal","tradeComposeModal","priceOfferModal"])closeModal(name);
   if(!document.getElementById("inboxPage").hidden||!document.getElementById("collectorPage").hidden)showMainMarketplace();
