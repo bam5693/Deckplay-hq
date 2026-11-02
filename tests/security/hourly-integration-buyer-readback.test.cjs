@@ -55,17 +55,17 @@ test('Legacy descriptions and buyer wiring remain compatible',()=>{
 });
 
 test('Tanner: CRLF buyer listing contents and current sports identity render without raw markers',()=>{
- const sourceLine=source.match(/^function readableListingDescription\\(value\\)\\{[^\\n]+\\}$/m)?.[0];
+ const sourceLine=source.match(/^function readableListingDescription\(value\)\{[^\n]+\}$/m)?.[0];
  assert.ok(sourceLine,'buyer readable description must exist');
  const readable=runInNewContext('('+sourceLine+')',{marketplaceCurrentSearchDescription:currentSearch});
- const description='Seller note: carefully packed\\r\\n[Listing contents]\\r\\nQty: 4\\r\\n[End listing contents]\\r\\n[Listing classification]\\r\\nSports brand: Fleer\\r\\n[End classification]\\r\\n[Listing classification]\\r\\nSports brand: O-Pee-Chee\\r\\nYear: 1983-84\\r\\n[End classification]';
+ const description='Seller note: carefully packed\r\n[Listing contents]\r\nQty: 4\r\n[End listing contents]\r\n[Listing classification]\r\nSports brand: Fleer\r\n[End classification]\r\n[Listing classification]\r\nSports brand: O-Pee-Chee\r\nYear: 1983-84\r\n[End classification]';
  const displayed=readable(description);
- assert.ok(displayed.includes('Included items\\nQty: 4'));
- assert.ok(displayed.includes('Item details\\nSports brand: O-Pee-Chee'));
+ assert.ok(displayed.includes('Included items\nQty: 4'));
+ assert.ok(displayed.includes('Item details\nSports brand: O-Pee-Chee'));
  assert.ok(displayed.includes('Year: 1983-84'));
  assert.ok(displayed.includes('Seller note: carefully packed'));
  assert.ok(!displayed.includes('Fleer'));
- assert.ok(!displayed.includes('\\r'));
- assert.doesNotMatch(displayed,/\\[(?:Listing classification|End classification|Listing contents|End listing contents)\\]/);
+ assert.ok(!displayed.includes('\r'));
+ assert.doesNotMatch(displayed,/\[(?:Listing classification|End classification|Listing contents|End listing contents)\]/);
  assert.equal(readable('Seller notes only'),'Seller notes only');
 });
