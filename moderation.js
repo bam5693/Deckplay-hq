@@ -144,7 +144,16 @@
    const verified=await verifyAccess(active);if(!active())return;
    if(verified!==userId)deny('Your account changed. Reload the moderation queue.');
    const {error}=await client.rpc(name,payload);if(!active())return;if(error)throw error;
+   // A successful write and a successful follow-up read are separate outcomes.
+   // Never imply that the decision failed merely because the queue refresh failed.
+   const reloadVersion=version+1;
    await load();
+   if(generation===reloadVersion&&authorizedUser===userId&&!document.hidden){
+    if(queueState==='snapshot loaded'||queueState==='bounded snapshot')
+     status.textContent='Review action recorded. Current report queue reloaded.';
+    else if(queueState==='unavailable')
+     status.textContent='Review action recorded, but the queue could not be reloaded. Do not repeat the action until you verify the report status and review history.';
+   }
   }catch(error){if(active()){
    // Database authorization can expire after the pre-write MFA check.
    // Never retain report evidence or show raw backend details on a denied write.
@@ -157,7 +166,7 @@
     await load();
     if(authorizedUser===userId&&(queueState==='snapshot loaded'||queueState==='bounded snapshot'))
      status.textContent='Report changed or is no longer available. Queue refreshed; review the current evidence and status before taking another action. No change was made by this attempt.';
-   }else status.textContent='Review action could not be completed. Check your connection and refresh the queue before trying again.';
+   }else status.textContent='Review outcome could not be confirmed. Refresh and check the current report status and history before trying again; do not immediately repeat the action.';
   }}
   finally{if(active()){busy=false;controls(false)}}
  }
