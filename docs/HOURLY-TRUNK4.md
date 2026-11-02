@@ -1,13 +1,13 @@
-# DeckPlay HQ — Trunk 4 checkpoint (2026-11-02 07:07 CST)
+# DeckPlay HQ — Trunk 4 checkpoint (2026-11-02, morning CST)
 
-**Owner:** T4.1–T4.6 on `dev/hourly-autonomous` → draft PR #10 only. No staging/production writes.
+**Lane:** T4.1–T4.6, `dev/hourly-autonomous` → draft PR #10 only. No staging or production writes.
 
-## DONE — source improvement, NOT accepted
-- **T4.1 Saved profile removal recovery:** `994a85a91c452cf4c0f7fe8d5f600f1be639b309` fixes an observed mismatch: Saved profile removal previously treated only timeouts/aborts as uncertain, so a lost HTTP response (`Failed to fetch`), network disconnect or 5xx could show **Retry remove** and issue another delete without checking whether the first succeeded. Now it shows **Check removal status** and reads the account-scoped saved row before allowing another delete. Deterministic 4xx rejection remains retryable.
-- **Regression:** `13c219ee3d6353073f346d78452e5d10b76df00c` adds a Node regression exercising the actual Saved profile click handler with lost-response + status reconciliation. **Focused V8 execution of updated handler PASS:** 1 delete, 1 status read, 0 duplicate deletes; 10/10 classifier cases PASS. Five inline scripts and regression file parsed. **Node runner / Playwright / CI NOT executed**; previous PASS evidence preserved without reruns.
+## DONE — source fix, NOT accepted
+- **T4.4 public collector privacy/recovery:** [5ce5aff](https://github.com/bam5693/Deckplay-hq/commit/5ce5affe4b48c6e32ae4f103295161df84917e8e) closes a reproducible fail-open profile preflight: a successful-but-incomplete block lookup (`data: undefined`) previously displayed a seller's profile, collection links and listings. Missing/mismatched block IDs now show a retry instead. Malformed/null listing and Wanted responses no longer claim a seller has zero items; Wanted retry also rejects incomplete data.
+- **Focused evidence:** 11 actual-source V8 assertions PASS (blocked/unknown/unblocked account results, malformed vs valid empty inventory). New Node regression [068f47d](https://github.com/bam5693/Deckplay-hq/commit/068f47dd00242f9e4c418123b533f0ad3275a80a) with fixture corrections [16adc7a](https://github.com/bam5693/Deckplay-hq/commit/16adc7a6585ceba68bde6918b9debbf14f0a883a), [caeb73f](https://github.com/bam5693/Deckplay-hq/commit/caeb73ffd30f16546f16d8ded4c049ddc52afe24) parses; **Node runner and browser NOT executed**. Existing green evidence not rerun.
 
 ## IN PROGRESS — UX BLOCKED
-- T4.1–T4.6 remain unaccepted. Jayden (TCG buyer): lost response should not cause an accidental second Saved removal. Tanner (sports collector): the button must say **Check removal status**, then allow a deliberate retry only if still saved. No added form step on confirmed success. Mobile light/dark, tap target and separate reviewer **not inspected**; owner's screenshot atlas text consulted, image bytes **not inspected**. Signed protected staging and physical Android **not performed**. PR #10 remains conflicted; integration lead owns review.
+- T4.1–T4.6 remain unaccepted. Jayden (TCG buyer) must not see a blocked collector's external links after an uncertain read; Tanner (sports collector) needs an honest unavailable/retry state, not “No active listings.” Mobile light/dark, tap targets, separate reviewer, signed staging and physical Android remain unverified. Owner screenshot atlas text reviewed; **image bytes not inspected**. PR #10 remains conflicted; integration lead owns conflict resolution and acceptance.
 
 ## NEXT
-- Examine next reproducible T4.1 cross-account Saved/follow state defect, then T4.2/T4.3 privacy/alert gaps. Do not repeat accepted suites or touch staging, main, production, Auth, Storage, database or other trunks.
+- Inspect the next demonstrable T4.1 cross-account Saved/follow state issue, then unfinished T4.2/T4.3 matching and alert privacy. Implement only new customer-visible defects; no shared staging tests/deployments.
