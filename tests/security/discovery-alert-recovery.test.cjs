@@ -123,3 +123,32 @@ test('T4.3 malformed alert feed is retryable, not a false empty inbox', async ()
   assert.match(h.nodes.inboxNotificationList.innerHTML, /Retry alerts/);
   assert.doesNotMatch(h.nodes.notificationList.innerHTML, /No activity alerts yet/);
 });
+
+test('T4.3 blocked actor and actual listing seller never appear in discovery alert feed', async () => {
+  for (const blockedId of ['seller-1', 'seller-2']) {
+    const h = fixture(async request => {
+      if (request.table === 'collector_notifications') return { data: [alert] };
+      if (request.table === 'user_blocks') return { data: [{ blocked_id: blockedId }] };
+      if (request.table === 'profiles') return { data: [{ id: 'seller-1', username: 'seller' }] };
+      if (request.table === 'listings') return { data: [{ id: 'listing-1', seller_id: 'seller-2', title: 'Private rare card', price: 25, status: 'active' }] };
+      return { data: [] };
+    });
+    await h.context.loadNotificationCenter();
+    for (const id of ['notificationList', 'inboxNotificationList']) {
+      assert.doesNotMatch(h.nodes[id].innerHTML, /Private rare card|data-open-notification="alert-1"|@seller/);
+      assert.match(h.nodes[id].innerHTML, /No visible activity alerts/);
+    }
+  }
+});
+
+test('T4.3 offline block lookup fails closed with retry instead of leaking seller details', async () => {
+  const h = fixture(async request => {
+    if (request.table === 'collector_notifications') return { data: [alert] };
+    if (request.table === 'user_blocks') return { data: null, error: { message: 'offline' } };
+    if (request.table === 'listings') return { data: [{ id: 'listing-1', seller_id: 'seller-1', title: 'Private rare card', status: 'active' }] };
+    return { data: [] };
+  });
+  await h.context.loadNotificationCenter();
+  assert.match(h.nodes.notificationList.innerHTML, /Retry alerts/);
+  assert.doesNotMatch(h.nodes.notificationList.innerHTML, /Private rare card|No activity alerts yet/);
+});
