@@ -11,6 +11,7 @@ const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const fieldStart=editor.indexOf('function listingEditorClassificationField(');
 const fieldEnd=editor.indexOf('function latestEditorClassification(',fieldStart);
 assert.ok(fieldStart>=0&&fieldEnd>fieldStart,'shared seller edit field parser exists');
+assert.match(editor,/const line=label=>listingEditorClassificationField\(description,latest,label\)/,'editor reset uses the legacy-aware parser');
 const field=vm.runInNewContext(editor.slice(fieldStart,fieldEnd)+'\nlistingEditorClassificationField;');
 const buyerStart=html.indexOf('function listingBuyerSpecifics(item){');
 const buyerEnd=html.indexOf('\nfunction showDetails(item){',buyerStart);
