@@ -31,7 +31,7 @@
  }
  let queueState='not checked',queueCheckedAt=null,appealQueueState='not checked',appealCheckedAt=null,supportQueueState='not checked',supportCheckedAt=null;
  let incidentPreparedAt=0,incidentFreshness='';
- let supportExpiryTimer=null;
+ let supportExpiryTimer=null,reviewExpiryTimer=null;
  // A successful read is a point-in-time observation, not perpetual health.
  function healthIsStale(checkedAt){
   const age=Date.now()-Date.parse(checkedAt||'');
@@ -46,6 +46,7 @@
  function selectFilter(value){reportFilter=value;filters.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.reportFilter===value)))}
  function clearPrivate(){
   clearTimeout(supportExpiryTimer);supportExpiryTimer=null;
+  clearTimeout(reviewExpiryTimer);reviewExpiryTimer=null;
   ++appealsRequest;++supportRequest;authorizedUser=null;busy=false;reportsSnapshot=[];reviewDrafts=new Map();queueState='not checked';queueCheckedAt=null;appealQueueState='not checked';appealCheckedAt=null;supportQueueState='not checked';supportCheckedAt=null;
   out.replaceChildren();status.textContent='';coverage.textContent='';refresh.disabled=false;
   filters.forEach(button=>button.disabled=true);
@@ -225,6 +226,7 @@
     ?'Showing the first 100 reports, prioritized by open, then reviewing, then resolved. More reports may exist. Refresh to check for changes.'
     :'Queue snapshot loaded. Refresh to check for new or updated reports.';
    renderSnapshot();
+   armReviewExpiry(version,userId,queueCheckedAt);
   }catch(error){if(current()){
    if(error.message==='Private report queue timed out'){
     expired=true;
@@ -265,14 +267,35 @@
   const age=Date.now()-Date.parse(queueCheckedAt||'');
   return (queueState==='snapshot loaded'||queueState==='bounded snapshot')&&Number.isFinite(age)&&age>=0&&age<=300000;
  }
- function expireReviewSnapshot(){
+ function expireReviewSnapshot(automatic=false){
+  clearTimeout(reviewExpiryTimer);reviewExpiryTimer=null;
   reportsSnapshot=[];reviewDrafts=new Map();out.replaceChildren();
   filters.forEach(control=>control.disabled=true);
   queueState='stale snapshot';invalidateIncidentDraft();
-  coverage.textContent='Report evidence is older than five minutes. Refresh the private queue before deciding.';
-  state.textContent='Report snapshot expired. Refresh private report queue before making a moderation decision.';
-  status.textContent='No review action was sent. Refresh and review current evidence before trying again.';
+  coverage.textContent='Report evidence is older than five minutes and has been removed. Refresh the private queue before deciding.';
+  state.textContent='Private report snapshot expired. Refresh private report queue before making a moderation decision.';
+  status.textContent=automatic
+   ?'Private report details and review controls were cleared automatically. Refresh before reviewing.'
+   :'No review action was sent. Refresh and review current evidence before trying again.';
   if(!busy)refresh.disabled=false;
+ }
+ // Private report evidence must not remain on an unattended, still-visible tab
+ // indefinitely. The action-time freshness guard alone does not hide it.
+ function armReviewExpiry(version,userId,checkedAt){
+  clearTimeout(reviewExpiryTimer);
+  const expire=()=>{
+   if(version!==generation||authorizedUser!==userId||document.hidden||queueCheckedAt!==checkedAt||
+      (queueState!=='snapshot loaded'&&queueState!=='bounded snapshot'))return;
+   const age=Date.now()-Date.parse(checkedAt);
+   if(!Number.isFinite(age)||age<0||age<=300000){
+    reviewExpiryTimer=setTimeout(expire,1000);return;
+   }
+   // A pending decision has its own bounded result/recovery path. Avoid
+   // overwriting that outcome with a misleading idle-expiration message.
+   if(busy){reviewExpiryTimer=setTimeout(expire,1000);return}
+   expireReviewSnapshot(true);
+  };
+  reviewExpiryTimer=setTimeout(expire,300001);
  }
  async function act(button,name,payload,question){
   if(busy||!authorizedUser)return;
