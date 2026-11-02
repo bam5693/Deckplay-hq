@@ -216,3 +216,37 @@ test('Saved profile lost-response removal checks persisted status before another
   assert.equal(button.textContent,'Remove from saved');
   assert.equal(ctx.uncertainProfileSavedRemovals.size,0);
 });
+
+test('string HTTP 503 is uncertain and verifies persisted save before another write',async()=>{
+ let writes=0,reads=0;
+ const h=harness(null,{supabaseClient:{from:()=>({
+  insert:async()=>{writes++;return {error:{status:'503',message:'Service temporarily unavailable'}}},
+  select:()=>{const q={eq:()=>q,maybeSingle:async()=>{reads++;return {data:{listing_id:'listing-1'},error:null}}};return q}
+ })}});
+ await h.context.window.favoriteActions.toggle('card-1');
+ assert.equal(h.context.window.favoriteActions.uncertain('card-1'),true);
+ assert.match(h.notices.at(-1),/may have completed/);
+ await h.context.window.favoriteActions.toggle('card-1');
+ assert.equal(writes,1,'a string HTTP 503 must not trigger a duplicate save');
+ assert.equal(reads,1,'the second tap must verify persisted status');
+ assert.equal(h.saved.has('card-1'),true);
+});
+
+test('mobile Load failed removal stays uncertain; a forbidden response remains retryable',async()=>{
+ let deletes=0,reads=0;
+ const h=harness(null,{supabaseClient:{from:()=>({
+  delete:()=>({eq:()=>({eq:async()=>{deletes++;return {error:{message:'Load failed'}}}})}),
+  select:()=>{const q={eq:()=>q,maybeSingle:async()=>{reads++;return {data:null,error:null}}};return q}
+ })}});
+ h.saved.add('card-1');
+ await h.context.window.favoriteActions.toggle('card-1');
+ assert.equal(h.context.window.favoriteActions.uncertain('card-1'),true);
+ await h.context.window.favoriteActions.toggle('card-1');
+ assert.equal(deletes,1,'a lost mobile response must not duplicate a delete');
+ assert.equal(reads,1);
+ assert.equal(h.saved.has('card-1'),false);
+ const forbidden=harness({status:'403',message:'Forbidden'});
+ await forbidden.context.window.favoriteActions.toggle('card-1');
+ assert.equal(forbidden.context.window.favoriteActions.uncertain('card-1'),false);
+ assert.match(forbidden.notices.at(-1),/Forbidden/);
+});
