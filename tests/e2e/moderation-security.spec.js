@@ -639,3 +639,55 @@ test('T8.4: stale report snapshot cannot submit decisions until a fresh authoriz
  await page.getByRole('button',{name:'Resolve report',exact:true}).click();
  await expect.poll(()=>page.evaluate(()=>moderationCalls.filter(name=>name==='review_deckplay_report').length)).toBe(1);
 });
+
+test('T8.2: live staff support totals fail closed and never cross account boundaries',async({page})=>{
+ await moderator(page);
+ await expect(page.locator('#reports')).toContainText('Private synthetic evidence');
+ await expect(page.locator('#supportHealthPanel')).toBeVisible();
+ await page.evaluate(()=>{
+  window.supportHealthMode='ok';
+  window.supportHealthQueries=[];
+  moderationFixture.from=table=>{
+   if(table!=='support_tickets')throw Error('Unexpected table');
+   const query={safety:false,
+    select(columns,options){
+     if(columns!=='id'||options?.count!=='exact'||options?.head!==true)throw Error('Unexpected private fields');
+     return this;
+    },
+    eq(column,value){
+     if(column!=='category'||value!=='safety')throw Error('Unexpected support filter');
+     this.safety=true;return this;
+    },
+    neq(column,value){
+     if(column!=='status'||value!=='resolved')throw Error('Unexpected unresolved filter');
+     supportHealthQueries.push({safety:this.safety});
+     if(supportHealthMode==='error')return Promise.resolve({count:null,error:{message:'PRIVATE TICKET BODY must not display'}});
+     if(supportHealthMode==='pending')return new Promise(resolve=>{window.completeSupportHealth=resolve});
+     return Promise.resolve({count:this.safety?3:7,error:null});
+    }};
+   return query;
+  };
+ });
+ await page.locator('#supportHealthRefresh').click();
+ await expect(page.locator('#supportOpenCount')).toHaveText('7');
+ await expect(page.locator('#supportSafetyCount')).toHaveText('3');
+ await expect(page.locator('#supportHealthStatus')).toContainText('Live unresolved support totals verified');
+ expect(await page.evaluate(()=>supportHealthQueries)).toEqual([{safety:false},{safety:true}]);
+ await page.evaluate(()=>{supportHealthMode='error'});
+ await page.locator('#supportHealthRefresh').click();
+ await expect(page.locator('#supportHealthStatus')).toContainText('totals unavailable');
+ await expect(page.locator('#supportOpenCount')).toHaveText('—');
+ await expect(page.locator('#supportSafetyCount')).toHaveText('—');
+ await expect(page.locator('#supportHealthStatus')).not.toContainText('PRIVATE TICKET BODY');
+ await page.evaluate(()=>{supportHealthMode='pending'});
+ await page.locator('#supportHealthRefresh').click();
+ await expect.poll(()=>page.evaluate(()=>typeof completeSupportHealth)).toBe('function');
+ await page.evaluate(()=>{
+  fireModerationAuth('SIGNED_OUT',null);
+  completeSupportHealth({count:999,error:null});
+ });
+ await expect(page.locator('#supportHealthPanel')).toBeHidden();
+ await expect(page.locator('#supportOpenCount')).toHaveText('—');
+ await expect(page.locator('#supportSafetyCount')).toHaveText('—');
+ await expect(page.locator('#reports')).toBeEmpty();
+});
