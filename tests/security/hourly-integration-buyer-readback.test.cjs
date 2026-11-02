@@ -101,9 +101,9 @@ test('Tanner and Jayden: superseded generated type headings never leak into buye
  assert.equal(currentSearch('Unedited seller notes\n[Video Game]'),'Unedited seller notes\n[Video Game]');
 });
 
-test('Tanner: PR30 hockey brand choices survive seller selection and buyer readback',()=>{
+test('Tanner: combined PR25 and PR30 sports brands survive seller selection and buyer readback',()=>{
  const options=source.match(/<select id="sportsBrand">([\s\S]*?)<\/select>/)?.[1]||'';
- for(const brand of ['O-Pee-Chee','Parkhurst','Leaf']){
+ for(const brand of ['O-Pee-Chee','Parkhurst','Leaf','Pro Set','Pacific','Press Pass']){
   assert.ok(options.includes('<option value="'+brand+'">'+brand+'</option>'),brand+' is a real seller choice');
   const legacy={rawCategory:'trading_cards',game:'sports_cards',description:'[Sports Cards]\nSport: Hockey\nBrand: '+brand+'\nYear: 1983-84\nPlayer: Wayne Gretzky'};
   assert.equal(sports(legacy,'Brand'),brand.toLowerCase());
