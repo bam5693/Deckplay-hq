@@ -58,3 +58,27 @@ test('Wanted matching reads the latest complete seller classification, not a sta
   assert.equal(listingField(description.replace(/\n/g, '\r\n'), 'Variant'), 'Special [SP]');
   assert.equal(listingField('Variant: Regular', 'Variant'), 'Regular');
 });
+
+test('quoted metadata examples never become exact matches or hide buyer notes', () => {
+  for (const detail of [
+    'Need OP05-119. Example [DeckPlay match: {"cardNumber":"FAKE"}] and more notes.',
+    'Need OP05-119 [DeckPlay match: {"cardNumber":"FAKE"}]',
+    'Need OP05-119\\n[DeckPlay match: {"cardNumber":"FAKE"}] and more notes.'
+  ]) {
+    assert.equal(parse({ details: detail }), null);
+    assert.equal(notes({ details: detail }), detail);
+  }
+});
+
+test('real final metadata accepts newline or legacy literal separator without displaying it', () => {
+  const meta = { cardNumber: 'OP05-119', variant: 'Special [SP]' };
+  const detail = 'Need Special [SP]';
+  for (const separator of ['\\n', '\\r\\n', '\\\\n']) {
+    const post = { details: detail + separator + '[DeckPlay match: ' + JSON.stringify(meta) + ']' };
+    assert.deepEqual(plain(parse(post)), meta);
+    assert.equal(notes(post), detail);
+  }
+  const withExample = wanted(meta, 'Example [DeckPlay match: {"cardNumber":"FAKE"}] and more');
+  assert.deepEqual(plain(parse(withExample)), meta);
+  assert.equal(notes(withExample), 'Example [DeckPlay match: {"cardNumber":"FAKE"}] and more');
+});
