@@ -1952,7 +1952,7 @@ async function loadWanted(){
  const ids=[...new Set(visiblePosts.map(p=>p.user_id))];
  // Show actual Wanted posts and exact matches immediately. Profile names are
  // optional enrichment and must never hold the board behind a slow request.
- grid.innerHTML=visiblePosts.map(p=>`<article class="wanted-card"><div class="kind">${escapeHtml(tcgNames[p.game]||[...document.getElementById("wantedGame").options].find(o=>o.value===p.game)?.textContent||p.game||"Collectibles")} · ${escapeHtml(p.offer_type==="either"?"Buy or trade":p.offer_type==="buy"?"Looking to buy":"Looking to trade")}</div><h3>${escapeHtml(p.title)}</h3><p>${escapeHtml((p.details||"").split("[DeckPlay match: ")[0].trim()||"No additional details")}</p>${wantedMatchContainer(p)}<div class="wanted-bottom"><span><span data-wanted-author="${escapeHtml(p.user_id)}">DeckPlay member</span>${p.budget!=null?" · Budget $"+Number(p.budget).toFixed(2):""}</span>${p.user_id===currentUser?.id?`<button type="button" class="ghost" data-delete-wanted="${escapeHtml(p.id)}">${wantedDeleteUncertain.has(p.user_id+":"+p.id)?"Check removal status":"Delete"}</button>`:""}</div></article>`).join("");
+ grid.innerHTML=visiblePosts.map(p=>`<article class="wanted-card"><div class="kind">${escapeHtml(tcgNames[p.game]||[...document.getElementById("wantedGame").options].find(o=>o.value===p.game)?.textContent||p.game||"Collectibles")} · ${escapeHtml(p.offer_type==="either"?"Buy or trade":p.offer_type==="buy"?"Looking to buy":"Looking to trade")}</div><h3>${escapeHtml(p.title)}</h3><p>${escapeHtml(wantedPublicNotes(p)||"No additional details")}</p>${wantedMatchContainer(p)}<div class="wanted-bottom"><span><span data-wanted-author="${escapeHtml(p.user_id)}">DeckPlay member</span>${p.budget!=null?" · Budget $"+Number(p.budget).toFixed(2):""}</span>${p.user_id===currentUser?.id?`<button type="button" class="ghost" data-delete-wanted="${escapeHtml(p.id)}">${wantedDeleteUncertain.has(p.user_id+":"+p.id)?"Check removal status":"Delete"}</button>`:""}</div></article>`).join("");
  try{
   const result=await readMarketplaceRequest(supabaseClient.from("profiles").select("id,username,display_name").in("id",ids),5000);
   if(!active())return;
@@ -2018,12 +2018,20 @@ function wantedMetadata(post){
  }
  return null;
 }
+function wantedPublicNotes(post){
+ const details=String(post.details||""),marker="[DeckPlay match: ";
+ const last=details.lastIndexOf(marker);
+ // Strip only the final generated metadata, never an example in buyer notes.
+ return (last>=0&&wantedMetadata(post)?details.slice(0,last):details).trim();
+}
 function wantedListingField(description,field){
  const prefix=field.toLowerCase()+":";
  const normalized=String(description||"").replace(/\\r\\n|\\n|\r\n?/g,"\n");
  // The latest seller-edited classification supersedes stale creation notes.
- const updated=normalized.match(/(?:^|\n)\[Listing classification\]\n([\s\S]*?)\n\[End classification\]/);
- const source=updated?updated[1]:normalized;
+ // Edits can leave earlier classification blocks in historical descriptions.
+ // Use the latest complete block so Wanted never matches a superseded variant.
+ const blocks=[...normalized.matchAll(/(?:^|\n)\[Listing classification\]\n([\s\S]*?)\n\[End classification\]/g)];
+ const source=blocks.length?blocks[blocks.length-1][1]:normalized;
  const row=source.split("\n").find(line=>line.trimStart().toLowerCase().startsWith(prefix));
  return row?row.trimStart().slice(prefix.length).trim():"";
 }
