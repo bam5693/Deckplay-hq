@@ -2226,6 +2226,9 @@ document.getElementById("wantedGrid").addEventListener("click",async e=>{if(e.ta
   }
  }});
 let savedListingsLoadVersion=0,savedListingsOwnerId=null,savedListingsStatus="idle";
+ // A failed/malformed account read is not evidence that a buyer has zero saves.
+ // Validate before clearing previous favorites or declaring a collection empty.
+ function validSavedListingRows(rows){return Array.isArray(rows)&&rows.every(row=>row&&typeof row.listing_id==="string"&&row.listing_id.trim().length>0)}
 function resetSavedListingsForAccount(userId){
  const owner=userId||null;
  if(savedListingsOwnerId===owner)return;
@@ -2246,7 +2249,7 @@ async function loadSavedListings(){
   const request=supabaseClient.from("saved_listings").select("listing_id").eq("user_id",userId);
   const {data,error}=await readMarketplaceRequest(request,8000);
   if(!current())return;
-  if(error)throw error;
+  if(error||!validSavedListingRows(data))throw error||Error("Saved-item response was incomplete.");
   savedListingsStatus="ready";
   saved.clear();(data||[]).forEach(row=>saved.add(row.listing_id));
   // A saved-list refresh may overlap an optimistic save/remove. Preserve the pending choice.
@@ -3815,15 +3818,15 @@ async function showCollectorPage(tab="listings"){
    try{({data:rows,error}=await readMarketplaceRequest(supabaseClient.from("saved_listings").select("listing_id").eq("user_id",userId),8000))}
    catch(requestError){if(current())content.innerHTML=retry;return}
   if(!current())return;
-  if(error){content.innerHTML=retry;return}
-  const ids=[...new Set((rows||[]).map(row=>row.listing_id).filter(Boolean))];
+  if(error||!validSavedListingRows(rows)){content.innerHTML=retry;return}
+  const ids=[...new Set(rows.map(row=>row.listing_id))];
   if(!ids.length){content.innerHTML='<p class="muted">No saved items yet. Save a listing with its heart button.</p>'+browse;return}
   let matches,listingError;
    try{({data:matches,error:listingError}=await readMarketplaceRequest(supabaseClient.from("listings").select("id,title,price,status,image_urls,seller_id").in("id",ids).eq("status","active"),8000))}
    catch(requestError){if(current())content.innerHTML=retry;return}
   if(!current())return;
-  if(listingError){content.innerHTML=retry;return}
-  const visible=(matches||[]).filter(row=>!blockedForSaved.has(row.seller_id));
+  if(listingError||!Array.isArray(matches)||!matches.every(row=>row&&typeof row.id==="string"&&typeof row.seller_id==="string")){content.innerHTML=retry;return}
+  const visible=matches.filter(row=>!blockedForSaved.has(row.seller_id));
   // A saved record can outlive a public listing. Never drop it silently or
   // disclose a blocked/removed seller's private title or status.
   const visibleIds=new Set(visible.map(row=>String(row.id)));
