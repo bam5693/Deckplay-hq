@@ -1079,7 +1079,7 @@ async function refreshSellerRatingCache(){
 }
 // Collectors use OPC, O Pee Chee and O-Pee-Chee interchangeably. Normalize both
 // seller text and buyer input; do not rewrite the saved historical brand.
-function marketplaceSearchText(value){return String(value).normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\b(?:o[\s.-]*pee[\s.-]*chee|opc)\b/g,"o pee chee opc").replace(/\b(op|eb|st|prb)(?:\s*-\s*|\s+)(\d{1,3})\b/g,(_,series,number)=>series+number).replace(/\bsnes\b/g,"super nintendo").replace(/\bn64\b/g,"nintendo 64").replace(/\bps([1-5])\b/g,(_,generation)=>"playstation "+generation)}
+function marketplaceSearchText(value){return String(value).normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\b(?:o[\s.-]*pee[\s.-]*chee|opc)\b/g,"o pee chee opc").replace(/\b(op|eb|st|prb)(?:\s*-\s*|\s+)(\d{1,3})\b/g,(_,series,number)=>series+number).replace(/\b((?:op|eb|st|prb)\d{1,3})[\s-]+(\d{3})\b/g,(_,set,card)=>set+card).replace(/\bsnes\b/g,"super nintendo").replace(/\bn64\b/g,"nintendo 64").replace(/\bps([1-5])\b/g,(_,generation)=>"playstation "+generation)}
 // Seller edits retain historical disclosures for audit, but buyer search/details
 // must not present superseded structured fields as the current item identity.
 function marketplaceCurrentSearchDescription(value){
