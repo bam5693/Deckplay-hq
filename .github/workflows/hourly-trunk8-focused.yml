@@ -35,6 +35,6 @@ jobs:
           path: ~/.cache/ms-playwright
           key: staging-playwright-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install chromium --only-shell
-      - name: T8.2 support permission revocation (local desktop and mobile mocks)
+      - name: T8.5 stale incident handoff (local desktop and mobile mocks)
         run: |
-          npx playwright test --config=playwright.local.config.js moderation-security.spec.js --grep 'T8.2: support count authorization revocation clears all private moderator data' --project=local-desktop --project=local-mobile --max-failures=1 --timeout=20000
+          npx playwright test --config=playwright.local.config.js moderation-security.spec.js --grep 'T8.5: incident handoff refuses stale health claims and expired prepared copies' --project=local-desktop --project=local-mobile --max-failures=1 --timeout=20000
