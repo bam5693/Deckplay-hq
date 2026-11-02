@@ -205,3 +205,22 @@ test('Tanner: unknown sports brand is not an exact brand, but named vintage bran
  assert.match(exact,/^Sports brand: O-Pee-Chee$/m);
  assert.doesNotMatch(exact,/Upper Deck/);
 });
+
+
+test('Jayden: legacy unknown placeholders cannot return as custom exact releases on first edit',()=>{
+ const ui=mount(block(['Set: Other / unknown','Variant: Other']));
+ assert.equal(ui.control('tcgCustomSet').value,'');
+ assert.equal(ui.control('tcgCustomVariant').value,'');
+ const saved=ui.editor.values('Actual seller description').description;
+ assert.doesNotMatch(saved,/^Set: /m);
+ assert.doesNotMatch(saved,/^Variant: /m);
+ assert.match(saved,/Actual seller description/);
+});
+
+test('Tanner: legacy unknown sports publisher stays unknown, not a custom exact brand',()=>{
+ const ui=mount(block(['Sport: Hockey','Sports brand: Other / Unknown','Year: 1984']),'sports_cards');
+ assert.equal(ui.control('sportsBrandCustom').value,'');
+ const saved=ui.editor.values('Publisher not confirmed').description;
+ assert.doesNotMatch(saved,/^Sports brand:/m);
+ assert.match(saved,/Publisher not confirmed/);
+});
