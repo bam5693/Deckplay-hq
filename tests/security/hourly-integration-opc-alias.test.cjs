@@ -48,3 +48,19 @@ test('Jayden: card codes and unrelated sports brands retain their identity',()=>
  for(const brand of ['Parkhurst','Leaf','Pro Set','Pacific','Press Pass','Panini'])
   assert.equal(search(brand),brand.toLowerCase());
 });
+
+test('Jayden: One Piece release-code aliases find exact edited buyer listings without colliding with OPC',()=>{
+ const cases=[['OP17','OP-17'],['OP17-093','OP-17-093'],['EB05','EB-05'],['ST31','ST-31'],['PRB02','PRB-02'],['OP 17','OP-17']];
+ for(const [typed,saved] of cases){
+  assert.equal(search(typed),search(saved),typed+' must match '+saved);
+  assert.ok(search('One Piece '+saved+' parallel').includes(search(typed)));
+ }
+ const corrected='Set: OP-16\\n[Listing classification]\\nSet: OP-17\\nCard number: OP-17-093\\n[End classification]';
+ const current=search(currentDescription(corrected));
+ assert.ok(current.includes(search('OP17-093')));
+ assert.ok(!current.includes(search('OP16')),'superseded set must not match');
+ assert.notEqual(search('OP17'),search('OP18'));
+ assert.equal(search('PS-5'),'ps-5','unrelated product codes remain unchanged');
+ assert.equal(search('OPC'),search('O-Pee-Chee'),'hockey alias must survive');
+ assert.notEqual(search('OPC'),search('OP17'),'OPC must not collide with One Piece codes');
+});
