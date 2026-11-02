@@ -1,15 +1,15 @@
 # DeckPlay HQ — hourly integration checkpoint
-Updated 2026-11-01 22:13 CST. **UX CANDIDATE / BLOCKED for release.** Branch `dev/hourly-integration` → [draft PR #39](https://github.com/bam5693/Deckplay-hq/pull/39) → `test/staging-reporting`.
+Updated 2026-11-01 23:17 CST. **UX BLOCKED for release.** Branch `dev/hourly-integration` → [draft PR #39](https://github.com/bam5693/Deckplay-hq/pull/39) → `test/staging-reporting`.
 
 ## DONE
-- Preserved PR #32 mobile Sell consolidation: one Type choice (Category for Other), hardware category readback/draft restore, contextual card/deck/lot/sealed/game/hardware guidance, light/dark form styling, matching Cancel/Post, whole-listing price and bundle units. Trunk 9 research PR #37 untouched.
-- **New sealed-product repair:** [a2634d1](https://github.com/bam5693/Deckplay-hq/commit/a2634d12095940d7817473724667fb201aeb374f) makes `sealed` TCG listings use `cardCondition=sealed` instead of the misleading default Near Mint, hides the irrelevant single-card condition/grading control, and restores editable Near Mint when switching back to a single. Saved stale sealed drafts are normalized on restore. [385e9a1](https://github.com/bam5693/Deckplay-hq/commit/385e9a1701fbd0b118bd3193a88e34ec45b1b26c) updates the eight-type expectation and adds one targeted draft/reentry Playwright regression.
-- **Executed on exact updated source:** 5/5 real `syncGradedCondition` V8 mocked-DOM cases PASS (sealed, single, graded single, graded→sealed, non-card); 5/5 inline JS scripts parse; focused Playwright spec parses. **NOT executed:** Playwright browser, screenshot/light-dark independent review, signed seller→buyer readback, Android, staging deploy/asset parity. No CI requested.
+- PR #32 mobile Sell fixes preserved: one type/category choice, hardware draft restoration, sealed condition, relevant guidance, light/dark CSS, Cancel/Post, whole-listing price. Trunk 9 PR #37 untouched.
+- [Commit de84628](https://github.com/bam5693/Deckplay-hq/commit/de84628bb29a5a8e81a6d38e11cf06a24479cf88): integrated only T1's latest seller-classification buyer readback from PR #25. Sports brand/year, buyer item details, search and video-game platform now use the latest edited classification; deliberately cleared fields cannot resurrect stale metadata. Added focused five-case Node regression without modifying worker branches.
+- **Executed:** 4/4 V8 checks on patched actual source; 5/5 inline JS scripts parse; regression file syntax parsed. **Not executed:** Node test runner, Playwright/browser, signed staging, visual review, physical Android or deployment parity.
 
-## IN PROGRESS / REVIEW BLOCKERS
-- PR #39 is staging-derived and remains draft; latest staging `35895d3`, integration source before this increment `05d32e5`. T1 PR #25 (`dev/hourly-trunk1`) has separate classification/edit/catalog work; do not auto-merge its large diff or overwrite worker branch. Reconcile one source slice with current T1 when ready. T4 PR #10 and T8 support ownership remain isolated.
-- Jayden buyer critique: sealed packs/boxes should be discoverable as sealed, not Near Mint singles; buyer readback unverified. Tanner seller critique: sealed packaging flaws belong in description, not a single-card condition picker; verify seller draft reentry and physical phone contrast. These are **developer scenarios, not independent reviews**.
-- **Disposition: UX BLOCKED** until a separate reviewer inspects mobile light/dark and authenticated staging parity; no release acceptance from source mocks.
+## IN PROGRESS / BLOCKERS
+- Source bases checked: staging `35895d325919`, T1 `bb76a7356608`; PR #39 is draft/mergeable. No automatic T1 merge, T4/T8 overlap, deployment or production change.
+- Jayden: corrected Pokémon printing and game platform must drive buyer search. Tanner: updated O-Pee-Chee identity must replace Fleer without hiding genuine seller notes. These are developer critiques, **not independent reviews**.
+- **UX BLOCKED** until independent mobile light/dark screenshot inspection, authenticated seller→buyer readback, protected staging parity and owner Android acceptance.
 
 ## NEXT
-Run the single focused mobile Sell Playwright spec and inspect screenshots; then review exact T1 classification overlap and hand off to manual G lead for protected staging integration. No merges, deployments, DB writes or production changes.
+Run `node --test tests/security/hourly-integration-buyer-readback.test.cjs` once in an isolated environment, then hand changed mobile journey to a distinct reviewer and manual G staging lead.
