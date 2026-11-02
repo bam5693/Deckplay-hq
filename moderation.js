@@ -10,7 +10,7 @@
  const appealsPanel=document.getElementById('appealsPanel'),appealsList=document.getElementById('appealsList');
  const appealsStatus=document.getElementById('appealsStatus'),appealsRefresh=document.getElementById('appealsRefresh');
  const client=window.supabase.createClient('https://yffruutknztvdyioovmp.supabase.co','sb_publishable_cHzM8sQmrqfcCH8lhESytg_FMJrQtCX');
- let generation=0,authorizedUser=null,busy=false,reportsSnapshot=[],reportFilter='all';
+ let generation=0,authorizedUser=null,busy=false,reportsSnapshot=[],reportFilter='all',appealsRequest=0;
  // Unsent review reasons live only in memory for this authorized page visit.
  // Never restore them against changed evidence, another account or a denied read.
  let reviewDrafts=new Map();
@@ -30,7 +30,7 @@
  let queueState='not checked',queueCheckedAt=null;
  function selectFilter(value){reportFilter=value;filters.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.reportFilter===value)))}
  function clearPrivate(){
-  authorizedUser=null;busy=false;reportsSnapshot=[];reviewDrafts=new Map();queueState='not checked';queueCheckedAt=null;
+  ++appealsRequest;authorizedUser=null;busy=false;reportsSnapshot=[];reviewDrafts=new Map();queueState='not checked';queueCheckedAt=null;
   out.replaceChildren();status.textContent='';coverage.textContent='';refresh.disabled=false;
   filters.forEach(button=>button.disabled=true);
   incident.hidden=true;incidentSummary.value='';incidentStatus.textContent='';incidentCopy.disabled=true;
@@ -54,22 +54,34 @@
  // Appeals are existing private support tickets, never report decisions.
  // Fetch only status/timestamps under the existing MFA-aware staff RLS policy.
  async function loadAppeals(version,userId){
-  const active=()=>version===generation&&authorizedUser===userId&&!appealsPanel.hidden&&!document.hidden;
+  const request=++appealsRequest;
+  let expired=false,timeout;
+  const current=()=>request===appealsRequest&&version===generation&&authorizedUser===userId&&!appealsPanel.hidden&&!document.hidden;
+  const active=()=>current()&&!expired;
   if(!active())return;
   appealsRefresh.disabled=true;appealsList.replaceChildren();
   appealsStatus.textContent='Verifying staff access to private appeals…';
   try{
-   const verified=await verifyAccess(active);if(!active())return;
-   if(verified!==userId)deny('Moderator account changed. Refresh to retry.');
-   const {data,error}=await client.from('support_tickets')
-    .select('status,updated_at')
-    .eq('category','safety')
-    .eq('subject','Request a moderation review')
-    .neq('status','resolved')
-    .order('updated_at',{ascending:true})
-    .order('id',{ascending:true})
-    .limit(21);
+   // A stalled mobile request must not permanently disable retry. The late
+   // response is ignored, including if it arrives after another account signs in.
+   const result=await Promise.race([
+    (async()=>{
+     const verified=await verifyAccess(active);if(!active())return null;
+     if(verified!==userId)deny('Moderator account changed. Refresh to retry.');
+     return client.from('support_tickets')
+      .select('status,updated_at')
+      .eq('category','safety')
+      .eq('subject','Request a moderation review')
+      .neq('status','resolved')
+      .order('updated_at',{ascending:true})
+      .order('id',{ascending:true})
+      .limit(21);
+    })(),
+    new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('Appeal lookup timed out')),12000)})
+   ]);
    if(!active())return;
+   if(!result)throw Error('Appeal queue unavailable');
+   const {data,error}=result;
    if(error)throw error;
    if(!Array.isArray(data))throw Error('Appeal queue unavailable');
    const statuses={open:'Open',waiting_on_staff:'Waiting for staff',waiting_on_user:'Waiting for requester'};
@@ -84,13 +96,14 @@
     data.length>20?'Showing the 20 longest-waiting active appeals (oldest update first); more requests exist beyond this snapshot. Open Help & support → Safety queue to respond.':
     'Showing '+data.length+' active moderation appeal request(s), oldest update first. Open Help & support → Safety queue to respond.';
   }catch(error){
-   if(!active())return;
+   if(!current())return;
+   if(error.message==='Appeal lookup timed out')expired=true;
    appealsList.replaceChildren();
    if(error.accessDenied||error.code==='42501'||error.status===401||error.status===403){
     ++generation;clearPrivate();
     state.textContent=error.accessDenied?error.message:'Moderator access could not be verified. Refresh to retry.';
-   }else appealsStatus.textContent='Private appeal requests unavailable. Refresh appeals to retry.';
-  }finally{if(active())appealsRefresh.disabled=false}
+   }else appealsStatus.textContent=expired?'Private appeal lookup took too long. Refresh appeals to retry.':'Private appeal requests unavailable. Refresh appeals to retry.';
+  }finally{clearTimeout(timeout);if(current())appealsRefresh.disabled=false}
  }
  async function load(){
   rememberVisibleReviewDrafts();

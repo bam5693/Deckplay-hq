@@ -429,3 +429,38 @@ test('T8.4: confirmed review stays confirmed after failed refresh and uncertain 
  await expect(page.locator('#actionStatus')).not.toContainText('Sensitive timeout details');
  expect(await page.evaluate(()=>reviewWriteCount)).toBe(2);
 });
+
+test('T8.4: stalled appeal lookup times out safely and allows retry',async({page})=>{
+ await moderator(page);
+ await expect(page.locator('#reports')).toContainText('Private synthetic evidence');
+ await expect(page.locator('#appealsPanel')).toBeVisible();
+ await page.clock.install();
+ await page.evaluate(()=>{
+  window.pendingAppeal=null;window.appealMode='pending';
+  moderationFixture.from=()=>({
+   select:()=>({
+    eq(){return this},neq(){return this},order(){return this},
+    limit(){
+     if(appealMode==='pending')return new Promise(resolve=>window.pendingAppeal=resolve);
+     return Promise.resolve({data:[{status:'waiting_on_staff',updated_at:'2026-11-01T18:30:00Z'}],error:null});
+    }
+   })
+  });
+ });
+ await page.locator('#appealsRefresh').click();
+ await expect.poll(()=>page.evaluate(()=>typeof pendingAppeal)).toBe('function');
+ await expect(page.locator('#appealsRefresh')).toBeDisabled();
+ await page.clock.fastForward(12050);
+ await expect(page.locator('#appealsStatus')).toContainText('took too long. Refresh appeals to retry.');
+ await expect(page.locator('#appealsRefresh')).toBeEnabled();
+ await page.evaluate(()=>{
+  appealMode='ready';
+  pendingAppeal({data:[{status:'open',updated_at:'2026-11-01T00:00:00Z',body:'STALE PRIVATE CONTENT'}],error:null});
+ });
+ await expect(page.locator('#appealsList')).toBeEmpty();
+ await expect(page.locator('#appealsPanel')).not.toContainText('STALE PRIVATE CONTENT');
+ await page.locator('#appealsRefresh').click();
+ await expect(page.locator('#appealsStatus')).toContainText('Showing 1 active moderation appeal');
+ await expect(page.locator('#appealsList')).toContainText('Waiting for staff');
+ await expect(page.locator('#appealsList')).toContainText('2026-11-01 18:30 UTC');
+});
