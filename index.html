@@ -2580,8 +2580,23 @@ document.getElementById("collectionInquiryForm").addEventListener("submit",async
 document.getElementById("collectionInquiryContinue").addEventListener("click",async()=>{
  const button=document.getElementById("collectionInquiryContinue"),userId=currentUser?.id,recipient=collectionInquiryRecipient;
  if(!userId||userId!==collectionInquiryOwner||!recipient||button.hidden)return;
- const existing=button.dataset.existingConversation==="true";
- if(collectionInquiryDraftFor(userId,recipient)?.uncertain){collectionInquiryDraft.uncertain=false;delete document.getElementById("collectionInquiryForm").dataset.deliveryUncertain;}
+ const existing=button.dataset.existingConversation==="true",draft=collectionInquiryDraftFor(userId,recipient);
+ if(draft?.uncertain){
+  if(draft.inboxVisited){
+   draft.uncertain=false;draft.inboxVisited=false;
+   const form=document.getElementById("collectionInquiryForm");
+   delete form.dataset.deliveryUncertain;form.querySelector('button[type="submit"]').disabled=false;
+   button.hidden=true;button.style.display="none";
+   document.getElementById("collectionInquiryStatus").textContent="You confirmed checking Inbox. Retry only if the earlier inquiry is not there.";
+   return;
+  }
+  closeModal("collectionInquiryModal");
+  try{
+   await showInboxPage(null);
+   if(currentUser?.id===userId&&collectionInquiryDraft===draft)draft.inboxVisited=true;
+  }catch(error){if(currentUser?.id===userId)toast("Could not open Inbox. Reopen your inquiry to try again.");}
+  return;
+ }
  closeModal("collectionInquiryModal");await showInboxPage(existing?recipient:null);
 });
 async function sellerRatingHtml(sellerId){
@@ -2597,12 +2612,13 @@ function collectionInquiryDraftFor(owner,recipient){
 }
 function rememberCollectionInquiryDraft(){
  if(!collectionInquiryOwner||!collectionInquiryRecipient||currentUser?.id!==collectionInquiryOwner)return;
- const form=document.getElementById("collectionInquiryForm");
+ const form=document.getElementById("collectionInquiryForm"),previous=collectionInquiryDraftFor(collectionInquiryOwner,collectionInquiryRecipient);
  collectionInquiryDraft={owner:collectionInquiryOwner,recipient:collectionInquiryRecipient,
   item:document.getElementById("collectionInquiryItem").value,
   body:document.getElementById("collectionInquiryBody").value,
   intent:document.getElementById("collectionInquiryIntent").value,
-  uncertain:form.dataset.deliveryUncertain==="true"};
+  uncertain:form.dataset.deliveryUncertain==="true",
+  inboxVisited:form.dataset.deliveryUncertain==="true"&&!!previous?.inboxVisited};
 }
 document.getElementById("collectionInquiryForm").addEventListener("input",rememberCollectionInquiryDraft);
 document.getElementById("collectionInquiryForm").addEventListener("change",rememberCollectionInquiryDraft);
@@ -2746,8 +2762,8 @@ async function showPublicProfile(id){
   if(draft.uncertain){
    inquiryForm.dataset.deliveryUncertain="true";
    inquiryForm.querySelector('button[type="submit"]').disabled=true;
-   status.textContent="Your previous inquiry may have been sent. Check your Inbox before trying again; your draft is restored.";
-   continueButton.textContent="Check inbox";continueButton.hidden=false;continueButton.style.display="inline-flex";
+   status.textContent=draft.inboxVisited?"Your earlier inquiry may have been sent. Confirm you checked Inbox and found no earlier inquiry before retrying.":"Your previous inquiry may have been sent. Check your Inbox before trying again; your draft is restored.";
+   continueButton.textContent=draft.inboxVisited?"I checked Inbox — allow retry":"Check inbox";continueButton.hidden=false;continueButton.style.display="inline-flex";
   }else if(draft.item||draft.body)status.textContent="Your unsent inquiry draft was restored. Check Inbox before resending if an earlier attempt timed out.";
  }
  closeModal("publicProfileModal");openModal("collectionInquiryModal");return}const tab=e.target.closest("[data-public-tab]");if(tab){showTab(tab.dataset.publicTab);return}const follow=e.target.closest("[data-follow-profile]");if(follow){
