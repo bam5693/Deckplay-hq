@@ -31,6 +31,7 @@
  }
  let queueState='not checked',queueCheckedAt=null,appealQueueState='not checked',appealCheckedAt=null,supportQueueState='not checked',supportCheckedAt=null;
  let incidentPreparedAt=0,incidentFreshness='';
+ let supportExpiryTimer=null;
  // A successful read is a point-in-time observation, not perpetual health.
  function healthIsStale(checkedAt){
   const age=Date.now()-Date.parse(checkedAt||'');
@@ -44,6 +45,7 @@
  }
  function selectFilter(value){reportFilter=value;filters.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.reportFilter===value)))}
  function clearPrivate(){
+  clearTimeout(supportExpiryTimer);supportExpiryTimer=null;
   ++appealsRequest;++supportRequest;authorizedUser=null;busy=false;reportsSnapshot=[];reviewDrafts=new Map();queueState='not checked';queueCheckedAt=null;appealQueueState='not checked';appealCheckedAt=null;supportQueueState='not checked';supportCheckedAt=null;
   out.replaceChildren();status.textContent='';coverage.textContent='';refresh.disabled=false;
   filters.forEach(button=>button.disabled=true);
@@ -131,6 +133,7 @@
   const current=()=>request===supportRequest&&version===generation&&authorizedUser===userId&&!supportPanel.hidden&&!document.hidden;
   const active=()=>current()&&!expired;
   if(!active())return;
+  clearTimeout(supportExpiryTimer);supportExpiryTimer=null;
   supportRefresh.disabled=true;supportOpen.textContent='—';supportSafety.textContent='—';
   supportQueueState='loading';supportCheckedAt=null;invalidateIncidentDraft();
   supportStatus.textContent='Verifying staff access to live support queue totals…';
@@ -162,6 +165,16 @@
    supportSafety.textContent=String(result[1].count);
    supportQueueState='snapshot loaded';supportCheckedAt=new Date().toISOString();invalidateIncidentDraft();
    supportStatus.textContent='Unresolved support totals checked for this staff session. Safety is included in the overall total; these are separate point-in-time counts, not a transaction.';
+   // Counts are a temporary observation, not live analytics. Hide them after
+   // five minutes even when an operator leaves this tab open and idle.
+   const checkedAt=supportCheckedAt;
+   supportExpiryTimer=setTimeout(()=>{
+    if(!current()||supportCheckedAt!==checkedAt||supportQueueState!=='snapshot loaded')return;
+    supportQueueState='stale snapshot';
+    supportOpen.textContent='—';supportSafety.textContent='—';
+    supportStatus.textContent='Support totals are older than five minutes and are hidden. Refresh support queue health for current counts.';
+    invalidateIncidentDraft();
+   },300001);
   }catch(error){
    if(!current())return;
    if(error.message==='Support health timed out')expired=true;
