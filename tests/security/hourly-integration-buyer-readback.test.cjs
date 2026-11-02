@@ -100,3 +100,16 @@ test('Tanner and Jayden: superseded generated type headings never leak into buye
  assert.ok(!readable(hardware).includes('[Hardware: Controller]'));
  assert.equal(currentSearch('Unedited seller notes\n[Video Game]'),'Unedited seller notes\n[Video Game]');
 });
+
+test('Tanner: PR30 hockey brand choices survive seller selection and buyer readback',()=>{
+ const options=source.match(/<select id="sportsBrand">([\s\S]*?)<\/select>/)?.[1]||'';
+ for(const brand of ['O-Pee-Chee','Parkhurst','Leaf']){
+  assert.ok(options.includes('<option value="'+brand+'">'+brand+'</option>'),brand+' is a real seller choice');
+  const legacy={rawCategory:'trading_cards',game:'sports_cards',description:'[Sports Cards]\nSport: Hockey\nBrand: '+brand+'\nYear: 1983-84\nPlayer: Wayne Gretzky'};
+  assert.equal(sports(legacy,'Brand'),brand.toLowerCase());
+  const revised={...legacy,description:legacy.description+'\n[Listing classification]\nSport: Hockey\nSports brand: '+brand+'\nYear: 1983-84\n[End classification]'};
+  assert.equal(sports(revised,'Brand'),brand.toLowerCase());
+  assert.ok(specifics(revised).includes(brand));
+ }
+ assert.ok(options.includes('<option value="Other / Unknown">Other / Unknown</option>'),'unlisted brand fallback stays');
+});
