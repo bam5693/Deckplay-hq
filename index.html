@@ -1667,6 +1667,9 @@ function syncListingDescriptionHelp(){
   }else if(type==="lot"){
    help.textContent="List the included cards and quantities, sets, variants, condition, and anything missing or damaged.";
    description.placeholder="Describe the cards, quantities, variants and any flaws";
+  }else if(type==="sealed"){
+   help.textContent="Identify the sealed product (pack, box, case or starter deck), exact set or release, language, quantity, and whether the factory seal is intact. Disclose dents, tears, rewraps or other packaging damage.";
+   description.placeholder="Describe the sealed product, set, quantity, seal integrity and packaging flaws";
   }else{
    help.textContent="Missing a card, set or variant? Describe rarity, language, edition, foil, serial number, condition and flaws here.";
    description.placeholder="Describe the exact card, set or printing, and any flaws";
