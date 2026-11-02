@@ -1107,6 +1107,10 @@ async function refreshSellerRatingCache(){
  render();
 }
 function marketplaceSearchText(value){return String(value).normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\b(?:o[\s-]*pee[\s-]*chee|opc)\b/g,"opeechee").replace(/\b(op|eb|st|prb)(?:\s*-\s*|\s+)(\d{1,3})\b/g,(_,series,number)=>series+number)}
+// Match exact One Piece release/card identifiers at token boundaries, not
+// substrings of a different release (OP17 must not find OP170 or SHOP17).
+// A release query still finds its own card numbers, e.g. OP17 -> OP17-093.
+function marketplaceSearchTermMatches(haystack,term){return /^(?:op|eb|st|prb)\d{1,3}(?:-\d{1,4})?$/.test(term)?new RegExp("(?:^|[^a-z0-9])"+term+"(?![a-z0-9])").test(haystack):haystack.includes(term)}
 function marketplaceCurrentSearchDescription(value){
  const description=String(value||"");
  const blocks=[...description.matchAll(/(?:^|\n)\[Listing classification\]\r?\n[\s\S]*?\r?\n\[End classification\]/g)];
@@ -1181,7 +1185,7 @@ function marketplaceCurrentPlatform(description){
 }
 function render(){
  const terms=marketplaceSearchText(query).trim().split(/\s+/).filter(Boolean);
- let list=items.filter(item=>!blockedCollectorIds.has(item.sellerId)&&(!onlyMyListings||(currentUser&&item.sellerId===currentUser.id))&&(!onlySavedListings||saved.has(item.id))&&(cat==="All"||item.c===cat)&&(filter==="All"||item.c===filter||(filter==="Under $50"&&item.p<50))&&(game==="All"||item.game===game)&&terms.every(term=>marketplaceSearchText([item.n,item.c,item.s,item.gameLabel,marketplaceCurrentSearchDescription(item.description),item.cond,item.collectibleSubcategory,item.platform,item.rawCategory].filter(Boolean).join(" ")).includes(term)));
+ let list=items.filter(item=>!blockedCollectorIds.has(item.sellerId)&&(!onlyMyListings||(currentUser&&item.sellerId===currentUser.id))&&(!onlySavedListings||saved.has(item.id))&&(cat==="All"||item.c===cat)&&(filter==="All"||item.c===filter||(filter==="Under $50"&&item.p<50))&&(game==="All"||item.game===game)&&terms.every(term=>marketplaceSearchTermMatches(marketplaceSearchText([item.n,item.c,item.s,item.gameLabel,marketplaceCurrentSearchDescription(item.description),item.cond,item.collectibleSubcategory,item.platform,item.rawCategory].filter(Boolean).join(" ")),term)));
  const sport=document.getElementById("marketSport")?.value||"",brand=marketplaceSearchText((document.getElementById("marketSportsBrand")?.value||"").trim());if(game==="sports_cards"){const detail=sportsListingDetail;if(sport)list=list.filter(item=>detail(item,"Sport")===sport.toLowerCase());if(brand)list=list.filter(item=>marketplaceSearchText(detail(item,"Brand")).includes(brand));const year=(document.getElementById("marketSportsYear").value||"").trim(),player=(document.getElementById("marketSportsPlayer").value||"").trim().toLowerCase();if(year)list=list.filter(item=>detail(item,"Year")===year.toLowerCase());if(player)list=list.filter(item=>detail(item,"Player").includes(player));}
  const collectibleSub=document.getElementById("marketCollectibleSubcategory")?.value||"All";if(cat==="Collectibles"&&collectibleSub!=="All")list=list.filter(item=>item.collectibleSubcategory===collectibleSub);
  const platform=document.getElementById("marketPlatform")?.value||"All",hardware=document.getElementById("marketHardwareType")?.value||"All";if(cat==="Video Games"&&platform!=="All")list=list.filter(item=>(item.platform??marketplaceCurrentPlatform(item.description))===platform);if(cat==="Consoles & Controllers"&&hardware!=="All")list=list.filter(item=>item.rawCategory===hardware);
