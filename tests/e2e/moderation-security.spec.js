@@ -833,3 +833,29 @@ test('T8.2: contradictory independent support counts never show misleading staff
  await expect(page.locator('#supportOpenCount')).toHaveText('—');
  await expect(page.locator('#supportSafetyCount')).toHaveText('—');
 });
+
+test('T8.5: uncertain moderation decision clears prepared incident handoff',async({page})=>{
+ await moderator(page);
+ await expect(page.locator('#reports')).toContainText('Private synthetic evidence');
+ await expect(page.locator('#appealsStatus')).toContainText('unavailable');
+ await expect(page.locator('#supportHealthStatus')).toContainText('unavailable');
+ await page.locator('#incidentPrepare').click();
+ await expect(page.locator('#incidentSummary')).toHaveValue(/Moderation queue: Loaded/);
+ await expect(page.locator('#incidentCopy')).toBeEnabled();
+ await page.evaluate(()=>{
+  const original=moderationFixture.rpc;
+  moderationFixture.rpc=async(name,payload)=>name==='review_deckplay_report'
+   ?{data:null,error:{message:'PRIVATE WRITE DETAILS MUST NOT LEAK'}}
+   :original(name,payload);
+ });
+ await page.getByRole('textbox',{name:'Reason for review action (required)'}).fill('Evidence checked before synthetic decision.');
+ page.once('dialog',dialog=>dialog.accept());
+ await page.getByRole('button',{name:'Resolve report',exact:true}).click();
+ await expect(page.locator('#state')).toContainText('outcome unconfirmed');
+ await expect(page.locator('#incidentSummary')).toHaveValue('');
+ await expect(page.locator('#incidentCopy')).toBeDisabled();
+ await expect(page.locator('#incidentStatus')).toContainText('Queue state changed');
+ await page.locator('#incidentPrepare').click();
+ await expect(page.locator('#incidentSummary')).toHaveValue(/Moderation queue: Unavailable/);
+ await expect(page.locator('#incidentSummary')).not.toHaveValue(/Private synthetic evidence|PRIVATE WRITE DETAILS/);
+});
