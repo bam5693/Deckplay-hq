@@ -36,10 +36,10 @@ window.createListingEditorClassification=(container,status)=>{
  const allowed={trading_cards:['single','deck','lot','sealed'],video_games:['game'],consoles:['console'],controllers:['console'],accessories:['console'],collectibles:['figure'],other:['other']};
  function sets(){deckplayFillOptions(controls.get('tcgEra'),Object.keys(deckplaySets[get('tcgGame')]||{}),'Not specified');deckplayFillOptions(controls.get('tcgSet'),[],'Not specified');deckplayFillOptions(controls.get('tcgVariant'),deckplayVariants[get('tcgGame')]||['Regular','Holo','Foil','Alternate Art','Promo','Other'],'Not specified')}
  function sync(){
-  const category=get('category'),cards=category==='trading_cards',hardware=['consoles','controllers','accessories'].includes(category);
-  const visible={all:true,cards,hardware,collectibles:category==='collectibles',games:category==='video_games',general:!cards,sports:cards&&get('tcgGame')==='sports_cards',graded:cards&&get('cardCondition')==='graded',deck:get('listingType')==='deck'};
+  const category=get('category'),cards=category==='trading_cards',sealed=cards&&get('listingType')==='sealed',hardware=['consoles','controllers','accessories'].includes(category);
+  const visible={all:true,cards,hardware,collectibles:category==='collectibles',games:category==='video_games',general:!cards,sports:cards&&get('tcgGame')==='sports_cards',graded:cards&&!sealed&&get('cardCondition')==='graded',deck:get('listingType')==='deck'};
   const required=new Set(['category','listingType','tcgGame','collectibleSubcategory','gamePlatform','consoleItemType','consoleBrand','consoleModel','condition','cardCondition','sportsSport','sportsBrand','sportsYear','sportsPlayer','gradingCompany','gradingScore','deckLeader','deckCardCount','deckList']);
-  for(const [id,{wrap,group}]of groups){wrap.hidden=!visible[group]||(id==='category'&&get('listingType')!=='other')||(id==='sportsBrandCustom'&&get('sportsBrand')!=='Other / Unknown');controls.get(id).disabled=busy||!enabled.checked||!visible[group]||(id==='sportsBrandCustom'&&get('sportsBrand')!=='Other / Unknown');controls.get(id).required=enabled.checked&&visible[group]&&required.has(id)}
+  for(const [id,{wrap,group}]of groups){const active=visible[group]&&!(id==='cardCondition'&&sealed);wrap.hidden=!active||(id==='category'&&get('listingType')!=='other')||(id==='sportsBrandCustom'&&get('sportsBrand')!=='Other / Unknown');controls.get(id).disabled=busy||!enabled.checked||!active||(id==='sportsBrandCustom'&&get('sportsBrand')!=='Other / Unknown');controls.get(id).required=enabled.checked&&active&&required.has(id)}
   fields.disabled=busy||!enabled.checked;enabled.disabled=busy;
  }
  fields.addEventListener('change',e=>{
@@ -47,6 +47,11 @@ window.createListingEditorClassification=(container,status)=>{
   if(id==='listingType'){
    set('category',defaults[get(id)]||'other');
    if(get(id)==='console')set('consoleItemType','Console');
+   // Sealed products are not graded singles; never inherit a previous card's slab.
+   if(get(id)==='sealed'){
+    set('cardCondition','sealed');
+    for(const field of ['gradingCompany','gradingScore','gradingCert'])set(field,'');
+   }else if(get('cardCondition')==='sealed')set('cardCondition','near_mint');
   }
   // Hardware subtype is the buyer-facing category, not a second seller question.
   if(id==='consoleItemType'&&get('listingType')==='console')set('category',({Console:'consoles',Controller:'controllers',Accessory:'accessories'})[get(id)]||'consoles');
@@ -125,6 +130,8 @@ window.createListingEditorClassification=(container,status)=>{
   }
   const conditionLine=line('Card condition');const option=[...controls.get('cardCondition').options].find(o=>o.textContent.trim()===conditionLine||(!latest&&description.includes('[Card Condition]\n'+o.textContent.trim())));
   if(option)set('cardCondition',option.value);else if(row.condition==='graded')set('cardCondition','graded');else if(row.condition==='new')set('cardCondition','sealed');
+  // A restored sealed box must never reopen as a raw/graded single, even with legacy disclosures.
+  if(get('listingType')==='sealed'&&get('category')==='trading_cards')set('cardCondition','sealed');
   set('deckList',listingEditorLatestDeckList(description));
   if(!get('consoleItemType'))set('consoleItemType',{consoles:'Console',controllers:'Controller',accessories:'Accessory'}[get('category')]);lastSelectedSport=get('sportsSport');lastSelectedGame=get('tcgGame');lastSelectedEra=get('tcgEra');lastSelectedSet=get('tcgSet')||get('tcgCustomSet');sync();
  }
@@ -136,13 +143,13 @@ window.createListingEditorClassification=(container,status)=>{
   if(type==='lot'&&!strip(description).trim())throw Error('Describe every item, quantity and condition included in the lot.');
   const lines=['Category: '+controls.get('category').selectedOptions[0].textContent,'Listing type: '+controls.get('listingType').selectedOptions[0].textContent];
   const labels={gamePlatform:'Platform',consoleItemType:'Hardware type',consoleBrand:'Brand',consoleModel:'Model',consoleStorage:'Storage / version',sportsSport:'Sport',sportsBrand:'Sports brand',sportsProductLine:'Product line',sportsYear:'Year',sportsPlayer:'Player',gradingCompany:'Grader',gradingScore:'Grade',gradingCert:'Certification',tcgCardNumber:'Card number',tcgRarity:'Rarity',tcgEdition:'Edition / printing',tcgLanguage:'Language',deckLeader:'Deck',deckCardCount:'Cards',deckList:'Full decklist'};
-  if(cards)lines.push('Card condition: '+controls.get('cardCondition').selectedOptions[0].textContent);
+  if(cards)lines.push('Card condition: '+(type==='sealed'?'Sealed / Unopened':controls.get('cardCondition').selectedOptions[0].textContent));
   for(const [id,label]of Object.entries(labels))if(!controls.get(id).disabled&&get(id).trim()){
    const exact=id==='sportsBrand'&&get(id)==='Other / Unknown'?get('sportsBrandCustom').trim():get(id).trim();
    if(exact)lines.push(label+(id==='deckList'?':\n':': ')+exact);
   }
   if(cards){const setName=get('tcgCustomSet').trim()||get('tcgSet'),variant=get('tcgCustomVariant').trim()||get('tcgVariant');if(setName)lines.push('Set: '+setName);if(variant)lines.push('Variant: '+variant)}
-  return {category,product_type:type,tcg_game:cards?get('tcgGame'):null,collectible_subcategory:category==='collectibles'?get('collectibleSubcategory'):null,condition:cards?({near_mint:'like_new',lightly_played:'used',moderately_played:'used',heavily_played:'damaged',damaged:'damaged',sealed:'new',graded:'graded'})[get('cardCondition')]:get('condition'),description:(contentsBlock?contentsBlock+'\n\n':'')+'[Listing classification]\n'+lines.join('\n')+'\n[End classification]\n\n'+strip(description)};
+  return {category,product_type:type,tcg_game:cards?get('tcgGame'):null,collectible_subcategory:category==='collectibles'?get('collectibleSubcategory'):null,condition:cards?(type==='sealed'?'new':({near_mint:'like_new',lightly_played:'used',moderately_played:'used',heavily_played:'damaged',damaged:'damaged',sealed:'new',graded:'graded'})[get('cardCondition')]):get('condition'),description:(contentsBlock?contentsBlock+'\n\n':'')+'[Listing classification]\n'+lines.join('\n')+'\n[End classification]\n\n'+strip(description)};
  }
  reset();return {reset,values,strip,preserve(original,edited){if(strip(original).trim()===(edited||'').trim())return original;const prefix=String(original||'').slice(0,String(original||'').length-strip(original).length);return prefix+(edited||'')||null},setBusy(value){busy=value;sync()}};
 };
