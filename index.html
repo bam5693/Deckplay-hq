@@ -1037,16 +1037,19 @@ function itemArtwork(item){const image=safeImageUrl(item.imageUrls?.[0]);return 
 let passwordResetPending=false;
 let onlyMyListings=false,onlySavedListings=false;
 const blockedCollectorIds=new Set();
-let blockedCollectorsLoadVersion=0;
+let blockedCollectorsLoadVersion=0,blockedCollectorsReadyFor=null;
 async function loadBlockedCollectors(){
  const request=++blockedCollectorsLoadVersion,userId=currentUser?.id;
- if(!userId){blockedCollectorIds.clear();return true}
+ // A verified same-account block list remains usable while refreshing.
+ if(blockedCollectorsReadyFor!==(userId||"anonymous"))blockedCollectorsReadyFor=null;
+ if(!userId){blockedCollectorIds.clear();blockedCollectorsReadyFor="anonymous";return true}
  try{
   const lookup=supabaseClient.from("user_blocks").select("blocked_id").eq("blocker_id",userId);
   const {data,error}=await readMarketplaceRequest(lookup,8000);
   if(request!==blockedCollectorsLoadVersion||currentUser?.id!==userId)return false;
   if(error||!validBlockedCollectorRows(data))throw error||Error("Blocked-collector response was incomplete.");
   blockedCollectorIds.clear();data.forEach(x=>blockedCollectorIds.add(x.blocked_id));
+  blockedCollectorsReadyFor=userId;
   return true;
  }catch(error){
   if(request===blockedCollectorsLoadVersion&&currentUser?.id===userId)console.warn("Could not confirm blocked collectors; catalog will remain hidden until retry",error);
@@ -1148,13 +1151,16 @@ async function readMarketplaceRequest(request,timeoutMs){
  finally{clearTimeout(deadline)}
 }
 async function loadListings(){
- const requestId=++listingsLoadVersion;
+ const requestId=++listingsLoadVersion,viewer=currentUser?.id||null,epoch=listingAccountVersion;
+ const current=()=>requestId===listingsLoadVersion&&(currentUser?.id||null)===viewer&&listingAccountVersion===epoch&&blockedCollectorsReadyFor===(viewer||"anonymous");
  listingSource="loading";items=[];render();refreshWantedMatchResults();
+ // Do not fetch/display a new account catalog until blocks are verified.
+ if(blockedCollectorsReadyFor!==(viewer||"anonymous"))return;
  try{
   const request=supabaseClient.from("listings").select("id,title,description,category,tcg_game,collectible_subcategory,price,condition,accepts_trades,accepts_price_offers,image_urls,created_at,seller_id")
    .eq("status","active").order("created_at",{ascending:false});
   const {data,error}=await readMarketplaceRequest(request,12000);
-  if(requestId!==listingsLoadVersion)return;
+  if(!current())return;
   if(error)throw error;
   const visibleData=(data||[]).filter(row=>!blockedCollectorIds.has(row.seller_id));
   // Show items immediately: a slow/missing public profile must never hide a
@@ -1167,16 +1173,16 @@ async function loadListings(){
   try{
    const profileRequest=supabaseClient.from("profiles").select("id,username,display_name").in("id",sellerIds);
    const {data:publicProfiles,error:profilesError}=await readMarketplaceRequest(profileRequest,5000);
-   if(requestId!==listingsLoadVersion)return;
+   if(!current())return;
    if(profilesError){console.warn("Seller display names are unavailable",profilesError);return}
    const sellersById=new Map((publicProfiles||[]).map(profile=>[profile.id,profile]));
    items=visibleData.map(row=>marketplaceItemFromRow(row,sellersById.get(row.seller_id)));
    render();
   }catch(profileError){
-   if(requestId===listingsLoadVersion)console.warn("Seller names temporarily unavailable",profileError);
+   if(current())console.warn("Seller names temporarily unavailable",profileError);
   }
  }catch(error){
-  if(requestId!==listingsLoadVersion)return;
+  if(!current())return;
   console.warn("Live marketplace listings unavailable",error);
   items=[];listingSource="error";render();refreshWantedMatchResults();
  }
@@ -3028,7 +3034,10 @@ function syncInboxDraftUser(){
   resetWantedPublisher();closeModal("wantedModal");
   ++listingAccountVersion;++cloudDraftRequestVersion;cloudDraftBusy=false;cloudDraftControls(false);document.getElementById("listingCloudDraftStatus").textContent="";document.getElementById("listingForm").reset();document.getElementById("listingType").dispatchEvent(new Event("change"));listingSelectedPhotos=[];renderListingPhotos();syncCategoryFields();syncGradedCondition();document.getElementById("deckFields").hidden=true;document.getElementById("listingStatus").textContent="";closeModal("sellModal");
   profileInventoryFilter={search:"",status:"all",category:"all"};window.listingEditor?.reset?.();window.sellerOverview?.reset?.();window.privateMessagePhotos?.reset?.();inboxDrafts.clear();messageSendAttempts.clear();tradeSendAttempts.clear();inboxOlderMessages.clear();inboxOlderExhausted.clear();inboxNegotiationPages.clear();inboxConversationCursor=null;inboxConversationExhausted=false;inboxOlderPriceOffers.clear();inboxOlderTradeOffers.clear();inboxPriceCursor=null;inboxTradeCursor=null;inboxPriceExhausted=false;inboxTradeExhausted=false;inboxConversationFilter={search:"",unread:false};inboxDraftUser=id;if(id)restoreInboxDrafts(id);++tradePickerVersion;tradeTargetId=null;tradeRecipientId=null;document.getElementById("tradeComposeForm").reset();document.getElementById("tradeCashAmount").disabled=true;document.getElementById("tradeOfferStatus").textContent="";closeModal("tradeComposeModal");tradeBundleSelection=[];document.getElementById("tradeBundleItems").replaceChildren();document.getElementById("tradeBundleCount").textContent="";
-  ++blockedCollectorsLoadVersion;blockedCollectorIds.clear();document.getElementById("blockedUsersList").replaceChildren();document.getElementById("settingsBlockCount").textContent="";
+  ++blockedCollectorsLoadVersion;blockedCollectorsReadyFor=null;blockedCollectorIds.clear();
+  // Hide former-account cards and invalidate their in-flight reads immediately.
+  ++listingsLoadVersion;items=[];listingSource="loading";render();refreshWantedMatchResults();
+  document.getElementById("blockedUsersList").replaceChildren();document.getElementById("settingsBlockCount").textContent="";
   ++reportDialogVersion;reportTargetUser=null;reportTargetListing=null;reportTargetBlocked=false;document.getElementById("reportForm").reset();document.getElementById("reportStatus").textContent="";document.querySelector('#reportForm button[type="submit"]').disabled=false;closeModal("reportModal");
   ++notificationSettingsVersion;notificationSettingsOwner=null;notificationSettingsLoading=false;notificationPreferenceControls(true);document.querySelectorAll("[data-notify-pref]").forEach(input=>input.checked=false);document.getElementById("notificationSettingsStatus").textContent="";++inboxLoadVersion;++profileLoadVersion;++priceOffersLoadVersion;++tradeOffersLoadVersion;++unreadCountLoadVersion;++profileEditorLoadVersion;++profileSaveVersion;const profileSaveForm=document.getElementById("profileForm");delete profileSaveForm.dataset.pending;delete profileSaveForm.dataset.loadFailed;profileSaveForm.removeAttribute("aria-busy");profileSaveForm.querySelectorAll("input,textarea,select,button[type=submit]").forEach(el=>el.disabled=false);document.getElementById("profileStatus").textContent="";selectedInboxCollector=null;
   for(const name of ["messageInbox","inboxNotificationList","notificationList","priceOffersList","tradeOffersList"])document.getElementById(name).replaceChildren();
