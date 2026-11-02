@@ -136,8 +136,13 @@
     new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('Support health timed out')),12000)})
    ]);
    if(!active())return;
-   if(!Array.isArray(result)||result.length!==2||result.some(row=>row.error||!Number.isSafeInteger(row.count)||row.count<0))
-    throw Error('Support health unavailable');
+   if(!Array.isArray(result)||result.length!==2)throw Error('Support health unavailable');
+   // Do not mask permission revocation as a generic count failure: it must
+   // immediately scrub previously loaded moderator evidence and controls.
+   for(const row of result){
+    if(row?.error)throw row.error;
+    if(!Number.isSafeInteger(row?.count)||row.count<0)throw Error('Support health unavailable');
+   }
    supportOpen.textContent=String(result[0].count);
    supportSafety.textContent=String(result[1].count);
    supportQueueState='snapshot loaded';supportCheckedAt=new Date().toISOString();invalidateIncidentDraft();

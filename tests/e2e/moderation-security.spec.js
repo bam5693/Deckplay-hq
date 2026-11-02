@@ -731,3 +731,32 @@ test('T8.2: live staff support totals fail closed and never cross account bounda
  await expect(page.locator('#supportSafetyCount')).toHaveText('—');
  await expect(page.locator('#reports')).toBeEmpty();
 });
+
+test('T8.2: support count authorization revocation clears all private moderator data',async({page})=>{
+ await moderator(page);
+ await expect(page.locator('#reports')).toContainText('Private synthetic evidence');
+ await expect(page.locator('#supportHealthPanel')).toBeVisible();
+ await page.evaluate(()=>{
+  moderationFixture.from=table=>{
+   if(table!=='support_tickets')throw Error('Unexpected table');
+   return {
+    select(columns,options){
+     if(columns!=='id'||options?.head!==true||options?.count!=='exact')throw Error('Unexpected private fields');
+     return this;
+    },
+    eq(){return this},
+    neq(){return Promise.resolve({count:null,error:{code:'42501',status:403,message:'PRIVATE ACCESS DENIED DETAILS'}})}
+   };
+  };
+ });
+ await page.locator('#supportHealthRefresh').click();
+ await expect(page.locator('#state')).toContainText('Moderator access could not be verified');
+ await expect(page.locator('#state')).not.toContainText('PRIVATE ACCESS DENIED DETAILS');
+ await expect(page.locator('#reports')).toBeEmpty();
+ await expect(page.locator('#incidentPanel')).toBeHidden();
+ await expect(page.locator('#appealsPanel')).toBeHidden();
+ await expect(page.locator('#supportHealthPanel')).toBeHidden();
+ await expect(page.locator('#supportOpenCount')).toHaveText('—');
+ await expect(page.locator('#supportSafetyCount')).toHaveText('—');
+ await expect(page.locator('[data-report-filter="all"]')).toBeDisabled();
+});
