@@ -37,7 +37,10 @@
   return Number.isFinite(age)&&(age>300000||age<0);
  }
  function incidentFreshnessSignature(){
-  return [queueCheckedAt,appealCheckedAt,supportCheckedAt].map(t=>healthIsStale(t)?'stale':'current').join('|');
+  // Bind the prepared handoff to both observed health and exact queue states.
+  // Null timestamps alone cannot distinguish a failed queue from an unchecked one.
+  return [[queueState,queueCheckedAt],[appealQueueState,appealCheckedAt],[supportQueueState,supportCheckedAt]]
+   .map(([state,checkedAt])=>[state,checkedAt||'none',healthIsStale(checkedAt)?'stale':'current'].join(':')).join('|');
  }
  function selectFilter(value){reportFilter=value;filters.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.reportFilter===value)))}
  function clearPrivate(){
@@ -235,7 +238,7 @@
  function markReviewUnconfirmed(message){
   reportsSnapshot=[];reviewDrafts=new Map();out.replaceChildren();
   coverage.textContent='';filters.forEach(control=>control.disabled=true);
-  queueState='unavailable';queueCheckedAt=null;
+  queueState='unavailable';queueCheckedAt=null;invalidateIncidentDraft();
   state.textContent='Moderation decision outcome unconfirmed. Refresh the queue and inspect status/history before any further action.';
   status.textContent=message;
  }
