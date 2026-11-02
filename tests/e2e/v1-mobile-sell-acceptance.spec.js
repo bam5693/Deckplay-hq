@@ -187,3 +187,30 @@ test('restoring a saved Other hardware draft keeps its buyer category and hidden
  await expect(page.locator('#consoleItemType')).toHaveValue('Accessory');
  await expect(page.locator('#consoleItemTypeWrap')).toBeVisible();
 });
+
+
+test('quantity and bundle help follows the buyer-facing category without rewriting seller units',async({page})=>{
+ const cases=[
+  ['game','video_games','games or copies','games, copies'],
+  ['console','consoles','hardware units','consoles, controllers, accessories'],
+  ['figure','collectibles','figures or collectibles','figures, statues'],
+  ['deck','trading_cards','complete decks','cards, complete decks, sealed packs'],
+  ['sealed','trading_cards','sealed products','cards, complete decks, sealed packs']
+ ];
+ for(const [type,category,phrase,placeholder] of cases){
+  await page.locator('#listingType').selectOption(type);
+  await expect(page.locator('#category')).toHaveValue(category);
+  await expect(page.locator('#listingContentsHelp')).toContainText(phrase);
+  await expect(page.locator('#listingContentsHelp')).toContainText('not priced per copy');
+  await expect(page.locator('#listingQuantityUnit')).toHaveAttribute('placeholder','e.g. '+placeholder);
+ }
+ await page.locator('#listingQuantityUnit').fill('my exact units');
+ await page.locator('#listingType').selectOption('game');
+ await expect(page.locator('#listingQuantityUnit')).toHaveValue('my exact units');
+ await page.locator('#listingType').selectOption('other');
+ await page.locator('#category').selectOption('controllers');
+ await expect(page.locator('#listingContentsHelp')).toContainText('hardware units');
+ await page.locator('#category').selectOption('other');
+ await expect(page.locator('#listingContentsHelp')).toContainText('items sold together');
+ await expect(page.locator('#listingContentsHelp')).not.toContainText('hardware units');
+});
