@@ -197,6 +197,9 @@ test('T8.5: verified operator can prepare a safe incident handoff when report qu
  await page.evaluate(()=>{appealTestMode='error'});
  await page.locator('#appealsRefresh').click();
  await expect(page.locator('#appealsStatus')).toContainText('unavailable. Refresh appeals to retry.');
+ await expect(page.locator('#incidentSummary')).toHaveValue('');
+ await expect(page.locator('#incidentCopy')).toBeDisabled();
+ await expect(page.locator('#incidentStatus')).toContainText('Queue state changed');
  await page.locator('#incidentPrepare').click();
  const failedAppealDraft=await page.locator('#incidentSummary').inputValue();
  expect(failedAppealDraft).toContain('Moderation appeals: Unavailable (verified staff; appeal request failed)');
