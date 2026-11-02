@@ -1903,6 +1903,24 @@ document.getElementById("listingForm").addEventListener("reset",()=>queueMicrota
 // Text-only drafts survive a page reload in this browser tab. Never store photos or credentials.
 const listingDraftKey=id=>"deckplay-listing-draft-v1:"+id;
 let applyingListingDraft=false,listingDraftEditVersion=0,cloudDraftRequestVersion=0,cloudDraftBusy=false;
+// A new sport must not inherit the previous sport's manufacturer, product line,
+// player, year or grading identity. Draft restoration and form reset are distinct
+// from a deliberate seller change; never discard their saved values.
+let lastListingSportsSport=document.getElementById("sportsSport").value;
+document.getElementById("sportsSport").addEventListener("change",()=>{
+ const sport=document.getElementById("sportsSport").value;
+ if(applyingListingDraft){lastListingSportsSport=sport;return}
+ if(sport===lastListingSportsSport)return;
+ const previous=lastListingSportsSport;lastListingSportsSport=sport;
+ if(!previous)return;
+ for(const id of ["sportsBrand","sportsBrandCustom","sportsProductLine","sportsYear","sportsPlayer","gradingCompany","gradingScore","gradingCert"])
+  document.getElementById(id).value="";
+ syncSportsBrandCustom();
+ document.getElementById("listingStatus").textContent="Sport changed. Previous brand, product line, year, player and grading certificate were cleared; review before posting.";
+});
+document.getElementById("listingForm").addEventListener("reset",()=>queueMicrotask(()=>{
+ lastListingSportsSport=document.getElementById("sportsSport").value;
+}));
 function collectListingDraftValues(){
  const form=document.getElementById("listingForm");
  return Object.fromEntries([...form.elements].filter(el=>el.id&&["INPUT","SELECT","TEXTAREA"].includes(el.tagName)&&!["file","submit","hidden"].includes(el.type)).map(el=>[el.id,el.type==="checkbox"?el.checked:el.value]));
