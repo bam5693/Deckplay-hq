@@ -1,4 +1,4 @@
-name: Trunk 8 bounded moderator decision focused check
+name: Trunk 8 private operations focused check
 on:
   push:
     branches: [dev/hourly-trunk8]
@@ -35,6 +35,6 @@ jobs:
           path: ~/.cache/ms-playwright
           key: staging-playwright-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install chromium --only-shell
-      - name: T8.4 bounded moderator decision local mock only (desktop and mobile)
+      - name: T8.5 incident handoff local mock only (desktop and mobile)
         run: |
-          npx playwright test --config=playwright.local.config.js moderation-security.spec.js --grep 'T8.4: confirmed review stays confirmed after failed refresh and uncertain writes require inspection' --project=local-desktop --project=local-mobile --max-failures=1 --timeout=20000
+          npx playwright test --config=playwright.local.config.js moderation-security.spec.js --grep 'T8.5: verified operator can prepare a safe incident handoff when report queue fails' --project=local-desktop --project=local-mobile --max-failures=1 --timeout=20000
