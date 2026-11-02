@@ -486,21 +486,51 @@
   incidentCopy.disabled=false;incidentStatus.textContent='Safe draft prepared locally. Nothing has been sent.';
  });
  incidentCopy.addEventListener('click',async()=>{
-  if(!authorizedUser||incident.hidden||document.hidden||!incidentSummary.value)return;
-  // Prepared health claims must not be copied after their freshness expires.
-  if(!incidentPreparedAt||Date.now()<incidentPreparedAt||Date.now()-incidentPreparedAt>300000||incidentFreshness!==incidentFreshnessSignature()){
+  if(!authorizedUser||incident.hidden||document.hidden||!incidentSummary.value||incidentCopy.disabled)return;
+  // A prepared handoff is not proof the staff session still has MFA/role access.
+  // Reverify before copying, and recheck freshness after any slow authorization.
+  const fresh=()=>incidentPreparedAt&&Date.now()>=incidentPreparedAt&&Date.now()-incidentPreparedAt<=300000&&incidentFreshness===incidentFreshnessSignature();
+  if(!fresh()){
    clearIncidentDraft();
    incidentStatus.textContent='Handoff snapshot expired. Refresh relevant queues and prepare a new handoff before copying.';
    return;
   }
   const version=generation,owner=authorizedUser,value=incidentSummary.value;
-  const active=()=>version===generation&&owner===authorizedUser&&!incident.hidden&&!document.hidden;
+  let expired=false,timeout,verified=false;
+  const current=()=>version===generation&&owner===authorizedUser&&!incident.hidden&&!document.hidden;
+  const active=()=>current()&&!expired;
+  incidentCopy.disabled=true;incidentStatus.textContent='Rechecking staff MFA and moderator access before copying…';
   try{
+   const userId=await Promise.race([
+    verifyAccess(active),
+    new Promise((_,reject)=>{timeout=setTimeout(()=>{expired=true;reject(Error('Handoff access timed out'))},12000)})
+   ]);
+   if(!active())throw Error('Handoff access timed out');
+   if(userId!==owner)deny('Moderator account changed. Refresh to retry.');
+   verified=true;
+   if(!fresh()||incidentSummary.value!==value){
+    clearIncidentDraft();
+    incidentStatus.textContent='Handoff changed or expired during access verification. Prepare a fresh handoff.';
+    return;
+   }
    if(!navigator.clipboard?.writeText)throw Error('clipboard unavailable');
    await navigator.clipboard.writeText(value);
    if(active())incidentStatus.textContent='Handoff copied. Share it only through an approved private channel.';
-  }catch{
-   if(active()){incidentSummary.focus();incidentSummary.select();incidentStatus.textContent='Clipboard unavailable. The handoff is selected for manual copying.'}
+  }catch(error){
+   if(!current())return;
+   if(error.accessDenied||error.code==='42501'||error.status===401||error.status===403){
+    ++generation;clearPrivate();
+    state.textContent=error.accessDenied?error.message:'Moderator access could not be verified. Refresh to retry.';
+   }else if(!verified){
+    clearIncidentDraft();
+    incidentStatus.textContent='Staff access could not be reverified. Refresh the queues and prepare a new handoff before copying.';
+   }else{
+    incidentSummary.focus();incidentSummary.select();
+    incidentStatus.textContent='Clipboard unavailable. The verified handoff is selected for manual copying.';
+   }
+  }finally{
+   clearTimeout(timeout);
+   if(current()&&incidentSummary.value)incidentCopy.disabled=false;
   }
  });
  filters.forEach(button=>button.addEventListener('click',()=>{
