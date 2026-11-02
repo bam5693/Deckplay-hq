@@ -24,7 +24,8 @@ window.createListingEditorClassification=(container,status)=>{
   }
   // Hardware subtype is the buyer-facing category, not a second seller question.
   if(id==='consoleItemType'&&get('listingType')==='console')set('category',({Console:'consoles',Controller:'controllers',Accessory:'accessories'})[get(id)]||'consoles');
-  if(id==='category'&&!allowed[get(id)]?.includes(get('listingType')))set('listingType',allowed[get(id)]?.[0]||'other');
+  // The explicit category for an Other listing must not silently turn it into a Single/Game.
+   if(id==='category'&&get('listingType')!=='other'&&!allowed[get(id)]?.includes(get('listingType')))set('listingType',allowed[get(id)]?.[0]||'other');
   if(id==='tcgGame')sets();
   if(id==='sportsBrand'){
    set('sportsProductLine','');if(get(id)!=='Other / Unknown')set('sportsBrandCustom','');
