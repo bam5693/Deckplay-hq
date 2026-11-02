@@ -1,15 +1,14 @@
-# DeckPlay HQ — Trunk 4 hourly checkpoint (2026-11-01 23:06 CST)
+# DeckPlay HQ — Trunk 4 checkpoint (2026-11-02 00:15 CST)
 
-**Owner:** T4.1–T4.6, branch `dev/hourly-autonomous`, draft PR #10 to staging. No shared staging/production edits or retired lease.
+**Owner:** T4.1–T4.6 on `dev/hourly-autonomous`; draft PR #10 for integration-lead review. No staging/production writes.
 
-## DONE — branch code, NOT V1 acceptance
-- **T4.2 Wanted matching / notes:** `7c502c1b44684bf8421d27c87a24f13b15367037` rejects inline or non-final `[DeckPlay match: {...}]` examples as generated matching data. A buyer's ordinary notes are no longer truncated and a quoted fake card number no longer invents an exact listing match. Legacy literal `\\n` separators no longer appear on the board.
-- **Focused proof:** reproduced old false match and truncated notes; 7/7 V8 assertions on patched actual parser/notes functions PASS (inline quote, trailing prose, real/literal newline, standalone generated block, earlier example + final generated block). `d4ff8013c1799482033c8faee7237a957152b1d4` adds permanent Node regressions; test file syntax PASS; **Node suite NOT run**. Prior T4 passing source checks retained, not rerun.
+## DONE — branch code, NOT accepted
+- **T4.6 collection inquiry cancel/timeout recovery:** `dd98b781c096986461316acec3f7e5d1fe41deae` preserves an unsent item, intent and message when a collector closes and reopens the same inquiry. A timed-out send remains visibly uncertain and **Send inquiry** stays disabled after re-entry until the buyer chooses **Check inbox**; the draft is restored without falsely reporting delivery. A successful send clears the draft, and account switching clears private draft state. Trade-only consent remains enforced in the restored form.
+- **Focused proof:** 5/5 V8 assertions on actual account/recipient draft helpers and 5/5 mocked executions of the changed re-entry handler PASS; all five inline scripts parse. `b773685ce7c6699cece3dc1416d51619018e1f7c` adds two Playwright regressions (cancel/re-entry, timeout/re-entry) that parse but **were NOT run**. Existing passed T4 evidence was not rerun.
 
-## IN PROGRESS — UX / staging acceptance BLOCKED
-- T4.1–T4.6 remain unchecked on staging scoreboard. Jayden TCG buyer: quoted metadata must stay visible and not create a false match; Tanner sports collector: generated final classification must still match precisely. Source-level evidence only; no independent desktop/mobile light/dark, signed protected staging, separate reviewer or physical Android pass. Owner screenshot atlas **text** read; JPG bytes **not inspected**.
-- PR #10 is draft and conflicted; integration lead owns conflict resolution. Legacy notes ending with a valid standalone JSON marker are indistinguishable from generated metadata without a schema change; not claimed solved.
+## IN PROGRESS — UX BLOCKED
+- T4.1–T4.6 remain unchecked on staging scoreboard. Jayden (One Piece buyer) should regain his draft after Cancel; Tanner (sports collector) should not receive accidental duplicate first contact after a timeout. No authenticated protected staging, independent mobile light/dark or desktop visual review, physical Android, or second reviewer proof. `docs/OWNER-SCREENSHOT-REGRESSION-ATLAS.md` was not found on branch or staging; owner screenshot image bytes were not inspected. PR #10 remains conflicted.
 
 ## NEXT
-1. Inspect the next concrete unfinished T4.2/T4.3 Wanted matching or alert issue; build a scoped customer-facing fix without broad retests.
-2. Integration lead resolves PR #10 conflicts and performs focused signed Jayden/Tanner UX/privacy acceptance before checking any T4 item.
+- Integration lead resolves PR #10 conflicts and runs the two focused signed buyer/seller journeys and independent mobile UX review before any acceptance check.
+- Continue with the next demonstrated incomplete T4.4–T4.6 collection/privacy defect on this branch only; do not repeat unaffected green suites.
