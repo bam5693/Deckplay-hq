@@ -250,3 +250,15 @@ Focused [test source](https://github.com/bam5693/Deckplay-hq/blob/3b17c5970652a3
 | P1 | Owner atlas 33652 brand native select, 33656 category duplication, 33660 Cancel/Post | Independent reviewer must inspect real Android-sized light/dark screens and run cold seller→buyer path. | **UX BLOCKED**; screenshot bytes, browser, physical Android and signed buyer/seller not inspected. |
 
 This fix adds no required question or new catalog entries. Eight-type guard is **source-only**, not eight browser journeys. T1.1/T1.2 accepted; T1.3–T1.6 OPEN. No shared staging or production changes.
+
+
+## 2026-11-02 15:28 CST — T1.4 edit price scope / collector UX
+
+| Priority | Collector challenge / source | Owner + exact focused check | Status |
+| --- | --- | --- | --- |
+| P1 | Tanner edits a 3-game lot; edit modal previously said only `Asking price ($)`, unlike seller creation; owner 33658/33660 quantity/footer concerns. | T1: `tests/security/trunk1-edit-whole-lot-price-scope.test.cjs` + signed lot edit → buyer detail/offer context. | **BRANCH FIX** [9d796ee](https://github.com/bam5693/Deckplay-hq/commit/9d796ee6170f502c856b97fa8945f4afed8b696d), V8 5/5, staging/independent UX **UNKNOWN**. |
+| P0 | Historical duplicate Type/Category, dark deck panel, long native select and Cancel inconsistencies (33656/33662/33660). | T1 + independent reviewer: 8-type 360px mobile light/dark cold journeys. | Earlier branch candidates; **VISUAL REVIEW BLOCKED**. |
+| P0 | Vintage O-Pee-Chee/Parkhurst/Leaf and PR #30 overlap. | T1 + integration: signed vintage publish/edit/buyer readback without modern manufacturer inference. | **PENDING integration / NOT VERIFIED**. |
+| P1 | Remaining major Pokémon/One Piece/other TCG, sport and hardware taxonomy. | T1: verified official sources and single shared seller→buyer taxonomy; scoped signed checks. | **PARTIAL / UNKNOWN**. |
+
+The changed editor price label applies to all eight types without adding required fields. Tanner/Jayden scenarios and 5/5 helper tests are **source-only**; no actual mobile light/dark screenshots, original owner JPG inspection, native Node/browser run, independent reviewer, physical Android, real signed seller/buyer or deployed asset parity. **T1.3–T1.6 not accepted; T1.1/T1.2 retained.**
