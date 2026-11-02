@@ -207,3 +207,15 @@ Focused [test source](https://github.com/bam5693/Deckplay-hq/blob/3b17c5970652a3
 | P1 | Native long Android selects, dark deck contrast, Cancel/Post; atlas 33652/33654/33660/33662 | Independent visual reviewer to inspect real Android-sized light/dark images and physical phone, not generated screenshot filenames alone. | **VISUAL REVIEW BLOCKED**. |
 
 **Verification:** committed test [692eb7e](https://github.com/bam5693/Deckplay-hq/commit/692eb7e9ec43ce7284b857b3318eb19ed8cbf1f7), baseline 6/9 versus branch 9/9 in V8 Node-compatible harness; native Node/CI, signed buyer/seller, browser, mobile screenshots, physical Android and exact deployed parity NOT VERIFIED. T1.1/T1.2 remain accepted, T1.3–T1.6 open. Draft PR #25 is not live; no claim of full catalog completeness.
+
+
+## 2026-11-02 01:47 CST — brand-specific product line invalidation
+
+| Priority | Collector item / source | Impact, owner and exact check | Verified status |
+| --- | --- | --- | --- |
+| P1 | [Panini Prizm football](https://blog.paniniamerica.net/panini-wins-top-selling-toy-by-super-category-for-nfl-2024-prizm-football-in-circanas-global-toy-performance-awards/) vs [Topps Chrome baseball](https://www.topps.com/products/2024-topps-chrome-baseball-hobby-box) | A brand change previously kept the old product line, making buyer metadata inconsistent. T1 owner: `tests/security/trunk1-brand-product-line-switch.test.cjs` seller create/edit and buyer latest classification. | **FIXED BRANCH** [3919879](https://github.com/bam5693/Deckplay-hq/commit/3919879785e2e4844bb6c370508dc81b6568b04c), [3149898](https://github.com/bam5693/Deckplay-hq/commit/31498983d2b6c117178a74c9c225ad57f732396d); 4/4 V8 Node-compatible checks, signed staging **UNKNOWN**. |
+| P1 | Pro Set/Pacific custom brand; prior vintage evidence in checkpoint | Changing a custom brand retained old brand-specific line. T1 owner: same focused custom-brand change assertion. | **FIXED BRANCH / V8 PASS**; no actual signed publish/edit/buyer readback. |
+| P0 | O-Pee-Chee/Parkhurst/Leaf, vintage manufacturer attribution | Mainstream hockey brand options and modern vs vintage attribution still need integration review; T1 owner + manual G acceptance. | **SEPARATE PR #30 candidate**, not claimed deployed. |
+| P1 | Owner atlas 33652 brand native select, 33656 category duplication, 33660 Cancel/Post | Independent reviewer must inspect real Android-sized light/dark screens and run cold seller→buyer path. | **UX BLOCKED**; screenshot bytes, browser, physical Android and signed buyer/seller not inspected. |
+
+This fix adds no required question or new catalog entries. Eight-type guard is **source-only**, not eight browser journeys. T1.1/T1.2 accepted; T1.3–T1.6 OPEN. No shared staging or production changes.
