@@ -1,0 +1,23 @@
+name: Dispatch focused signed T1.3 staging acceptance
+# No staging secrets are supplied to this launcher; the existing trusted
+# private-staging.yml environment and OIDC credential exchange own test access.
+on:
+  push:
+    branches: [test/staging-reporting]
+    paths:
+      - 'tests/reports/t1-metadata-acceptance-request.txt'
+permissions:
+  contents: read
+  actions: write
+jobs:
+  dispatch:
+    name: Request only the allowlisted T1.3 signed browser journey
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Ask the existing protected staging workflow to run one test
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X POST "repos/${{ github.repository }}/actions/workflows/private-staging.yml/dispatches" \
+            -f ref=test/staging-reporting -F 'inputs[focused_live_test]=t1-metadata-buyer-readback-live'
