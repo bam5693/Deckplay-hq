@@ -537,3 +537,25 @@ test('saved profile retries malformed listing details instead of labeling saved 
  await page.locator('[data-retry-profile-saved]').click();
  await expect(page.locator('#profilePageContent')).toContainText('TEST ONLY recovered card');
 });
+
+
+test('a general Saved refresh cannot clear an uncertain favorite write',async({page})=>{
+ await fixture(page);
+ await page.locator('[data-heart]').click();
+ await page.evaluate(()=>failFavorite(Error('Network unavailable')));
+ await expect(page.locator('[data-heart]')).toHaveAttribute('aria-label','Check saved status');
+ await page.evaluate(async()=>{
+  resetSavedListingsForAccount('first-buyer');
+  readMarketplaceRequest=async()=>({data:[],error:null}); // Snapshot can precede the timed-out write.
+  await loadSavedListings();
+  window.savedStatusReads=0;window.savedDuplicateWrites=0;
+  supabaseClient.from=()=>({
+   select:()=>{const q={eq:()=>q,maybeSingle:async()=>{savedStatusReads++;return {data:{listing_id:'favorite-item'},error:null}}};return q},
+   insert:()=>{savedDuplicateWrites++;throw Error('Unexpected duplicate save')}
+  });
+ });
+ await expect(page.locator('[data-heart]')).toHaveAttribute('aria-label','Check saved status');
+ await page.locator('[data-heart]').click();
+ await expect(page.locator('[data-heart]')).toHaveAttribute('aria-label','Remove from saved items');
+ expect(await page.evaluate(()=>[savedStatusReads,savedDuplicateWrites])).toEqual([1,0]);
+});
