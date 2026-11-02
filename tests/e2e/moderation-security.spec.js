@@ -530,3 +530,55 @@ test('T8.2: stalled report queue refresh times out safely and allows retry',asyn
  await expect(page.locator('#reports')).toContainText('Current authorized evidence');
  await expect(page.locator('#reports')).not.toContainText('STALE PRIVATE REPORT');
 });
+
+test('T8.4: stalled moderator verification never writes and timed-out decisions remain unconfirmed',async({page})=>{
+ await moderator(page);
+ await expect(page.locator('#reports')).toContainText('Private synthetic evidence');
+ await page.clock.install();
+ await page.evaluate(()=>{
+  window.finishDecisionMfa=null;
+  moderationFixture.auth.mfa.getAuthenticatorAssuranceLevel=()=>new Promise(resolve=>window.finishDecisionMfa=resolve);
+ });
+ await page.getByRole('textbox',{name:'Reason for review action (required)'}).fill('Reviewed synthetic evidence and documented the reason.');
+ page.once('dialog',dialog=>dialog.accept());
+ await page.getByRole('button',{name:'Resolve report',exact:true}).click();
+ await expect.poll(()=>page.evaluate(()=>typeof finishDecisionMfa)).toBe('function');
+ await expect(page.locator('#refreshReports')).toBeDisabled();
+ await page.clock.fastForward(12050);
+ await expect(page.locator('#state')).toContainText('No review action was sent');
+ await expect(page.locator('#reports')).toBeEmpty();
+ await expect(page.locator('#refreshReports')).toBeEnabled();
+ expect(await page.evaluate(()=>moderationCalls.filter(name=>name==='review_deckplay_report').length)).toBe(0);
+ await page.evaluate(()=>{
+  finishDecisionMfa({data:{currentLevel:'aal2'},error:null});
+  moderationFixture.auth.mfa.getAuthenticatorAssuranceLevel=async()=>({data:{currentLevel:'aal2'},error:null});
+  window.finishDecisionWrite=null;window.writeSettled=false;
+  moderationFixture.rpc=async(name)=>{
+   moderationCalls.push(name);
+   if(name==='is_deckplay_moderator')return {data:true,error:null};
+   if(name==='moderation_report_queue')return {data:[{id:'synthetic-report',reason:'Counterfeit suspicion',details:'Fresh synthetic evidence',status:writeSettled?'resolved':'open',listing_id:null}],error:null};
+   if(name==='review_deckplay_report')return new Promise(resolve=>window.finishDecisionWrite=resolve);
+   throw Error('Unexpected RPC '+name);
+  };
+ });
+ await expect(page.locator('#reports')).toBeEmpty();
+ await page.locator('#refreshReports').click();
+ await expect(page.locator('#reports')).toContainText('Fresh synthetic evidence');
+ await page.getByRole('textbox',{name:'Reason for review action (required)'}).fill('New evidence reviewed before changing report status.');
+ page.once('dialog',dialog=>dialog.accept());
+ await page.getByRole('button',{name:'Resolve report',exact:true}).click();
+ await expect.poll(()=>page.evaluate(()=>typeof finishDecisionWrite)).toBe('function');
+ await page.clock.fastForward(12050);
+ await expect(page.locator('#actionStatus')).toContainText('Review outcome could not be confirmed after 12 seconds');
+ await expect(page.locator('#state')).toContainText('outcome unconfirmed');
+ await expect(page.locator('#reports')).toBeEmpty();
+ await expect(page.locator('#refreshReports')).toBeEnabled();
+ expect(await page.evaluate(()=>moderationCalls.filter(name=>name==='review_deckplay_report').length)).toBe(1);
+ await page.evaluate(()=>{writeSettled=true;finishDecisionWrite({data:null,error:null})});
+ await expect(page.locator('#reports')).toBeEmpty();
+ await expect(page.locator('#actionStatus')).toContainText('Do not repeat');
+ await page.locator('#refreshReports').click();
+ await expect(page.locator('#reports')).toContainText('resolved');
+ await expect(page.getByRole('button',{name:'Resolve report',exact:true})).toHaveCount(0);
+ expect(await page.evaluate(()=>moderationCalls.filter(name=>name==='review_deckplay_report').length)).toBe(1);
+});
