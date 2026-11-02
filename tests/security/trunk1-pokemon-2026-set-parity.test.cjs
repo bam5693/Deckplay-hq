@@ -26,7 +26,7 @@ const searchDescription = vm.runInNewContext(
   '\nmarketplaceCurrentSearchDescription'
 );
 const normalize = vm.runInNewContext(
-  '(' + html.match(/function marketplaceSearchText\\(value\\)\\{[^\\n]*\\}/)?.[0] + ')'
+  '(' + html.match(/function marketplaceSearchText\(value\)\{[^\n]*\}/)?.[0] + ')'
 );
 
 test('seller and canonical catalog agree on the four released Mega Evolution expansions', () => {
@@ -42,7 +42,7 @@ test('seller and canonical catalog agree on the four released Mega Evolution exp
 test('seller set values survive synthetic published buyer detail without being mistaken for era or brand', () => {
   for (const name of names) {
     const listing = {rawCategory: 'trading_cards', game: 'pokemon',
-      description: 'Era: Mega Evolution\\nSet: ' + name + '\\nCard number: 004/102\\nVariant: Holo'};
+      description: 'Era: Mega Evolution\nSet: ' + name + '\nCard number: 004/102\nVariant: Holo'};
     const detail = buyerSpecifics(listing);
     assert.ok(detail.includes('Set:</dt><dd') && detail.includes(name), name);
     assert.ok(detail.includes('Era:</dt><dd') && detail.includes('Mega Evolution'), name);
@@ -53,8 +53,8 @@ test('seller set values survive synthetic published buyer detail without being m
 });
 
 test('latest seller edit wins over stale original set for buyer search and details', () => {
-  const description = 'Era: Mega Evolution\\nSet: Phantasmal Flames\\nSeller note: factory sealed' +
-    '\\n[Listing classification]\\nEra: Mega Evolution\\nSet: Ascended Heroes\\nCard number: 001/217\\n[End classification]';
+  const description = 'Era: Mega Evolution\nSet: Phantasmal Flames\nSeller note: factory sealed' +
+    '\n[Listing classification]\nEra: Mega Evolution\nSet: Ascended Heroes\nCard number: 001/217\n[End classification]';
   const current = searchDescription(description);
   assert.ok(current.includes('Set: Ascended Heroes'));
   assert.ok(!current.includes('Set: Phantasmal Flames'));
