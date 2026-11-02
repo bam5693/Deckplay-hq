@@ -12,8 +12,24 @@ test('repeated favorite taps submit once and show a busy control until the reque
 test('a rejected favorite removal from the previous account cannot populate the new account saved items',async({page})=>{
  await fixture(page,true);await page.locator('[data-heart]').click();await page.evaluate(()=>{currentUser={id:'second-buyer'};syncInboxDraftUser();saved.clear();render();finishFavorite({error:{message:'Old account request failed'}})});await expect.poll(()=>page.evaluate(()=>[...saved])).toEqual([]);expect(await page.evaluate(()=>favoriteToasts)).toEqual([]);
 });
-test('transport failure preserves the earlier favorite state and permits a safe retry',async({page})=>{
- await fixture(page);await page.locator('[data-heart]').click();await page.evaluate(()=>failFavorite(Error('Network unavailable')));await expect(page.locator('[data-heart]')).toBeEnabled();await expect(page.locator('[data-heart]')).toHaveText('♡');await page.locator('[data-heart]').click();await expect.poll(()=>page.evaluate(()=>favoriteWrites.length)).toBe(2);await page.evaluate(()=>finishFavorite({error:{code:'23505',message:'Already saved'}}));await expect(page.locator('[data-heart]')).toHaveText('♥');
+test('transport failure checks server before another favorite write',async({page})=>{
+ await fixture(page);
+ await page.locator('[data-heart]').click();
+ await page.evaluate(()=>failFavorite(Error('Network unavailable')));
+ await expect(page.locator('[data-heart]')).toBeEnabled();
+ await expect(page.locator('[data-heart]')).toHaveText('♡');
+ await page.evaluate(()=>{
+  window.favoriteReads=0;
+  supabaseClient.from=()=>({
+   insert:()=>{throw Error('Unsafe duplicate save attempt')},
+   select:()=>{const q={eq:()=>q,maybeSingle:async()=>{favoriteReads++;return {data:{listing_id:'favorite-item'},error:null}}};return q;}
+  });
+ });
+ await page.locator('[data-heart]').click();
+ await expect(page.locator('[data-heart]')).toHaveText('♥');
+ expect(await page.evaluate(()=>favoriteWrites.length)).toBe(1);
+ expect(await page.evaluate(()=>favoriteReads)).toBe(1);
+ expect(await page.evaluate(()=>favoriteToasts.at(-1))).toMatch(/Confirmed: this item is saved/);
 });
 
 test('saved-item refresh keeps the same account favorites on failure and reconciles on retry',async({page})=>{
