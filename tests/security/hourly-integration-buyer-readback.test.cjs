@@ -113,3 +113,27 @@ test('Tanner: combined PR25 and PR30 sports brands survive seller selection and 
  }
  assert.ok(options.includes('<option value="Other / Unknown">Other / Unknown</option>'),'unlisted brand fallback stays');
 });
+
+test('Jayden: metadata-only edit preserves a legacy complete decklist in buyer search and detail',()=>{
+ const old='[Complete Deck]\nDeck: Red Leader\nCards: 3\n\nFull decklist:\n2x Test Card A\n1x Test Card B\n\n[Card Condition]\nNear Mint';
+ const description=old+'\n\n[Listing classification]\nSet: Current Release\n[End classification]\n\nSeller packed all cards';
+ const readable=runInNewContext('('+source.match(/^function readableListingDescription\(value\)\{[^\n]+\}$/m)[0]+')',{marketplaceCurrentSearchDescription:currentSearch});
+ for(const value of [currentSearch(description),readable(description)]){
+  assert.match(value,/2x Test Card A/);
+  assert.match(value,/1x Test Card B/);
+  assert.match(value,/Seller packed all cards/);
+  assert.match(value,/Current Release/);
+ }
+ assert.ok(source.includes('escapeHtml(readableListingDescription(item.description||"No description provided."))'),'real buyer details render this path');
+});
+
+test('Jayden: an explicit newer full decklist replaces superseded cards in buyer readback',()=>{
+ const old='[Complete Deck]\nDeck: Red Leader\nCards: 2\n\nFull decklist:\n2x Old Card\n\n[Card Condition]\nNear Mint';
+ const description=old+'\n\n[Listing classification]\nDeck: Blue Leader\nCards: 2\nFull decklist:\n2x New Card\n[End classification]\n\nSleeved by seller';
+ const readable=runInNewContext('('+source.match(/^function readableListingDescription\(value\)\{[^\n]+\}$/m)[0]+')',{marketplaceCurrentSearchDescription:currentSearch});
+ for(const value of [currentSearch(description),readable(description)]){
+  assert.match(value,/2x New Card/);
+  assert.doesNotMatch(value,/2x Old Card/);
+  assert.match(value,/Sleeved by seller/);
+ }
+});
