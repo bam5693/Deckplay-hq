@@ -366,7 +366,7 @@ test('Saved inventory keeps unavailable records removable without disclosing the
      if(table==='saved_listings'&&operation==='read')response={data:profileSavedIds.map(listing_id=>({listing_id})),error:null};
      if(table==='saved_listings'&&operation==='delete'){
       savedRemoveAttempts++;
-      if(savedRemoveAttempts===1)response={data:null,error:{message:'Offline'}};
+      if(savedRemoveAttempts===1)response={data:null,error:{message:'Permission denied',status:403}};
       else{window.profileSavedIds=profileSavedIds.filter(id=>id!==target);response={data:null,error:null}}
      }
      if(table==='listings')response={data:[{id:'visible-saved',title:'TEST ONLY One Piece card',price:10,status:'active',seller_id:'safe-seller',image_urls:[]}],error:null};
@@ -558,4 +558,62 @@ test('a general Saved refresh cannot clear an uncertain favorite write',async({p
  await page.locator('[data-heart]').click();
  await expect(page.locator('[data-heart]')).toHaveAttribute('aria-label','Remove from saved items');
  expect(await page.evaluate(()=>[savedStatusReads,savedDuplicateWrites])).toEqual([1,0]);
+});
+
+test('saved profile verifies an ambiguous 503 before allowing another removal',async({page})=>{
+ await fixture(page);
+ await page.evaluate(async()=>{
+  sellerRatingHtml=async()=>'';window.profileDeleteWrites=0;window.profileVerifyReads=0;
+  supabaseClient.from=table=>{
+   let operation='read';
+   const q={select:()=>q,eq:()=>q,in:()=>q,order:()=>q,delete:()=>{operation='delete';return q},
+    maybeSingle:async()=>{
+     if(table==='saved_listings'){profileVerifyReads++;return {data:{listing_id:'favorite-item'},error:null}}
+     return {data:{username:'jayden'},error:null};
+    },
+    then:(ok,bad)=>{
+     const response=table==='saved_listings'&&operation==='delete'
+      ?(++profileDeleteWrites,{data:null,error:{status:'503',message:'Service unavailable'}})
+      :table==='saved_listings'?{data:[{listing_id:'favorite-item'}],error:null}
+      :table==='listings'?{data:[{id:'favorite-item',title:'TEST ONLY card',price:10,status:'active',seller_id:'seller',image_urls:[]}],error:null}
+      :{data:[],error:null};
+     return Promise.resolve(response).then(ok,bad);
+    }};
+   return q;
+  };
+  await showCollectorPage('saved');
+ });
+ await page.locator('[data-remove-profile-saved="favorite-item"]').click();
+ await expect(page.locator('[data-remove-profile-saved="favorite-item"]')).toHaveText('Check removal status');
+ expect(await page.evaluate(()=>profileDeleteWrites)).toBe(1);
+ await page.locator('[data-remove-profile-saved="favorite-item"]').click();
+ await expect(page.locator('[data-saved-remove-error]')).toContainText('Confirmed: this item is still saved');
+ await expect(page.locator('[data-remove-profile-saved="favorite-item"]')).toHaveText('Remove from saved');
+ expect(await page.evaluate(()=>[profileDeleteWrites,profileVerifyReads])).toEqual([1,1]);
+});
+
+test('offline before a saved-profile delete shows Retry, not a false uncertain write',async({page})=>{
+ await fixture(page);
+ await page.evaluate(async()=>{
+  sellerRatingHtml=async()=>'';window.offlineDeleteWrites=0;
+  supabaseClient.from=table=>{
+   let operation='read';
+   const q={select:()=>q,eq:()=>q,in:()=>q,order:()=>q,delete:()=>{operation='delete';return q},
+    maybeSingle:async()=>({data:{username:'jayden'},error:null}),
+    then:(ok,bad)=>{
+     if(table==='saved_listings'&&operation==='delete')offlineDeleteWrites++;
+     const response=table==='saved_listings'?{data:[{listing_id:'favorite-item'}],error:null}
+      :table==='listings'?{data:[{id:'favorite-item',title:'TEST ONLY card',price:10,status:'active',seller_id:'seller',image_urls:[]}],error:null}
+      :{data:[],error:null};
+     return Promise.resolve(response).then(ok,bad);
+    }};
+   return q;
+  };
+  await showCollectorPage('saved');
+  Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>false});
+ });
+ await page.locator('[data-remove-profile-saved="favorite-item"]').click();
+ await expect(page.locator('[data-remove-profile-saved="favorite-item"]')).toHaveText('Retry remove');
+ await expect(page.locator('[data-saved-remove-error]')).toContainText('Could not remove');
+ expect(await page.evaluate(()=>offlineDeleteWrites)).toBe(0);
 });
