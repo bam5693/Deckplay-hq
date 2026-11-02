@@ -1,3 +1,29 @@
+/* Integration of Trunk 1's latest-decklist recovery; original worker branch untouched. */
+function latestEditorClassification(description){
+ const edits=[...String(description||"").matchAll(/(?:^|\n)\[Listing classification\]\r?\n([\s\S]*?)\r?\n\[End classification\]/g)];
+ return edits.length?edits[edits.length-1][1]:null;
+}
+
+function listingEditorLatestDeckList(description){
+ const latest=latestEditorClassification(description);
+ const source=(latest??String(description||"")).replace(/\r\n?/g,"\n");
+ const match=source.match(/(?:^|\n)Full decklist:\n([\s\S]*)/);
+ if(!match)return "";
+ if(latest!==null){
+  // Older edits appended Set/Variant AFTER the decklist, and blank lines
+  // inside a decklist are meaningful separators, not an end marker.
+  return match[1].replace(/(?:\n(?:Set|Variant):[^\n]*)+\s*$/,"").trim();
+ }
+ // A published deck can contain blank lines between groups of cards.
+ // Stop only at the next app-generated disclosure marker, not the first
+ // blank line; otherwise the first edit silently loses later card groups.
+ const boundary=match[1].search(/\n\n\[(?:Card Condition|Graded Card)\]\n/);
+ if(boundary>=0)return match[1].slice(0,boundary).trim();
+ // For malformed/older unmarked descriptions, retain the conservative
+ // legacy fallback rather than consuming arbitrary seller-authored prose.
+ return match[1].split(/\n\n/)[0].trim();
+}
+
 /* Independent editor controls clone the real seller catalog, without touching creation drafts. */
 window.createListingEditorClassification=(container,status)=>{
  container.innerHTML='<details><summary>Category, condition and item details</summary><label class="check-row"><input type="checkbox" id="editClassificationEnabled"> Change classification and item details</label><p class="file-help">Review your description when changing category. Your existing disclosures are preserved.</p><fieldset id="editClassificationFields" disabled style="border:0;padding:0;min-width:0;max-width:100%"></fieldset></details>';
@@ -66,7 +92,7 @@ window.createListingEditorClassification=(container,status)=>{
   }
   const conditionLine=line('Card condition');const option=[...controls.get('cardCondition').options].find(o=>o.textContent.trim()===conditionLine||(!latest&&description.includes('[Card Condition]\n'+o.textContent.trim())));
   if(option)set('cardCondition',option.value);else if(row.condition==='graded')set('cardCondition','graded');else if(row.condition==='new')set('cardCondition','sealed');
-  set('deckList',description.match(/Full decklist:\n([\s\S]*?)(?:\n\[End classification\]|\n\n|$)/)?.[1]||'');
+  set('deckList',listingEditorLatestDeckList(description));
   if(!get('consoleItemType'))set('consoleItemType',{consoles:'Console',controllers:'Controller',accessories:'Accessory'}[get('category')]);lastSelectedSport=get('sportsSport');sync();
  }
  function values(description){
