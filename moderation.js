@@ -280,7 +280,12 @@
   if(!confirm(question))return;
   // Confirmation may remain open until the evidence expires.
   if(!freshReviewSnapshot()){expireReviewSnapshot();return}
-  busy=true;controls(true);status.textContent='Verifying moderator access…';
+  busy=true;controls(true);
+  // A decision may be in flight or its outcome uncertain. An incident draft
+  // prepared before/during the write must not describe that queue as healthy.
+  invalidateIncidentDraft();
+  incidentStatus.textContent='Moderation decision in progress. Wait for the outcome before preparing a handoff.';
+  status.textContent='Verifying moderator access…';
   // Both the pre-write role/MFA check and the write itself must have a deadline.
   // A late role check must NEVER initiate a write; a late write is unconfirmed,
   // not a failure that can be retried automatically.
@@ -451,6 +456,10 @@
  incidentImpact.addEventListener('change',clearIncidentDraft);
  incidentPrepare.addEventListener('click',()=>{
   if(!authorizedUser||incident.hidden||document.hidden)return;
+  if(busy){
+   incidentStatus.textContent='Wait for the moderation decision outcome before preparing a handoff.';
+   return;
+  }
   const issue=incidentKind.value,impact=incidentImpact.value;
   if(!allowedIssues.has(issue)||!allowedImpacts.has(impact))return;
   const host=window.location.hostname;
@@ -499,7 +508,7 @@
   incidentCopy.disabled=false;incidentStatus.textContent='Safe draft prepared locally. Nothing has been sent.';
  });
  incidentCopy.addEventListener('click',async()=>{
-  if(!authorizedUser||incident.hidden||document.hidden||!incidentSummary.value||incidentCopy.disabled)return;
+  if(!authorizedUser||incident.hidden||document.hidden||busy||!incidentSummary.value||incidentCopy.disabled)return;
   // A prepared handoff is not proof the staff session still has MFA/role access.
   // Reverify before copying, and recheck freshness after any slow authorization.
   const fresh=()=>incidentPreparedAt&&Date.now()>=incidentPreparedAt&&Date.now()-incidentPreparedAt<=300000&&incidentFreshness===incidentFreshnessSignature();
