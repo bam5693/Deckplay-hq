@@ -61,7 +61,7 @@ window.favoriteActions=(()=>{
   }catch(error){if(valid()){
     ++savedListingsLoadVersion;
     wasSaved?saved.add(id):saved.delete(id);
-    if((/timed out|abort|failed to fetch|fetch failed|network|connection|offline|econnreset|socket hang up/i.test(String(error?.message||''))||['AbortError','TimeoutError'].includes(error?.name)||['502','503','504'].includes(String(error?.code||''))||(typeof error?.status==='number'&&error.status>=500))&&item?.databaseId){
+    if((/timed out|timeout|etimedout|abort|failed to fetch|fetch failed|load failed|network|connection|offline|econnreset|socket hang up/i.test(String(error?.message||''))||['AbortError','TimeoutError'].includes(error?.name)||['502','503','504'].includes(String(error?.code||''))||(Number.isInteger(Number(error?.status))&&Number(error.status)>=500&&Number(error.status)<600))&&item?.databaseId){
      unconfirmed.set(requestKey,item.databaseId);
      toast('Saved change may have completed. Tap the heart to check its status before changing it again.');
     }else toast(error.message||'Could not update saved items. Try again.');
