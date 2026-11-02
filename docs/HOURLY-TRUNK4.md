@@ -1,15 +1,15 @@
-# DeckPlay HQ — hourly Trunk 4 checkpoint (2026-11-01 19:16 CST)
+# DeckPlay HQ — hourly Trunk 4 checkpoint (2026-11-01 19:44 CST)
 
-**Owner:** T4.1–T4.6 only, `dev/hourly-autonomous`; draft PR #10 review-only to `test/staging-reporting`. No staging/production/retired-lease changes.
+**Owner:** T4.1–T4.6 only, `dev/hourly-autonomous`; draft PR #10 to `test/staging-reporting` for separate integration review. No retired lease, staging/production writes or deployments.
 
 ## DONE — implemented, NOT accepted
-- **T4.3 alert seller privacy:** `a7ee769a0fbda42bdc166961e1de5e8382dbf1c1` verifies `user_blocks` for the **current viewer and actual listing seller** before opening active discovery-alert listings or redirecting expired/sold alerts to storefronts. Offline/malformed block checks fail closed with truthful retry guidance; account epoch changes discard stale results.
-- **Actually executed:** 6/6 isolated V8 executions of the changed real alert-navigation function PASS (blocked active listing, offline block check, blocked sold storefront, allowed sold storefront, allowed active listing, switched account during lookup). Focused function syntax preflight PASS. No broad suites, browser, staging or device checks.
-- Prior T4.1 Favorites/follows, T4.2 Wanted, T4.3 alert loading and T4.4–T4.6 collection implementation/test evidence remains preserved, not rerun.
+- **T4.3 blocked discovery-alert feed:** `072290feaecb5a8fcce23b44e45a7d88e79ee362` hides old alerts whose actor or actual listing seller is blocked by the current viewer; a failed/malformed block lookup fails closed with **Retry alerts**, not leaked names/titles or a false empty state. Existing alert-navigation privacy fix `a7ee769a0fbda42bdc166961e1de5e8382dbf1c1` remains intact.
+- **Focused proof actually run:** 4/4 isolated executions of changed real notification-center handler PASS (blocked actor, blocked listing seller, unblocked visibility, offline block check); 1/1 delayed block lookup + account-switch isolation PASS. New permanent Node regressions committed `8dde8b30ab5a3db732008dab013d5afbe037f6a1`, **syntax checked only, NOT executed**. No broad suites, browser or signed staging tests.
+- Preserve prior T4.1 Favorites/follows, T4.2 Wanted, T4.3 alerts and T4.4–T4.6 collection implementation evidence; do not rerun unchanged green checks.
 
 ## IN PROGRESS — UX / integration BLOCKED
-Staging scoreboard **T4.1–T4.6 unchecked**. Jayden buyer mission: follow a Wanted alert to a matching card after blocking its seller; no blocked listing may open. Tanner collector mission: open a sold-favorite alert and browse an unblocked storefront; offline block lookup must not reveal it. Both source-handler fixtures checked; independent desktop/mobile light/dark journey, protected signed-in staging, deployment parity, physical Android and independent UX reviewer **NOT VERIFIED**. Owner screenshot atlas text reviewed; actual JPG bytes **not inspected**. PR #10 has staging conflicts; no merge attempted.
+Staging scoreboard **T4.1–T4.6 unchecked**. Jayden buyer mission: blocked TCG seller's old Wanted alert must not show their name/card; Tanner collector mission: unblocked sports seller's price alert remains actionable, while blocked seller's old alert stays hidden. Local handler fixtures PASS; independent desktop/mobile light/dark, protected signed-in staging, deployment parity, physical Android and independent UX reviewer **NOT VERIFIED**. Screenshot atlas text reviewed; JPG bytes **not inspected**. PR #10 remains conflicted, review-only.
 
 ## NEXT
-1. Examine another concrete T4.2 exact-match/privacy or T4.3 alert defect and implement a scoped customer-visible fix; do not rerun green checks without changed behavior.
-2. Integration lead conflict-resolves PR #10 separately and runs targeted signed-in Jayden/Tanner mobile/desktop UX before accepting any T4 ID.
+1. Identify next concrete T4.2 Wanted-match or T4.3 notification usability defect; implement scoped customer behavior without repeating accepted checks.
+2. Integration lead resolves PR #10 conflicts separately and verifies signed-in Jayden/Tanner mobile/desktop journeys before accepting any T4 ID.
