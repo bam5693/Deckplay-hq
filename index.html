@@ -1465,6 +1465,9 @@ function listingBuyerSpecifics(item){
    if(value)break;
   }
   if(!value&&label==="Card condition"&&!updated)value=description.match(/(?:^|\n)\[Card Condition\]\n([^\n]+)/)?.[1]||"";
+  // First-published hardware stores its subtype in the generated header.
+  // A later edit is authoritative, so never revive an older hardware type.
+  if(!value&&label==="Hardware type"&&!updated)value=description.match(/(?:^|\n)\[Hardware:\s*(Console|Controller|Accessory)\]/i)?.[1]||"";
   value=value.replace(/[\x00-\x1f\x7f]+/g," ").slice(0,120).trim();
   // Older seller rows may contain the literal fallback, not an exact card identity.
   // Keep genuine custom releases/brands, but never label Other as a verified set.
