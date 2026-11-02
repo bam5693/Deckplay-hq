@@ -105,6 +105,15 @@ window.createListingEditorClassification=(container,status)=>{
   if(id==='consoleItemType'&&get('listingType')==='console')set('category',({Console:'consoles',Controller:'controllers',Accessory:'accessories'})[get(id)]||'consoles');
   // 'Other' intentionally keeps its explicit category choice, including games/cards.
   if(id==='category'&&get('listingType')!=='other'&&!allowed[get(id)]?.includes(get('listingType')))set('listingType',allowed[get(id)]?.[0]||'other');
+  // A prior PSA/CGC slab identity cannot survive a switch to a raw card,
+  // or a move from trading cards to games/hardware/collectibles.
+  if((id==='cardCondition'&&get(id)!=='graded')||((id==='listingType'||id==='category')&&get('category')!=='trading_cards')){
+   const gradeFields=['gradingCompany','gradingScore','gradingCert'];
+   if(gradeFields.some(field=>get(field))){
+    for(const field of gradeFields)set(field,'');
+    status.textContent='Previous grading details cleared. Re-enter the correct slab details if needed.';
+   }
+  }
   if(id==='sportsBrand'){
    // Product lines (Prizm, Chrome, Crown Royale) belong to a particular brand.
    // Never carry a previous brand's line into a newly selected brand.
