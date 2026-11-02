@@ -427,6 +427,13 @@ test('T8.4: confirmed review stays confirmed after failed refresh and uncertain 
  await expect(page.locator('#actionStatus')).toContainText('Review outcome could not be confirmed');
  await expect(page.locator('#actionStatus')).toContainText('do not immediately repeat');
  await expect(page.locator('#actionStatus')).not.toContainText('Sensitive timeout details');
+ await expect(page.locator('#state')).toContainText('outcome unconfirmed');
+ await expect(page.locator('#reports')).toBeEmpty();
+ await expect(page.locator('#refreshReports')).toBeEnabled();
+ await expect(page.locator('[data-report-filter="all"]')).toBeDisabled();
+ await page.locator('#refreshReports').click();
+ await expect(page.locator('#reports')).toContainText('Fresh private evidence');
+ // A fresh read never replays the earlier uncertain write.
  expect(await page.evaluate(()=>reviewWriteCount)).toBe(2);
 });
 

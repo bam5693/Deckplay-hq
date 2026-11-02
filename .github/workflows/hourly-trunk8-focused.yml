@@ -37,4 +37,4 @@ jobs:
       - run: npx playwright install chromium --only-shell
       - name: T8.4 bounded moderator decision local mock only (desktop and mobile)
         run: |
-          npx playwright test --config=playwright.local.config.js moderation-security.spec.js --grep 'T8.4: stalled moderator verification never writes and timed-out decisions remain unconfirmed' --project=local-desktop --project=local-mobile --max-failures=1 --timeout=20000
+          npx playwright test --config=playwright.local.config.js moderation-security.spec.js --grep 'T8.4: confirmed review stays confirmed after failed refresh and uncertain writes require inspection' --project=local-desktop --project=local-mobile --max-failures=1 --timeout=20000

@@ -165,6 +165,15 @@
    }
   }}finally{clearTimeout(timeout);if(current())refresh.disabled=false}
  }
+ // An unconfirmed server write may still complete. Never leave the stale
+ // decision buttons or evidence available for an immediate duplicate action.
+ function markReviewUnconfirmed(message){
+  reportsSnapshot=[];reviewDrafts=new Map();out.replaceChildren();
+  coverage.textContent='';filters.forEach(control=>control.disabled=true);
+  queueState='unavailable';queueCheckedAt=null;
+  state.textContent='Moderation decision outcome unconfirmed. Refresh the queue and inspect status/history before any further action.';
+  status.textContent=message;
+ }
  async function act(button,name,payload,question){
   if(busy||!authorizedUser)return;
   const version=generation,userId=authorizedUser;
@@ -207,11 +216,7 @@
     expired=true;
     // The server might still commit the original write. Remove old action
     // controls and evidence; require a fresh queue read before any new choice.
-    reportsSnapshot=[];reviewDrafts=new Map();out.replaceChildren();
-    coverage.textContent='';filters.forEach(control=>control.disabled=true);
-    queueState='unavailable';queueCheckedAt=null;
-    state.textContent='Moderation decision outcome unconfirmed. Refresh the queue and inspect status/history before any further action.';
-    status.textContent='Review outcome could not be confirmed after 12 seconds. The original decision may still finish. Do not repeat it without checking the current report and audit history.';
+    markReviewUnconfirmed('Review outcome could not be confirmed after 12 seconds. The original decision may still finish. Do not repeat it without checking the current report and audit history.');
    }else if(error.accessDenied||error.code==='42501'||error.status===401||error.status===403){
     ++generation;clearPrivate();
     state.textContent=error.accessDenied?error.message:'Moderator access could not be verified. Refresh to retry.';
@@ -221,9 +226,12 @@
     await load();
     if(authorizedUser===userId&&(queueState==='snapshot loaded'||queueState==='bounded snapshot'))
      status.textContent='Report changed or is no longer available. Queue refreshed; review the current evidence and status before taking another action. No change was made by this attempt.';
-   }else status.textContent=writeStarted
-    ?'Review outcome could not be confirmed. Refresh and check the current report status and history before trying again; do not immediately repeat the action.'
-    :'Moderator access could not be verified. Refresh before trying again.';
+   }else if(writeStarted){
+    // Transport/RPC errors are not proof the server rejected the decision.
+    // Fail closed until the operator independently reloads current evidence.
+    expired=true;
+    markReviewUnconfirmed('Review outcome could not be confirmed. Refresh and check the current report status and history before trying again; do not immediately repeat the action.');
+   }else status.textContent='Moderator access could not be verified. Refresh before trying again.';
   }}
   finally{
    clearTimeout(timer);
