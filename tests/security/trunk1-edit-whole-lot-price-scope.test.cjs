@@ -21,7 +21,7 @@ function renderScope({saved = null, enabled = false, quantity = '1', unit = 'ite
  };
  const document = {getElementById: id => fields[id]};
  const listingContentsValues = (q, u, c) => {
-  if (!/^[1-9]\\d*$/.test(q) || !u || c === 'invalid') throw Error('invalid quantity');
+  if (!/^[1-9]\d*$/.test(q) || !u || c === 'invalid') throw Error('invalid quantity');
   return {quantity: Number(q), unit: u};
  };
  const listingDisclosedQuantity = d => d === 'saved-lot' ? {amount: 3, unit: 'games'} : null;
@@ -52,7 +52,7 @@ test('legacy listing without quantity stays honest and warns about unknown charg
  const note = renderScope({saved: 'legacy'});
  assert.match(note, /entire listing/);
  assert.match(note, /fees are not calculated/);
- assert.doesNotMatch(note, /\\d+ items included/);
+ assert.doesNotMatch(note, /\d+ items included/);
 });
 test('single item still means one whole listing, not a unit-price offer', () => {
  const note = renderScope({enabled: true, quantity: '1', unit: 'deck'});
