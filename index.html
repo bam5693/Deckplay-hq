@@ -2348,14 +2348,26 @@ async function loadNotificationCenter(){
  const [peopleResult,priceResult]=await Promise.all([actors.length?notificationRead(supabaseClient.from("profiles").select("id,username").in("id",actors),6000):Promise.resolve({data:[]}),priceIds.length?notificationRead(supabaseClient.from("price_offers").select("id,amount,status,listing_id").in("id",priceIds),6000):Promise.resolve({data:[]})]);
  const names=new Map((peopleResult.data||[]).map(p=>[p.id,p.username])),prices=new Map((priceResult.data||[]).map(p=>[p.id,p]));
  const listingIds=[...new Set([...(priceResult.data||[]).map(p=>p.listing_id),...activity.filter(n=>["favorite_price_drop","favorite_sold","followed_seller_listing","wanted_match"].includes(n.kind)).map(n=>n.source_id)].filter(Boolean))];
- const listingResult=listingIds.length?await notificationRead(supabaseClient.from("listings").select("id,title,price,status").in("id",listingIds),6000):{data:[]};
+ const listingResult=listingIds.length?await notificationRead(supabaseClient.from("listings").select("id,title,price,status,seller_id").in("id",listingIds),6000):{data:[]};
  const listingRows=listingResult.data;
- const partialDetails=!!(peopleResult.error||priceResult.error||listingResult.error);
+ // An older discovery alert must not expose a blocked seller's name or title.
+ // Verify the current viewer's blocks before rendering any alert contents.
+ const blockResult=await notificationRead(supabaseClient.from("user_blocks").select("blocked_id").eq("blocker_id",userId),6000);
  if(requestId!==notificationCenterLoadVersion||currentUser?.id!==userId)return;
+ if(blockResult.error||!Array.isArray(blockResult.data)){lists.forEach(showNotificationRetry);return}
+ const blocked=new Set(blockResult.data.map(row=>row.blocked_id).filter(Boolean));
+ const listingSellers=new Map((listingRows||[]).map(row=>[String(row.id),row.seller_id]));
+ const visible=displayed.filter(n=>!blocked.has(n.actor_id)&&!blocked.has(listingSellers.get(String(n.source_id)))
+  &&(!deckplayActivityNotificationKinds.includes(n.kind)||!!(n.actor_id||listingSellers.get(String(n.source_id)))));
+ if(!visible.length){
+  lists.forEach(list=>{list.innerHTML='<p class="muted">No visible activity alerts. <button type="button" class="ghost" data-retry-notifications>Refresh alerts</button></p>'});
+  return;
+ }
+ const partialDetails=!!(peopleResult.error||priceResult.error||listingResult.error);
  const titles=new Map((listingRows||[]).map(l=>[l.id,l.title]));
   const listingPrices=new Map((listingRows||[]).map(l=>[l.id,l.status==="active"?notificationListingPrice(l.price):""]));
  const labels={favorite_price_drop:["🏷️ Favorite price dropped","dropped the price on an item you saved"],favorite_sold:["💛 Favorite sold","sold an item you saved"],followed_seller_listing:["✨ Followed seller listed an item","listed a new collectible"],wanted_match:["🎯 Wanted item match","listed something matching your wanted post"],message:["✉️ New message","sent you a message"],trade_offer:["⇄ New trade offer","sent you a trade offer"],counteroffer:["↩️ Trade counteroffer","sent a trade counteroffer"],trade_update:["⇄ Trade updated","updated a trade"],price_offer:["💵 New price offer","made an offer"],price_counter:["💬 New counteroffer","countered your price"],price_update:["💵 Price offer update","responded to your offer"]};
- const markup=displayed.map(n=>{
+ const markup=visible.map(n=>{
   const p=prices.get(n.source_id),name=n.actor_id?(names.get(n.actor_id)?"@"+names.get(n.actor_id):"A collector"):"DeckPlay HQ";
   let [title,detail]=labels[n.kind]||["Activity","New activity"];
   if(p){const amount="$"+Number(p.amount).toFixed(2),item=titles.get(p.listing_id)||"a listing";
