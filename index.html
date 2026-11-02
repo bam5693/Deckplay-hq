@@ -1403,8 +1403,8 @@ function listingDisclosedQuantity(description){
  try{
   const parsed=readListingContents(raw);
   const verified=listingContentsValues(quantity,unit,parsed.contents);
-  const unit=verified.unit.replace(/[\x00-\x1f\x7f]+/g," ").trim();
-  return unit?{amount:verified.quantity,unit}:null;
+  const safeUnit=verified.unit.replace(/[\x00-\x1f\x7f]+/g," ").trim();
+  return safeUnit?{amount:verified.quantity,unit:safeUnit}:null;
  }catch{return null}
 }
 function listingAskingPriceScope(description){
