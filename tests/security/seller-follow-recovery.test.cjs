@@ -27,7 +27,7 @@ test('T4.1 timed-out follow never retries the mutation blindly; check status onl
 });
 test('T4.1 unconfirmed follow write never announces success or invites an opposite action',async()=>{
  const h=fixture({read:()=>({data:null,error:null})});
- await h.click();assert.equal(h.button.textContent,'Check follow status');assert.equal(h.notices.length,0);assert.deepEqual(h.stats(),{writes:1,reads:1,reloads:0});
+ await h.click();assert.equal(h.button.textContent,'Check follow status');assert.match(h.notices.join(' '),/not confirmed/);assert.deepEqual(h.stats(),{writes:1,reads:1,reloads:0});
 });
 test('T4.1 confirmed follow and unfollow use owner-scoped readback',async()=>{
  const followed=fixture();await followed.click();assert.equal(followed.notices.length,1);
