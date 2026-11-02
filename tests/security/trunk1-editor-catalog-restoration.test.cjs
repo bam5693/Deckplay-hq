@@ -46,15 +46,17 @@ function mount(description,game='pokemon'){
  };
  const ctx={window:{},document:doc,deckplaySets:catalog,deckplayVariants:variants,
   deckplayFillOptions(el,values,placeholder){el.options=[{value:'',textContent:placeholder},...values.map(value=>({value,textContent:value}))];el.value=''},
-  listingContentsBlock(){return ''},readListingContents(){return {quantity:'',unit:'',contents:''}},deckQuantitySummary(){return {complete:true,invalid:false,total:0}}
+  listingContentsBlock(){return ''},readListingContents(){return {quantity:'',unit:'',contents:''}},deckQuantitySummary(){return {complete:true,invalid:false,total:0}},
+  listingSportsBrandValue(selected,custom){return selected==='Other / Unknown'?custom:selected}
  };
  vm.runInNewContext(source,ctx);
- const editor=ctx.window.createListingEditorClassification(container,{});
+ const status={textContent:''};
+ const editor=ctx.window.createListingEditorClassification(container,status);
  editor.reset({category:'trading_cards',product_type:'single',tcg_game:game,description,condition:'used'});
  enabled.checked=true;enabled.change();
  const control=id=>fields.children.map(w=>w.children[1]).find(el=>el.id==='editAttribute_'+id);
  const change=(id,value)=>{const el=control(id);el.value=value;fields.change({target:el})};
- return {editor,control,change};
+ return {editor,control,change,status};
 }
 const block=lines=>'[Listing classification]\n'+lines.join('\n')+'\n[End classification]';
 
@@ -117,4 +119,34 @@ test('Reopen after corrected edit restores new set, variant and authored notes',
  assert.equal(reopened.control('tcgSet').value,'Paldea Evolved');
  assert.equal(reopened.control('tcgVariant').value,'Special Illustration Rare');
  assert.equal(reopened.editor.strip(updated),'Small edge mark');
+});
+
+test('Tanner: sport change while editing clears vintage brand, player, year, product line and slab identity',()=>{
+ const ui=mount(block(['Sport: Hockey','Sports brand: O-Pee-Chee','Product line: Premier','Year: 1984','Player: Gretzky','Grader: PSA','Grade: 10','Certification: 12345']),'sports_cards');
+ assert.equal(ui.control('sportsBrandCustom').value,'O-Pee-Chee');
+ ui.change('sportsSport','Football');
+ for(const id of ['sportsBrand','sportsBrandCustom','sportsProductLine','sportsYear','sportsPlayer','gradingCompany','gradingScore','gradingCert'])assert.equal(ui.control(id).value,'',id);
+ assert.match(ui.status.textContent,/Sport changed/);
+ ui.change('sportsSport','Football');
+ ui.control('sportsBrand').value='Panini';
+ ui.control('sportsYear').value='2025';
+ ui.control('sportsPlayer').value='New player';
+ const saved=ui.editor.values('Fresh football card').description;
+ assert.match(saved,/Sport: Football/);
+ assert.match(saved,/Sports brand: Panini/);
+ assert.doesNotMatch(saved,/O-Pee-Chee|Gretzky|1984|Premier|12345/);
+});
+
+test('Jayden: switching an edited Pokémon slab to One Piece clears old number, printing and certificate',()=>{
+ const ui=mount(block(['Era: Scarlet & Violet','Set: 151','Card number: 4/102','Rarity: Rare','Edition / printing: First Edition','Grader: PSA','Grade: 10','Certification: 98765']),'pokemon');
+ ui.change('tcgGame','pokemon');
+ assert.equal(ui.control('tcgCardNumber').value,'4/102','same-game event must not erase saved card');
+ ui.change('tcgGame','one_piece');
+ for(const id of ['tcgEra','tcgCardNumber','tcgRarity','tcgEdition','gradingCompany','gradingScore','gradingCert'])assert.equal(ui.control(id).value,'',id);
+ assert.match(ui.status.textContent,/Card game changed/);
+ ui.change('tcgEra','Main booster sets');
+ ui.change('tcgSet','OP-17');
+ const saved=ui.editor.values('One Piece card').description;
+ assert.match(saved,/Set: OP-17/);
+ assert.doesNotMatch(saved,/151|4\/102|First Edition|98765|PSA/);
 });
