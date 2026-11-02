@@ -1,15 +1,14 @@
-# DeckPlay HQ — hourly Trunk 4 checkpoint (2026-11-01 21:16 CST)
+# DeckPlay HQ — hourly Trunk 4 checkpoint (2026-11-01 22:26 CST)
 
-**Owner:** T4.1–T4.6 only, `dev/hourly-autonomous`; draft PR #10 for review, no staging or production writes. No retired lease.
+**Owner:** T4.1–T4.6 on `dev/hourly-autonomous` only; draft PR #10 to staging for independent review. No retired lease, staging writes, or production changes.
 
-## DONE — code shipped to isolated branch, NOT staging accepted
-- **T4.2 exact Wanted matching:** `a3ff80965a386d321d85b892a5be999062e157f2` fixes the actual inline `wantedMetadata` parser. Previously the first `]` inside a set/variant JSON string truncated metadata, silently hiding exact matches for valid names such as `Scarlet & Violet [SV]` or `Special [SP]`. Now it recognizes only the unquoted closing delimiter and selects the final generated metadata block even when customer notes contain an example marker. Invalid/non-object metadata still yields no exact match.
-- Permanent focused regression `c035b6c696b318e6951ad4ad29ca0e7de611175c`, newline fixture correction `efd7676e26ac0ef2bfe12db62d90765e22441c74`. **8/8 focused V8 executions of actual updated parser PASS**; parser and Node test source syntax PASS. **Node test file committed but NOT executed in Node**, browser NOT run.
-- Previous T4.1 saved/follow, T4.2 publish/delete, T4.3 privacy, T4.4–T4.6 implementation evidence retained; no unrelated reruns.
+## DONE — isolated branch code, NOT V1 acceptance
+- **T4.2 Wanted exact-match correctness:** `968f187589cb614b6bb1d55a703d58f01dfccdd1` fixes two reproduced customer bugs. `wantedListingField` formerly read the **first** complete seller classification and could show an obsolete Regular printing instead of the seller's latest Special [SP] variant. It now reads the **last complete** block. Wanted board notes formerly split at the **first** `[DeckPlay match:` string, hiding the rest of buyer notes when the buyer quoted an example; the new `wantedPublicNotes` strips only the final valid generated metadata.
+- Regression `f4a966f2141f8d91ef0008d7fbd307a9f2f0359e` added permanent focused Node cases. **6/6 focused V8 assertions of actual updated functions PASS** (latest variant, CRLF, legacy notes, quoted example, plain notes, malformed marker); committed test source and functions **parse as JavaScript**. **Node test suite NOT executed**, browser NOT run. Prior T4.1–T4.3 passing source evidence retained without reruns.
 
-## IN PROGRESS — acceptance and UX BLOCKED
-Staging scoreboard **T4.1–T4.6 unchecked**. Jayden buyer: a One Piece variant `Special [SP]` must produce the correct match; Tanner collector: a bracketed sports/Pokémon set name must match only the correct printing. Source parser scenarios PASS; no full buyer/seller browser journey, light/dark mobile screenshot, separate UX reviewer, signed protected staging, deployment parity or physical Android proof. Screenshot atlas **text** reviewed; actual JPG bytes **not inspected**. PR #10 has merge conflicts, separate integration lead owns review.
+## IN PROGRESS — UX / staging acceptance BLOCKED
+Staging scoreboard T4.1–T4.6 remains unchecked. Jayden buyer: One Piece Special [SP] Wanted post must match only latest seller classification, retaining full notes; Tanner collector: revised sports/card set or printing must not match obsolete values. Only isolated handler evidence; no independent mobile light/dark screenshot, reviewer, signed private staging journey, exact deployed parity or physical Android. Owner screenshot **atlas text** read; JPG bytes **not inspected**. PR #10 remains draft/conflicted; integration lead owns conflict resolution and staging acceptance.
 
 ## NEXT
-1. Find the next *concrete* T4.2 exact-match or T4.3 follow-alert defect and fix only the affected path; no retest of unrelated accepted behavior.
-2. Integration lead resolves PR #10 conflicts and runs focused signed Jayden/Tanner desktop/mobile UX before any T4 acceptance. Do not merge or deploy from hourly branch.
+1. Inspect only another concrete unfinished T4.2/T4.3 matching or alert defect; implement customer-visible correction without repeating prior checks.
+2. Integration lead reviews PR #10, resolves conflicts, and performs targeted signed Jayden/Tanner desktop/mobile UX and privacy acceptance before any T4 checkbox.
