@@ -13,7 +13,7 @@ const editor = fs.readFileSync(path.join(root, 'listing-editor-classification.js
 function sourceHelper(source, name, context = {}) {
  const start = source.indexOf('function ' + name + '(');
  assert.ok(start >= 0, 'Missing helper: ' + name);
- const end = source.indexOf('\\n}', start);
+ const end = source.indexOf('\n}', start);
  assert.ok(end > start, 'Unterminated helper: ' + name);
  return vm.runInNewContext('(' + source.slice(start, end + 2) + ')', context);
 }
