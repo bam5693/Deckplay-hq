@@ -1,14 +1,15 @@
-# DeckPlay HQ — Trunk 4 checkpoint (2026-11-02, 15 CST)
+# DeckPlay HQ — Trunk 4 checkpoint (2026-11-02, 17 CST)
 
-**Lane:** T4.1–T4.6 only; `dev/hourly-autonomous` → draft PR #10. Source only, not deployed.
+**Lane:** T4.1–T4.6 on `dev/hourly-autonomous` only → draft PR #10. Source only; no deployment.
 
-## DONE — T4.1 customer-facing fix, NOT accepted
-- **[13f1f1f](https://github.com/bam5693/Deckplay-hq/commit/13f1f1fe1238f490d973aaa3e397018a637de96e)**: Saved profile removal now treats string HTTP 5xx, mobile `Load failed` and `ETIMEDOUT` as potentially completed deletes; next tap verifies server status instead of repeating the delete. An offline preflight that sent **no** delete now correctly offers **Retry remove**, not misleading **Check removal status**.
-- **[f34a777](https://github.com/bam5693/Deckplay-hq/commit/f34a77763a321a9a09c4d9a5b96c09446caaae88)**: added two targeted browser regressions and corrected an old fixture to model a confirmed 403 rejection instead of ambiguous offline failure.
-- **Checks actually run:** before-fix actual-helper V8 repro (3 unsafe classifications); 10/10 candidate V8 classifications PASS; 7/7 committed-source V8 classifications PASS; test file JavaScript syntax PASS; source readback and offline preflight wiring verified. **Native Node, Playwright/browser, CI, staging, Android NOT run.** Historical PASS evidence not rerun.
+## DONE — T4.1 catalog recovery/privacy fix; NOT accepted
+- **[61244ea](https://github.com/bam5693/Deckplay-hq/commit/61244ea18aa26f387b3ee0d333fed048aeff9caf):** a null/malformed live marketplace listing response no longer masquerades as a genuine empty catalog. Rows missing seller IDs (which would bypass buyer blocks), titles, categories or valid prices now fail closed with the existing **Retry live listings** control. Valid empty lists and valid/blocked rows retain intended behavior.
+- **[59c6e81](https://github.com/bam5693/Deckplay-hq/commit/59c6e81b5d8870e537655f9c55cead59ac759550):** added a local-only browser regression for null response, missing seller and genuine empty. **Browser test added and syntax-checked, NOT executed.**
+- **Focused actual-source V8:** reproduced pre-fix false-empty and missing-seller exposure; after fix 6/6 cases PASS (null, missing seller, invalid price, valid empty, valid listing, blocked seller). All five inline JavaScript scripts parse. Native Node, Playwright, CI, staging and Android NOT run; historical PASS evidence reused.
 
 ## IN PROGRESS — UX BLOCKED
-- **Jayden (buyer):** uncertain removal must verify, not silently retry; a genuine offline preflight must not force an unnecessary status check. **Tanner (collector):** reopening Saved must keep a truthful removal action and protect other accounts; no extra step on confirmed success. Independent real buyer/seller review, mobile light/dark/tap targets, signed protected staging and physical Android unverified. Owner screenshot atlas **text** reviewed; original image bytes **not inspected**. T4.1–T4.6 remain unaccepted. PR #10 conflicted; integration lead alone resolves.
+- **Jayden (buyer):** a bad catalog response must offer retry, not imply no One Piece cards exist; blocked-seller cards must not leak. **Tanner (collector/seller):** a legitimate empty market must remain distinct from an outage; seller cards need verified seller IDs. No new form or redundant step.
+- Independent buyer/seller review, mobile light/dark, tap targets, desktop/browser journey, protected signed staging and physical Android unverified. Owner atlas **text** reviewed; original screenshot bytes **not inspected**. T4.1–T4.6 remain unaccepted. PR #10 conflicted; integration lead owns resolution.
 
 ## NEXT
-- Continue earliest reproducible T4.1 Saved account-isolation or T4.2 Wanted matching defect; integration lead owns conflict resolution and deployed UX acceptance. No shared staging/production/database writes.
+- Investigate cross-account Saved isolation and T4.2 Wanted exact matching; choose a new reproducible defect, no repeated full suites. No staging/production/DB writes.
