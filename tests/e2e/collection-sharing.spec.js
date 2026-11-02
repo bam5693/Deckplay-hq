@@ -64,7 +64,25 @@ test('timed-out collection inquiry reopens with a blocked retry and preserved dr
  await page.evaluate(()=>showPublicProfile('tanner'));
  await page.locator('[data-collection-inquiry]').click();
  await expect(page.locator('#collectionInquiryBody')).toHaveValue('Would you trade this card?');
+ await expect(page.locator('#collectionInquiryForm button[type="submit"]')).toBeDisabled();
+ await expect(page.locator('#collectionInquiryContinue')).toHaveText('I checked Inbox — allow retry');
+ expect(await page.evaluate(()=>inquiryWrites.length)).toBe(1);
+ await page.locator('#collectionInquiryContinue').click();
  await expect(page.locator('#collectionInquiryForm button[type="submit"]')).toBeEnabled();
+ expect(await page.evaluate(()=>inquiryWrites.length)).toBe(1);
+});
+test('failed Inbox navigation never unlocks an uncertain collection inquiry',async({page})=>{
+ await fixture(page,'buy_trade');await page.locator('[data-collection-inquiry]').click();
+ await page.locator('#collectionInquiryItem').fill('One Piece OP05-119');
+ await page.locator('#collectionInquiryBody').fill('Would you consider a trade?');
+ await page.locator('#collectionInquiryForm button[type="submit"]').click();
+ await page.evaluate(()=>finishInquiry({error:{message:'Request timed out'}}));
+ await page.evaluate(()=>{showInboxPage=async()=>{throw new Error('Offline inbox')}}); 
+ await page.locator('#collectionInquiryContinue').click();
+ await page.evaluate(()=>showPublicProfile('tanner'));
+ await page.locator('[data-collection-inquiry]').click();
+ await expect(page.locator('#collectionInquiryForm button[type="submit"]')).toBeDisabled();
+ await expect(page.locator('#collectionInquiryContinue')).toHaveText('Check inbox');
  expect(await page.evaluate(()=>inquiryWrites.length)).toBe(1);
 });
 test('account switch clears the private collection inquiry draft',async({page})=>{
