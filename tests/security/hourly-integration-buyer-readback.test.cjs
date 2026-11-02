@@ -124,6 +124,9 @@ test('Jayden: metadata-only edit preserves a legacy complete decklist in buyer s
   assert.match(value,/Seller packed all cards/);
   assert.match(value,/Current Release/);
  }
+ const displayed=readable(description);
+ assert.match(displayed,/Complete deck/);
+ assert.doesNotMatch(displayed,/\[Complete Deck\]/);
  assert.ok(source.includes('escapeHtml(readableListingDescription(item.description||"No description provided."))'),'real buyer details render this path');
 });
 
