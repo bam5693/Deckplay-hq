@@ -108,16 +108,21 @@
  async function load(){
   rememberVisibleReviewDrafts();
   const previousUser=authorizedUser,previousDrafts=new Map(reviewDrafts);
-  const version=++generation,active=()=>version===generation;
+  const version=++generation;let expired=false,timeout;
+  const current=()=>version===generation&&!document.hidden;
+  const active=()=>current()&&!expired;
   clearPrivate();refresh.disabled=true;state.textContent='Checking your moderator access…';
   try{
-   const userId=await verifyAccess(active);if(!userId||!active())return;
+   // Bound authorization and the private queue read together. If verification
+   // returns late, it must not start a new report query after the deadline.
+   const deadline=new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('Private report queue timed out')),12000)});
+   const userId=await Promise.race([verifyAccess(active),deadline]);if(!userId||!active())return;
    // Verified staff may prepare a safe incident handoff even if the queue RPC fails.
    // The panel contains no report data and is hidden on any role/MFA failure.
    authorizedUser=userId;incident.hidden=false;appealsPanel.hidden=false;
    void loadAppeals(version,userId);queueState='loading';queueCheckedAt=null;
    state.textContent='Loading private report queue…';
-   const {data,error}=await client.rpc('moderation_report_queue');
+   const {data,error}=await Promise.race([client.rpc('moderation_report_queue'),deadline]);
    if(!active())return;if(error)throw error;
    if(!Array.isArray(data))throw Error('Moderator queue is unavailable.');
    reportsSnapshot=data;queueState=data.length>=100?'bounded snapshot':'snapshot loaded';queueCheckedAt=new Date().toISOString();
@@ -135,8 +140,19 @@
     ?'Showing the first 100 reports, prioritized by open, then reviewing, then resolved. More reports may exist. Refresh to check for changes.'
     :'Queue snapshot loaded. Refresh to check for new or updated reports.';
    renderSnapshot();
-  }catch(error){if(active()){
-   if(error.accessDenied||!authorizedUser||error.code==='42501'||error.status===401||error.status===403){
+  }catch(error){if(current()){
+   if(error.message==='Private report queue timed out'){
+    expired=true;
+    if(!authorizedUser)clearPrivate();
+    else{
+     reportsSnapshot=[];out.replaceChildren();coverage.textContent='';status.textContent='';
+     filters.forEach(button=>button.disabled=true);
+     queueState='unavailable';queueCheckedAt=null;
+     incidentSummary.value='';incidentCopy.disabled=true;
+     incidentStatus.textContent='Report queue timed out; prepare a handoff or retry.';
+    }
+    state.textContent='Private report queue took too long. Refresh to retry.';
+   }else if(error.accessDenied||!authorizedUser||error.code==='42501'||error.status===401||error.status===403){
     clearPrivate();state.textContent=error.accessDenied?error.message:'Moderator access could not be verified. Refresh to retry.';
    }else{
     // Keep only the verified operator's generic recovery panel, not failed/stale evidence.
@@ -147,7 +163,7 @@
     incidentStatus.textContent='Report queue unavailable; prepare a handoff or retry.';
     state.textContent='Private report queue unavailable. Refresh to retry.';
    }
-  }}finally{if(active())refresh.disabled=false}
+  }}finally{clearTimeout(timeout);if(current())refresh.disabled=false}
  }
  async function act(button,name,payload,question){
   if(busy||!authorizedUser)return;

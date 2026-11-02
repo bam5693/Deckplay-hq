@@ -13,6 +13,8 @@
 
 - **T8.4 stalled mobile appeal lookup (2026-11-02):** The private appeals refresh no longer hangs indefinitely if staff verification or the ticket read stalls: a 12-second bounded wait restores retry, late responses cannot overwrite the page, and sign-out/account changes still scrub all private state. [Code 29f2d05](https://github.com/bam5693/Deckplay-hq/commit/29f2d057eac8125725de45da2b8477ab663e7922); [focused local desktop/mobile mocked browser run 41398817646](https://github.com/bam5693/Deckplay-hq/actions/runs/41398817646) **PASS**, including syntax preflight. No real staff session or staging deploy.
 
+- **T8.2 bounded report refresh (2026-11-02):** Main private report refresh now has a 12-second shared authorization/read deadline, clears failed snapshots, restores retry, and ignores late replies. Unlike the already fixed appeal-only timeout, this covers the report queue itself. Local modeled desktop/mobile regression in `tests/e2e/moderation-security.spec.js`; CI pending. No staff session or staging deploy.
+
 **IN PROGRESS / BLOCKED:** Independent UX/security review, protected staging integration, real staff AAL2 authorization/RLS/reply/appeal acceptance, incident DB/Auth/Storage restore evidence and production controls remain unverified. No T8.1–T8.6 milestone is fully accepted. T8.6 beta-guide code is independently owned by PR #36.
 
 **NEXT:** Integration reviewer to inspect PR #38's moderation/appeal flows, SQL access boundaries and mobile light/dark layout, then consider private staging integration. Only a separately authorized real MFA staff session can validate actual staff paths. Continue independent T8 fixes only where a concrete unfinished behavior is demonstrated; no cosmetic churn or repeated V1 suites.

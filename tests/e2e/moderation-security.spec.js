@@ -464,3 +464,38 @@ test('T8.4: stalled appeal lookup times out safely and allows retry',async({page
  await expect(page.locator('#appealsList')).toContainText('Waiting for staff');
  await expect(page.locator('#appealsList')).toContainText('2026-11-01 18:30 UTC');
 });
+
+
+test('T8.2: stalled report queue refresh times out safely and allows retry',async({page})=>{
+ await moderator(page);
+ await expect(page.locator('#reports')).toContainText('Private synthetic evidence');
+ await page.clock.install();
+ await page.evaluate(()=>{
+  window.resolveStalledReport=null;window.reportMode='pending';
+  moderationFixture.rpc=async name=>{
+   moderationCalls.push(name);
+   if(name==='is_deckplay_moderator')return {data:true,error:null};
+   if(name==='moderation_report_queue')return reportMode==='pending'
+    ?new Promise(resolve=>window.resolveStalledReport=resolve)
+    :{data:[{id:'fresh-report',reason:'Fresh synthetic report',details:'Current authorized evidence',status:'open'}],error:null};
+   throw Error('Unexpected RPC '+name);
+  };
+ });
+ await page.locator('#refreshReports').click();
+ await expect.poll(()=>page.evaluate(()=>typeof resolveStalledReport)).toBe('function');
+ await expect(page.locator('#refreshReports')).toBeDisabled();
+ await expect(page.locator('#reports')).toBeEmpty();
+ await page.clock.fastForward(12050);
+ await expect(page.locator('#state')).toContainText('took too long. Refresh to retry.');
+ await expect(page.locator('#refreshReports')).toBeEnabled();
+ await expect(page.locator('#reports')).toBeEmpty();
+ await page.evaluate(()=>{
+  reportMode='ready';
+  resolveStalledReport({data:[{id:'stale-report',details:'STALE PRIVATE REPORT',status:'open'}],error:null});
+ });
+ await expect(page.locator('#reports')).toBeEmpty();
+ await expect(page.locator('#state')).not.toContainText('STALE PRIVATE REPORT');
+ await page.locator('#refreshReports').click();
+ await expect(page.locator('#reports')).toContainText('Current authorized evidence');
+ await expect(page.locator('#reports')).not.toContainText('STALE PRIVATE REPORT');
+});
