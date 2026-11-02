@@ -35,6 +35,6 @@ jobs:
           path: ~/.cache/ms-playwright
           key: staging-playwright-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install chromium --only-shell
-      - name: T8.5 incident-copy staff reauthorization (local desktop and mobile mocks)
+      - name: T8.5 delayed report queue handoff invalidation (local desktop and mobile mocks)
         run: |
-          npx playwright test --config=playwright.local.config.js moderation-security.spec.js --grep 'T8.5: copying a prepared incident handoff rechecks live staff MFA and role' --project=local-desktop --project=local-mobile --max-failures=1 --timeout=20000
+          npx playwright test --config=playwright.local.config.js moderation-security.spec.js --grep 'T8.5: report queue settlement invalidates prepared loading-state handoff' --project=local-desktop --project=local-mobile --max-failures=1 --timeout=20000
