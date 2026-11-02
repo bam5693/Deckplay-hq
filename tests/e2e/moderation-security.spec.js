@@ -760,3 +760,32 @@ test('T8.2: support count authorization revocation clears all private moderator 
  await expect(page.locator('#supportSafetyCount')).toHaveText('—');
  await expect(page.locator('[data-report-filter="all"]')).toBeDisabled();
 });
+
+
+test('T8.5: incident handoff refuses stale health claims and expired prepared copies',async({page})=>{
+  await page.clock.install({time:new Date('2026-11-02T15:00:00Z')});
+  await moderator(page);
+  await expect(page.locator('#reports')).toContainText('Private synthetic evidence');
+  await expect(page.locator('#incidentPanel')).toBeVisible();
+  // A freshly loaded report snapshot is still current when the draft is prepared.
+  await page.clock.fastForward(4*60*1000);
+  await page.locator('#incidentPrepare').click();
+  await expect(page.locator('#incidentSummary')).toContainText('Moderation queue: Loaded; snapshot only');
+  await expect(page.locator('#incidentCopy')).toBeEnabled();
+  // Snapshot crossed the five-minute freshness boundary while the draft was open.
+  await page.clock.fastForward(61*1000);
+  await page.locator('#incidentCopy').click();
+  await expect(page.locator('#incidentSummary')).toHaveValue('');
+  await expect(page.locator('#incidentCopy')).toBeDisabled();
+  await expect(page.locator('#incidentStatus')).toContainText('Handoff snapshot expired');
+  // A new handoff can be prepared for an outage, but it must label old health as stale.
+  await page.locator('#incidentPrepare').click();
+  const stale=await page.locator('#incidentSummary').inputValue();
+  expect(stale).toContain('Moderation queue: Stale; last report check older than five minutes');
+  expect(stale).not.toContain('Private synthetic evidence');
+  await page.clock.fastForward(301000);
+  await page.locator('#incidentCopy').click();
+  await expect(page.locator('#incidentCopy')).toBeDisabled();
+  await expect(page.locator('#incidentSummary')).toHaveValue('');
+  await expect(page.locator('#incidentStatus')).toContainText('Handoff snapshot expired');
+});
