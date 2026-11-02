@@ -859,3 +859,38 @@ test('T8.5: uncertain moderation decision clears prepared incident handoff',asyn
  await expect(page.locator('#incidentSummary')).toHaveValue(/Moderation queue: Unavailable/);
  await expect(page.locator('#incidentSummary')).not.toHaveValue(/Private synthetic evidence|PRIVATE WRITE DETAILS/);
 });
+
+
+test('T8.5: copying a prepared incident handoff rechecks live staff MFA and role',async({page})=>{
+ await moderator(page);
+ await expect(page.locator('#reports')).toContainText('Private synthetic evidence');
+ await page.evaluate(()=>{
+  window.copiedHandoffs=[];
+  Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
+   writeText:async value=>{copiedHandoffs.push(value)}
+  }});
+ });
+ await page.locator('#incidentPrepare').click();
+ await expect(page.locator('#incidentCopy')).toBeEnabled();
+ const checksBefore=await page.evaluate(()=>moderationCalls.filter(name=>name==='is_deckplay_moderator').length);
+ await page.locator('#incidentCopy').click();
+ await expect(page.locator('#incidentStatus')).toContainText('Handoff copied');
+ expect(await page.evaluate(()=>moderationCalls.filter(name=>name==='is_deckplay_moderator').length)).toBeGreaterThan(checksBefore);
+ const copied=await page.evaluate(()=>copiedHandoffs);
+ expect(copied).toHaveLength(1);
+ expect(copied[0]).toContain('OPERATOR INCIDENT HANDOFF');
+ expect(copied[0]).not.toContain('Private synthetic evidence');
+
+ // Revocation after the handoff was prepared must never reuse cached staff access.
+ await page.evaluate(()=>{
+  const original=moderationFixture.rpc;
+  moderationFixture.rpc=async(name,payload)=>name==='is_deckplay_moderator'
+   ?{data:false,error:null}:original(name,payload);
+ });
+ await page.locator('#incidentPrepare').click();
+ await page.locator('#incidentCopy').click();
+ await expect(page.locator('#state')).toContainText('Access restricted to DeckPlay moderators');
+ await expect(page.locator('#incidentPanel')).toBeHidden();
+ await expect(page.locator('#incidentSummary')).toHaveValue('');
+ expect(await page.evaluate(()=>copiedHandoffs)).toHaveLength(1);
+});
