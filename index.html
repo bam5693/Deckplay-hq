@@ -1116,11 +1116,13 @@ function marketplaceCurrentSearchDescription(value){
  const blocks=[...description.matchAll(/(?:^|\n)\[Listing classification\]\r?\n[\s\S]*?\r?\n\[End classification\]/g)];
  if(!blocks.length)return description;
  const latest=blocks[blocks.length-1];
+ // A later metadata-only edit must not erase the original seller decklist.
+ const latestHasDecklist=/(?:^|\r?\n)Full decklist:[ \t]*\r?\n/.test(latest[0]);
  const older=description.slice(0,latest.index)
   // Remove only the app-generated original deck, bounded by [Card Condition].
   // The seller's latest edited decklist must drive search and buyer details;
   // unmarked seller notes and unedited legacy decks remain untouched.
-  .replace(/(?:^|\n)\[Complete Deck\]\r?\nDeck:[^\n]*\r?\nCards:[^\n]*\r?\n\r?\nFull decklist:\r?\n[\s\S]*?(?=\r?\n\r?\n\[Card Condition\]\r?\n)/g,"\n")
+  .replace(/(?:^|\n)\[Complete Deck\]\r?\nDeck:[^\n]*\r?\nCards:[^\n]*\r?\n\r?\nFull decklist:\r?\n[\s\S]*?(?=\r?\n\r?\n\[Card Condition\]\r?\n)/g,match=>latestHasDecklist?"\n":match)
   .replace(/(?:^|\n)\[Card Condition\]\r?\n[^\n]*/gi,"\n")
   .replace(/(?:^|\n)\[Listing classification\]\r?\n[\s\S]*?\r?\n\[End classification\]/g,"\n")
   // Older generated type headings are not seller notes. Keep the latest edited
