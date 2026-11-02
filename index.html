@@ -1733,7 +1733,7 @@ syncGradedCondition();
 // The listing type is the single primary classification. Only "Other" needs a category chooser.
 const listingTypeCategories={single:"trading_cards",deck:"trading_cards",lot:"trading_cards",sealed:"trading_cards",game:"video_games",figure:"collectibles"};
 const hardwareCategories={Console:"consoles",Controller:"controllers",Accessory:"accessories"};
-function syncListingClassification(){
+function syncListingClassification(preserveDependentChoices=false){
  const type=document.getElementById("listingType").value,category=document.getElementById("category");
  document.getElementById("listingCategoryChoice").hidden=type!=="other";
  if(type==="console"){
@@ -1741,7 +1741,7 @@ function syncListingClassification(){
   if(!hardwareCategories[hardware.value])hardware.value="Console";
   category.value=hardwareCategories[hardware.value];
  }else if(type!=="other")category.value=listingTypeCategories[type]||"other";
- category.dispatchEvent(new Event("change"));
+ if(!preserveDependentChoices)category.dispatchEvent(new Event("change"));
  const help=document.getElementById("listingDescriptionHelp"),description=document.getElementById("description");
  const effectiveCategory=category.value;
  if(effectiveCategory==="trading_cards"){
@@ -1998,7 +1998,9 @@ function applyListingDraftValues(values){
    else{if(typeof value!=="string"||value.length>6500)continue;el.value=value}
    if(el.tagName==="SELECT"||el.type==="checkbox")el.dispatchEvent(new Event("change",{bubbles:true}));
   }
-  syncListingClassification();syncGradedCondition();updateDeckQuantityStatus();updateListingQuickSummary();
+  // Parent and child controls already replayed change events in DOM order.
+  // A second category event rebuilds set/variant menus and erases a saved release.
+  syncListingClassification(true);syncGradedCondition();updateDeckQuantityStatus();updateListingQuickSummary();
  }finally{applyingListingDraft=false}
  saveListingDraft();
 }
