@@ -116,3 +116,30 @@ test('public seller initial batch fails closed on foreign, partial or missing ro
   assert.equal(classify([], []).listingUnavailable, false);
   assert.equal(classify([{id: 'mine', title: 'Card', seller_id: 'seller-a'}], []).listingUnavailable, false);
 });
+
+
+test('malformed external collection entries cannot crash a seller profile or suppress valid links', () => {
+  const start = html.indexOf('function safeCollectionUrl(');
+  const end = html.indexOf('// A partial seller page', start);
+  assert.ok(start >= 0 && end > start, 'Expected public collection URL and rendering helpers');
+  const context = {
+    URL,
+    currentUser: {id: 'buyer'},
+    escapeHtml: value => String(value ?? '').replace(/[&<>"']/g, char => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[char])
+  };
+  vm.runInNewContext(html.slice(start, end), context);
+  const valid = {url: 'https://collection-site.org/cards', label: '<My Cards>'};
+  const profile = links => ({collection_links: links, collection_inquiry_mode: 'trades'});
+  assert.equal(context.publicCollectionHtml(profile([null]), 'seller', false), '');
+  const rendered = context.publicCollectionHtml(profile([null, {}, false, valid]), 'seller', false);
+  assert.match(rendered, /collection-site\.org\/cards/);
+  assert.match(rendered, /&lt;My Cards&gt;/);
+  assert.match(rendered, /Ask about a trade/);
+  assert.equal(context.publicCollectionLinks(profile([{url: 'http://collection-site.org'}])).length, 0);
+  assert.equal(context.publicCollectionLinks(profile([valid, valid, valid, valid])).length, 3);
+  assert.doesNotMatch(context.publicCollectionHtml({...profile([valid]), collection_inquiry_mode: 'off'}, 'seller', false), /data-collection-inquiry/);
+  assert.doesNotMatch(context.publicCollectionHtml(profile([valid]), 'seller', true), /data-collection-inquiry/);
+  assert.match(html, /!publicCollectionLinks\(p\)\.length\|\|listings\.length/);
+});
