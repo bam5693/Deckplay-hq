@@ -1878,7 +1878,8 @@ function applyDeckplayAuthSession(event,session){
   if((currentUser?.id||null)!==expectedUserId)return;
   if(!ready){
    // Fail closed instead of leaking blocked-seller listings or spinning forever.
-   items=[];listingSource="error";render();return;
+   items=[];listingSource="error";render();
+   document.getElementById("wantedGrid").innerHTML='<p role="alert" class="muted">Could not verify blocked collectors. Wanted posts are hidden. <button type="button" class="ghost" data-retry-wanted>Retry wanted posts</button></p>';return;
   }
   if(event==="INITIAL_SESSION"||event==="INITIAL_SESSION_RECOVERY")void window.deckplayOpenSharedLinkOnce?.();
   return Promise.all([loadSavedListings(),loadListings(),loadWanted()]);
@@ -1912,6 +1913,14 @@ let wantedLoadVersion=0;
 const wantedDeletePending=new Set(),wantedDeleteUncertain=new Set();
 // Match buttons are tied to the Wanted post and account snapshot that rendered them.
 let wantedVisiblePosts=new Map(),wantedVisibleOwner=null,wantedVisibleEpoch=0,wantedVisibleBlockedIds=new Set();
+function resetWantedForAccount(owner,epoch){
+ // Clear the former account's visible Wanted authors and exact matches before
+ // asynchronous block verification. A pending older request cannot repaint them.
+ ++wantedLoadVersion;
+ wantedVisiblePosts.clear();wantedVisibleOwner=owner||null;
+ wantedVisibleEpoch=epoch;wantedVisibleBlockedIds=new Set();
+ document.getElementById("wantedGrid").innerHTML='<p class="muted" role="status">Checking Wanted privacy for this account…</p>';
+}
 function wantedMatchMarkup(post){
  const meta=wantedMetadata(post);
  if(!meta||!(meta.cardNumber||meta.nonCardExact===true))return "";
@@ -3035,6 +3044,7 @@ function syncInboxDraftUser(){
   ++listingAccountVersion;++cloudDraftRequestVersion;cloudDraftBusy=false;cloudDraftControls(false);document.getElementById("listingCloudDraftStatus").textContent="";document.getElementById("listingForm").reset();document.getElementById("listingType").dispatchEvent(new Event("change"));listingSelectedPhotos=[];renderListingPhotos();syncCategoryFields();syncGradedCondition();document.getElementById("deckFields").hidden=true;document.getElementById("listingStatus").textContent="";closeModal("sellModal");
   profileInventoryFilter={search:"",status:"all",category:"all"};window.listingEditor?.reset?.();window.sellerOverview?.reset?.();window.privateMessagePhotos?.reset?.();inboxDrafts.clear();messageSendAttempts.clear();tradeSendAttempts.clear();inboxOlderMessages.clear();inboxOlderExhausted.clear();inboxNegotiationPages.clear();inboxConversationCursor=null;inboxConversationExhausted=false;inboxOlderPriceOffers.clear();inboxOlderTradeOffers.clear();inboxPriceCursor=null;inboxTradeCursor=null;inboxPriceExhausted=false;inboxTradeExhausted=false;inboxConversationFilter={search:"",unread:false};inboxDraftUser=id;if(id)restoreInboxDrafts(id);++tradePickerVersion;tradeTargetId=null;tradeRecipientId=null;document.getElementById("tradeComposeForm").reset();document.getElementById("tradeCashAmount").disabled=true;document.getElementById("tradeOfferStatus").textContent="";closeModal("tradeComposeModal");tradeBundleSelection=[];document.getElementById("tradeBundleItems").replaceChildren();document.getElementById("tradeBundleCount").textContent="";
   ++blockedCollectorsLoadVersion;blockedCollectorsReadyFor=null;blockedCollectorIds.clear();
+  resetWantedForAccount(id,listingAccountVersion);
   // Hide former-account cards and invalidate their in-flight reads immediately.
   ++listingsLoadVersion;items=[];listingSource="loading";render();refreshWantedMatchResults();
   document.getElementById("blockedUsersList").replaceChildren();document.getElementById("settingsBlockCount").textContent="";
