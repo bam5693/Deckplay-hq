@@ -78,7 +78,8 @@ test("cleanup failure gives a support action rather than false success", async (
 
 test("unknown insert/transport outcome is fail-closed and never cleans potentially published photos", () => {
  assert.match(source, /if\(!\/\^\(\?:\[0-9A-Z\]\{5\}\|PGRST\\d\{3\}\)\$\/\.test\(String\(error\.code\|\|""\)\)\)/);
- assert.match(source, /insertAttempted&&!insertAcknowledged&&!serverRejected/);
+ assert.match(source, /insertAttempted&&!serverRejected/);
+ assert.match(source, /insertAcknowledged\?"Your listing was published, but the marketplace could not refresh/);
  assert.match(source, /uploaded photos were not deleted/);
  assert.match(source, /await cleanupRejectedListingPhotos\(uploaded\.paths,userId,accountVersion\)/);
 });
