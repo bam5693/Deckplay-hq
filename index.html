@@ -1106,7 +1106,7 @@ async function refreshSellerRatingCache(){
  sellerRatingCache=new Map([...grouped].map(([id,x])=>[id,{average:(x.total/x.count).toFixed(1),count:x.count}]));
  render();
 }
-function marketplaceSearchText(value){return String(value).normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\b(?:o[\s-]*pee[\s-]*chee|opc)\b/g,"opeechee")}
+function marketplaceSearchText(value){return String(value).normalize("NFKD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\b(?:o[\s-]*pee[\s-]*chee|opc)\b/g,"opeechee").replace(/\b(op|eb|st|prb)(?:\s*-\s*|\s+)(\d{1,3})\b/g,(_,series,number)=>series+number)}
 function marketplaceCurrentSearchDescription(value){
  const description=String(value||"");
  const blocks=[...description.matchAll(/(?:^|\n)\[Listing classification\]\r?\n[\s\S]*?\r?\n\[End classification\]/g)];
