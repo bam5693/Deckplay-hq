@@ -105,7 +105,17 @@ window.createListingEditorClassification=(container,status)=>{
   if(id==='consoleItemType'&&get('listingType')==='console')set('category',({Console:'consoles',Controller:'controllers',Accessory:'accessories'})[get(id)]||'consoles');
   // 'Other' intentionally keeps its explicit category choice, including games/cards.
   if(id==='category'&&get('listingType')!=='other'&&!allowed[get(id)]?.includes(get('listingType')))set('listingType',allowed[get(id)]?.[0]||'other');
-  if(id==='sportsBrand'&&get(id)!=='Other / Unknown')set('sportsBrandCustom','');
+  if(id==='sportsBrand'){
+   // Product lines (Prizm, Chrome, Crown Royale) belong to a particular brand.
+   // Never carry a previous brand's line into a newly selected brand.
+   set('sportsProductLine','');
+   if(get(id)!=='Other / Unknown')set('sportsBrandCustom','');
+   status.textContent='Sports brand changed. Review the product line before saving.';
+  }
+  if(id==='sportsBrandCustom'){
+   set('sportsProductLine','');
+   status.textContent='Custom sports brand changed. Review the product line before saving.';
+  }
   if(id==='tcgGame'){
    const changed=lastSelectedGame!==get(id);
    lastSelectedGame=get(id);
