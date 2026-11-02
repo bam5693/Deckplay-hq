@@ -2632,6 +2632,9 @@ function publicCollectionHtml(p,id,isBlocked){
  const links=(Array.isArray(p.collection_links)?p.collection_links:[]).slice(0,3).filter(l=>safeCollectionUrl(l.url));if(!links.length)return "";
  return `<section class="public-collections"><h3>Shared collections</h3><p class="muted">External pages · Unverified ownership · Items are not listed for sale</p>${links.map(l=>`<p><a href="${escapeHtml(safeCollectionUrl(l.url))}" target="_blank" rel="noopener noreferrer nofollow ugc">${escapeHtml(l.label)} ↗ <small>(${escapeHtml(new URL(l.url).hostname)})</small></a></p>`).join("")}${p.collection_inquiry_mode!=="off"&&["trades","buy_trade"].includes(p.collection_inquiry_mode)&&!isBlocked&&currentUser?.id!==id?`<button class="ghost" type="button" data-collection-inquiry="${escapeHtml(id)}">${p.collection_inquiry_mode==="trades"?"Ask about a trade":"Ask about buying or trading"}</button>`:'<p class="muted">Collection showcase · New collection inquiries are off</p>'}</section>`;
 }
+// A partial seller page is not an empty storefront. Validate the complete
+// owner-scoped batch before rendering or advancing pagination.
+function validPublicStorefrontRows(rows,sellerId){return Array.isArray(rows)&&rows.every(row=>row&&typeof row.id==="string"&&row.id.trim()&&typeof row.title==="string"&&row.seller_id===sellerId)}
 async function publicProfileRead(request,timeout=8000){
  try{return await readMarketplaceRequest(request,timeout)}
  catch(error){return {data:null,error}}
@@ -2675,7 +2678,7 @@ async function showPublicProfile(id){
  if(!current())return;
  const followKey=currentUser?.id&&currentUser.id!==id?profileFollowKey(currentUser.id,messageAccountVersion,id):null;
  const followStatusNeedsCheck=!!followKey&&uncertainProfileFollowChanges.has(followKey);
- const p=pResult.data,avatar=safeImageUrl(p.avatar_url),listingUnavailable=!!lResult.error||!Array.isArray(lResult.data),listings=listingUnavailable?[]:lResult.data.slice(0,60),isBlocked=!!blockResult.data;
+ const p=pResult.data,avatar=safeImageUrl(p.avatar_url),listingUnavailable=!!lResult.error||!validPublicStorefrontRows(lResult.data,id),listings=listingUnavailable?[]:lResult.data.slice(0,60),isBlocked=!!blockResult.data;
  let wanted=Array.isArray(wResult.data)?wResult.data:[],wantedUnavailable=!!wResult.error||!Array.isArray(wResult.data);
  let hasMoreListings=!listingUnavailable&&lResult.data.length>60,nextListingOffset=60,loadingMoreListings=false,moreListingError="";
  content.innerHTML=`<div class="collector-summary"><div class="collector-avatar">${avatar?`<img src="${escapeHtml(avatar)}" alt="Collector avatar">`:escapeHtml((p.username||"C")[0].toUpperCase())}</div><div><h2 id="publicProfileTitle">@${escapeHtml(p.username||"collector")}</h2><p class="muted">${escapeHtml(p.location_label||"DeckPlay collector")}</p></div></div><p>${escapeHtml(p.bio||"This collector hasn't added a bio yet.")}</p><p class="muted">${p.favorite_tcg?"Favorite game: "+escapeHtml(p.favorite_tcg):""}</p><div class="profile-page-stats"><span>${listingUnavailable?"Listings unavailable":hasMoreListings?"60+ active listings":listings.length+" active listings"}</span><span>${wantedUnavailable?"Wanted unavailable":wanted.length+" wanted posts"}</span></div>${ratingMarkup}${publicCollectionHtml(p,id,isBlocked)}<div class="collector-actions"><button type="button" class="ghost" data-share-kind="collector" data-share-id="${escapeHtml(id)}">Share profile</button><button type="button" class="ghost" data-copy-kind="collector" data-copy-id="${escapeHtml(id)}">Copy link</button></div>${currentUser?.id!==id?`<div class="collector-actions">${!p.collection_links?.length||listings.length?`<button class="primary" type="button" data-message-profile="${escapeHtml(id)}" ${isBlocked?"disabled":""}>${isBlocked?"Collector blocked":"Message collector"}</button>`:""}<button type="button" class="ghost" data-follow-profile="${escapeHtml(id)}" ${followUnavailable?'data-follow-retry="true" title="Retry checking follow status"':""}>${followUnavailable?"Follow status unavailable · Retry":followStatusNeedsCheck?"Check follow status":isFollowing?"Following ✓":"Follow seller"}</button><button type="button" class="ghost flag-action" data-report-profile="${escapeHtml(id)}" title="Report collector" aria-label="Report collector">⚑</button></div>`:""}<div class="profile-page-tabs"><button type="button" class="profile-tab active" data-public-tab="listings">Listings</button><button type="button" class="profile-tab" data-public-tab="wanted">Wanted</button></div><div id="publicProfileResults"></div>`;
@@ -2691,7 +2694,7 @@ async function showPublicProfile(id){
  function renderStorefront(){
   if(!current())return;
   const results=content.querySelector("#publicProfileResults");
-  if(listingUnavailable){results.textContent="Could not load this seller's inventory. Close and reopen the profile to retry.";storefrontTools.hidden=true;return}
+  if(listingUnavailable){results.innerHTML='<p class="muted" role="alert">Seller listings could not load. Your collection links and profile are still available.</p><button type="button" class="ghost" data-retry-public-listings>Retry seller listings</button>';storefrontTools.hidden=true;return}
   const term=storefrontTools.querySelector("#publicStorefrontSearch").value.trim().toLocaleLowerCase();
   const category=storefrontTools.querySelector("#publicStorefrontCategory").value;
   const sort=storefrontTools.querySelector("#publicStorefrontSort").value;
@@ -2722,7 +2725,9 @@ async function showPublicProfile(id){
  showTab("listings");
  let followStatusUncertain=followStatusNeedsCheck;
  content.onclick=async e=>{if(!current())return;
-  const wantedRetry=e.target.closest("[data-retry-public-wanted]");
+  const listingsRetry=e.target.closest("[data-retry-public-listings]");
+   if(listingsRetry){if(listingsRetry.disabled)return;listingsRetry.disabled=true;listingsRetry.textContent="Retrying seller listings…";await showPublicProfile(id);return}
+   const wantedRetry=e.target.closest("[data-retry-public-wanted]");
   if(wantedRetry){
    if(wantedRetry.disabled)return;
    wantedRetry.disabled=true;wantedRetry.textContent="Retrying wanted posts…";
@@ -2744,12 +2749,12 @@ async function showPublicProfile(id){
      .eq("seller_id",id).eq("status","active").order("created_at",{ascending:false}).order("id",{ascending:false})
      .range(nextListingOffset,nextListingOffset+60),8000);
     if(!current())return;
-    if(error)throw error;
-    const page=(data||[]).slice(0,60);
+    if(error||!validPublicStorefrontRows(data,id))throw error||Error("Seller listings response was incomplete.");
+    const page=data.slice(0,60);
     const known=new Set(listings.map(row=>row.id));
     for(const row of page){if(row.seller_id!==id||known.has(row.id))continue;listings.push(row);known.add(row.id)}
     nextListingOffset+=page.length;
-    hasMoreListings=(data||[]).length>60;
+    hasMoreListings=data.length>60;
     const menu=storefrontTools.querySelector("#publicStorefrontCategory");
     for(const row of page){const key=row.category||"other";if([...menu.options].some(option=>option.value===key))continue;const option=document.createElement("option");option.value=key;option.textContent=storefrontLabels[key]||key;menu.append(option)}
    }catch(error){if(current())moreListingError="Could not load more listings. Try again."}
