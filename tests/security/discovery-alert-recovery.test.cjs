@@ -9,6 +9,9 @@ const start = html.indexOf('async function refreshNotificationCount(){');
 const end = html.indexOf('\n/* Route alerts by activity type', start);
 assert.ok(start >= 0 && end > start, 'Find the actual T4.3 notification handlers');
 const handlers = html.slice(start, end);
+const blockValidationStart = html.indexOf('function validBlockedCollectorRows(rows){');
+assert.ok(blockValidationStart >= 0, 'Find the actual blocked-collector response validator');
+const blockValidator = html.slice(blockValidationStart, html.indexOf('\n', blockValidationStart));
 
 function fixture(read) {
   const notices = [];
@@ -29,7 +32,7 @@ function fixture(read) {
     escapeHtml: value => String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'),
     console, Date, Map, Set, Promise
   };
-  vm.runInNewContext(handlers, context);
+  vm.runInNewContext(blockValidator + '\n' + handlers, context);
   return { context, nodes, notices };
 }
 
@@ -44,6 +47,7 @@ test('offline discovery alert feed shows retry, not a false empty state; retry s
       return { data: [alert], error: null };
     }
     if (request.table === 'profiles') return { data: [{ id: 'seller-1', username: 'seller' }] };
+    if (request.table === 'user_blocks') return { data: [] };
     return { data: [{ id: 'listing-1', title: 'Nintendo Switch game', price: 30, status: 'active' }] };
   });
   await h.context.loadNotificationCenter();
@@ -58,6 +62,7 @@ test('stalled optional seller details cannot hide actionable discovery alerts', 
   const h = fixture(async request => {
     if (request.table === 'collector_notifications') return { data: [alert] };
     if (request.table === 'profiles') throw Error('Seller lookup timed out');
+    if (request.table === 'user_blocks') return { data: [] };
     return { data: [{ id: 'listing-1', title: 'Sports card #42', price: 40, status: 'active' }] };
   });
   await h.context.loadNotificationCenter();
@@ -151,4 +156,22 @@ test('T4.3 offline block lookup fails closed with retry instead of leaking selle
   await h.context.loadNotificationCenter();
   assert.match(h.nodes.notificationList.innerHTML, /Retry alerts/);
   assert.doesNotMatch(h.nodes.notificationList.innerHTML, /Private rare card|No activity alerts yet/);
+});
+
+test('T4.1/T4.3 malformed blocked-seller rows fail closed instead of revealing Saved or alert content', async () => {
+  for (const badRows of [[{}], [null], [{blocked_id:''}]]) {
+    const h = fixture(async request => {
+      if (request.table === 'collector_notifications') return { data: [alert] };
+      if (request.table === 'user_blocks') return { data: badRows };
+      if (request.table === 'profiles') return { data: [{ id:'seller-1', username:'seller' }] };
+      if (request.table === 'listings') return { data: [{ id:'listing-1', seller_id:'seller-1', title:'Private rare card', price:25, status:'active' }] };
+      return { data: [] };
+    });
+    await h.context.loadNotificationCenter();
+    for (const id of ['notificationList', 'inboxNotificationList']) {
+      assert.match(h.nodes[id].innerHTML, /Retry alerts/);
+      assert.doesNotMatch(h.nodes[id].innerHTML, /Private rare card|@seller|data-open-notification="alert-1"/);
+    }
+  }
+  assert.match(html, /if\(blockError\|\|!validBlockedCollectorRows\(blockedRows\)\)/, 'Saved profile also fails closed on malformed block rows');
 });
