@@ -29,10 +29,10 @@
    else reviewDrafts.delete(String(report.id));
   });
  }
- let queueState='not checked',queueCheckedAt=null,appealQueueState='not checked',appealCheckedAt=null;
+ let queueState='not checked',queueCheckedAt=null,appealQueueState='not checked',appealCheckedAt=null,supportQueueState='not checked',supportCheckedAt=null;
  function selectFilter(value){reportFilter=value;filters.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.reportFilter===value)))}
  function clearPrivate(){
-  ++appealsRequest;++supportRequest;authorizedUser=null;busy=false;reportsSnapshot=[];reviewDrafts=new Map();queueState='not checked';queueCheckedAt=null;appealQueueState='not checked';appealCheckedAt=null;
+  ++appealsRequest;++supportRequest;authorizedUser=null;busy=false;reportsSnapshot=[];reviewDrafts=new Map();queueState='not checked';queueCheckedAt=null;appealQueueState='not checked';appealCheckedAt=null;supportQueueState='not checked';supportCheckedAt=null;
   out.replaceChildren();status.textContent='';coverage.textContent='';refresh.disabled=false;
   filters.forEach(button=>button.disabled=true);
   incident.hidden=true;incidentSummary.value='';incidentStatus.textContent='';incidentCopy.disabled=true;
@@ -120,6 +120,7 @@
   const active=()=>current()&&!expired;
   if(!active())return;
   supportRefresh.disabled=true;supportOpen.textContent='—';supportSafety.textContent='—';
+  supportQueueState='loading';supportCheckedAt=null;invalidateIncidentDraft();
   supportStatus.textContent='Verifying staff access to live support queue totals…';
   try{
    const result=await Promise.race([
@@ -139,11 +140,13 @@
     throw Error('Support health unavailable');
    supportOpen.textContent=String(result[0].count);
    supportSafety.textContent=String(result[1].count);
+   supportQueueState='snapshot loaded';supportCheckedAt=new Date().toISOString();invalidateIncidentDraft();
    supportStatus.textContent='Live unresolved support totals verified for this staff session. Safety is included in the overall total.';
   }catch(error){
    if(!current())return;
    if(error.message==='Support health timed out')expired=true;
    supportOpen.textContent='—';supportSafety.textContent='—';
+   supportQueueState='unavailable';supportCheckedAt=null;invalidateIncidentDraft();
    if(error.accessDenied||error.code==='42501'||error.status===401||error.status===403){
     ++generation;clearPrivate();
     state.textContent=error.accessDenied?error.message:'Moderator access could not be verified. Refresh to retry.';
@@ -427,7 +430,11 @@
    :appealQueueState==='bounded snapshot'?'Loaded; limited to the 20 longest-waiting active appeals'
    :appealQueueState==='snapshot loaded'?'Loaded; bounded active-appeal snapshot'
    :'Not checked';
-  const queue=queueState==='unavailable'?'Unavailable (verified staff; queue request failed)'
+  const support=supportQueueState==='unavailable'?'Unavailable (verified staff; support request failed)'
+    :supportQueueState==='loading'?'Still loading; no verified result'
+    :supportQueueState==='snapshot loaded'?'Loaded; RLS-scoped unresolved totals (snapshot only)'
+    :'Not checked';
+   const queue=queueState==='unavailable'?'Unavailable (verified staff; queue request failed)'
    :queueState==='loading'?'Still loading; no verified result'
    :queueState==='bounded snapshot'?'Loaded; limited to the first 100 reports'
    :queueState==='snapshot loaded'?'Loaded; snapshot only'
@@ -443,6 +450,8 @@
    'Last successful queue check (UTC): '+(queueCheckedAt||'None this session'),
    'Moderation appeals: '+appeals,
    'Last successful appeal check (UTC): '+(appealCheckedAt||'None this session'),
+    'Support queues: '+support,
+    'Last successful support check (UTC): '+(supportCheckedAt||'None this session'),
    '',
    'MANUAL RESPONSE:',
    '1. Verify the affected environment independently; staging is not production.',
