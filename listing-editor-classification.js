@@ -18,7 +18,12 @@ window.createListingEditorClassification=(container,status)=>{
  }
  fields.addEventListener('change',e=>{
   const id=[...controls].find(([,el])=>el===e.target)?.[0];
-  if(id==='listingType')set('category',defaults[get(id)]);
+  if(id==='listingType'){
+   set('category',defaults[get(id)]||'other');
+   if(get(id)==='console')set('consoleItemType','Console');
+  }
+  // Hardware subtype is the buyer-facing category, not a second seller question.
+  if(id==='consoleItemType'&&get('listingType')==='console')set('category',({Console:'consoles',Controller:'controllers',Accessory:'accessories'})[get(id)]||'consoles');
   if(id==='category'&&!allowed[get(id)]?.includes(get('listingType')))set('listingType',allowed[get(id)]?.[0]||'other');
   if(id==='tcgGame')sets();
   if(id==='sportsBrand'){
