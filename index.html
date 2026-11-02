@@ -1485,23 +1485,40 @@ function showDetails(item){
  photoStatus.className="detail-photo-load-status";
  photoStatus.setAttribute("role","status");
  photoStatus.hidden=true;
+ const retryPhoto=document.createElement("button");
+ retryPhoto.type="button";
+ retryPhoto.className="ghost detail-photo-retry";
+ retryPhoto.textContent="Retry photo";
+ retryPhoto.hidden=true;
+ let activePhotoIndex=0;
  if(mainPhoto&&zoomButton){
-  zoomButton.parentElement.append(photoStatus);
+  zoomButton.parentElement.append(photoStatus,retryPhoto);
   mainPhoto.addEventListener("error",()=>{
    zoomButton.style.display="none";
-   photoStatus.textContent="This photo could not load. Choose another photo or try again later.";
-   photoStatus.hidden=false;
+   photoStatus.textContent="This photo could not load. Choose another photo or retry.";
+   photoStatus.hidden=false;retryPhoto.hidden=false;
   });
   mainPhoto.addEventListener("load",()=>{
-   zoomButton.style.display="";photoStatus.hidden=true;photoStatus.textContent="";
+   zoomButton.style.display="";photoStatus.hidden=true;photoStatus.textContent="";retryPhoto.hidden=true;
+  });
+  retryPhoto.addEventListener("click",()=>{
+   const retryIndex=activePhotoIndex;
+   retryPhoto.hidden=true;zoomButton.style.display="none";
+   photoStatus.textContent="Retrying photo…";photoStatus.hidden=false;
+   // Keep signed Storage URLs intact; no cache-busting query or new credentials.
+   mainPhoto.removeAttribute("src");
+   queueMicrotask(()=>{
+    if(mainPhoto.isConnected&&activePhotoIndex===retryIndex)mainPhoto.src=photos[retryIndex];
+   });
   });
  }
  const selectDetailPhoto=index=>{
   if(!photos.length)return;
   const selected=(index+photos.length)%photos.length,img=document.getElementById("detailGalleryMain");
   if(!img)return;
+  activePhotoIndex=selected;
   if(zoomButton)zoomButton.style.display="";
-  photoStatus.hidden=true;photoStatus.textContent="";
+  photoStatus.hidden=true;photoStatus.textContent="";retryPhoto.hidden=true;
   img.src=photos[selected];img.alt=item.n+" — photo "+(selected+1)+" of "+photos.length;
   document.getElementById("detailPhotoCounter")?.replaceChildren(document.createTextNode("Photo "+(selected+1)+" of "+photos.length));
   document.querySelectorAll("[data-detail-photo]").forEach(button=>{
