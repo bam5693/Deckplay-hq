@@ -1,5 +1,17 @@
 # Trunk 1 collector-first catalog coverage and search — 2026-10-31
 
+## 2026-11-02 08:39 CST — current hockey coverage update (branch-only)
+
+| Priority | Gap | Official source | Owner | Exact check | Status |
+|---|---|---|---|---|---|
+| P0 | O-Pee-Chee, Parkhurst, Leaf absent from seller brand menu | [Upper Deck O-Pee-Chee](https://upperdeck.com/2025-26-o-pee-chee-hockey/), [Upper Deck Parkhurst](https://upperdeck.com/product/2025-26-parkhurst-hockey-trading-cards-blaster/), [Leaf](https://www.leaftradingcards.com/products/2025-26-leaf-nll) | T1 / integration | `trunk1-hockey-mainstream-brands.test.cjs` 5/5 source PASS; signed 1984 vintage buyer readback pending | **T1 BRANCH FIX; STAGING UNKNOWN**; overlaps unmerged PR #30 |
+| P0 | Duplicate type/category and noncard help | Owner atlas 33656.jpg | T1 / independent UX | Eight-type rendered 360px light/dark + cold game/console publish | **SOURCE CANDIDATE; UX BLOCKED** |
+| P1 | Other sport/TCG catalog breadth | Collector challenge PR #31 | T1 | Official source per product and exact seller→buyer search/readback | **PARTIAL / UNKNOWN** |
+| P1 | Long native picker / contrast / Cancel | Owner atlas 33652, 33660, 33662 | Independent UX | Android-sized light/dark screenshot inspection and real device | **VISUAL REVIEW BLOCKED** |
+
+This update supersedes the older row saying these three hockey brands remain missing on the **T1 branch**; it does not claim the shared staging site or PR #30 is updated. Product brand and manufacturer are not automatically interchangeable, and O-Pee-Chee Platinum is a product line, not a separate default manufacturer. Source-only V8 checks are not signed acceptance.
+
+
 **Scope / truth:** Source audit of `dev/hourly-trunk1` only, with a small buyer search + seller set-option fix. No deployed staging, signed accounts, buyer/seller publication, screenshot pixels, independent reviewer, physical Android, or production verification. **Disposition: UX BLOCKED / FUNCTIONAL ACCEPTANCE PENDING.** Existing T1.1 and T1.2 scoreboard acceptance is not reopened; new functionality has separate acceptance gates.
 
 ## DONE — one narrow catalog slice, not the entire catalog
