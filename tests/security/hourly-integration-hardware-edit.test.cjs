@@ -66,3 +66,27 @@ test('Jayden: editing an ordinary game platform does not turn it into hardware',
  f.enabled.checked=true;f.controls.gamePlatform.value='Nintendo Switch';f.change('gamePlatform');
  assert.equal(f.editor.values('Notes').category,'video_games');
 });
+
+test('Tanner: Other listings retain their type when choosing a buyer category',()=>{
+ const f=fixture();
+ f.editor.reset({category:'other',product_type:'other',condition:'used',description:'Handmade collector display'});
+ f.enabled.checked=true;
+ for(const category of ['trading_cards','video_games','collectibles']){
+  f.controls.category.value=category;f.change('category');
+  assert.equal(f.controls.listingType.value,'other','Other must not become a standard item type');
+  const saved=f.editor.values('Handmade collector display');
+  assert.equal(saved.category,category);
+  assert.equal(saved.product_type,'other');
+ }
+});
+
+test('Jayden: changing a standard listing category still selects its compatible type',()=>{
+ const f=fixture();
+ f.editor.reset({category:'trading_cards',product_type:'single',condition:'used',description:'One card'});
+ f.enabled.checked=true;
+ f.controls.category.value='video_games';f.change('category');
+ assert.equal(f.controls.listingType.value,'game');
+ const saved=f.editor.values('One card');
+ assert.equal(saved.category,'video_games');
+ assert.equal(saved.product_type,'game');
+});
