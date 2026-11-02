@@ -60,7 +60,7 @@
   const active=()=>current()&&!expired;
   if(!active())return;
   appealsRefresh.disabled=true;appealsList.replaceChildren();
-  appealQueueState='loading';appealCheckedAt=null;
+  appealQueueState='loading';appealCheckedAt=null;invalidateIncidentDraft();
   appealsStatus.textContent='Verifying staff access to private appeals…';
   try{
    // A stalled mobile request must not permanently disable retry. The late
@@ -85,7 +85,7 @@
    const {data,error}=result;
    if(error)throw error;
    if(!Array.isArray(data))throw Error('Appeal queue unavailable');
-   appealQueueState=data.length>20?'bounded snapshot':'snapshot loaded';appealCheckedAt=new Date().toISOString();
+   appealQueueState=data.length>20?'bounded snapshot':'snapshot loaded';appealCheckedAt=new Date().toISOString();invalidateIncidentDraft();
    const statuses={open:'Open',waiting_on_staff:'Waiting for staff',waiting_on_user:'Waiting for requester'};
    for(const ticket of data.slice(0,20)){
     const item=document.createElement('li');
@@ -100,7 +100,7 @@
   }catch(error){
    if(!current())return;
    if(error.message==='Appeal lookup timed out')expired=true;
-   appealQueueState='unavailable';appealCheckedAt=null;
+   appealQueueState='unavailable';appealCheckedAt=null;invalidateIncidentDraft();
    appealsList.replaceChildren();
    if(error.accessDenied||error.code==='42501'||error.status===401||error.status===403){
     ++generation;clearPrivate();
@@ -346,6 +346,10 @@
  const allowedIssues=new Set([...incidentKind.options].map(option=>option.value));
  const allowedImpacts=new Set([...incidentImpact.options].map(option=>option.value));
  function clearIncidentDraft(){incidentSummary.value='';incidentCopy.disabled=true;incidentStatus.textContent=''}
+ function invalidateIncidentDraft(){
+  if(!incidentSummary.value)return;
+  clearIncidentDraft();incidentStatus.textContent='Queue state changed. Prepare a new handoff with the latest verified health.';
+ }
  incidentKind.addEventListener('change',clearIncidentDraft);
  incidentImpact.addEventListener('change',clearIncidentDraft);
  incidentPrepare.addEventListener('click',()=>{
