@@ -34,7 +34,7 @@ function listing(description){
 }
 test('Tanner: latest sports edit restores custom brand, line and current condition, not stale legacy',()=>{
  const f=fixture();
- f.editor.reset(listing('[Card Condition]\\r\\nNear Mint\\r\\nSports brand: Fleer\\r\\n[Listing classification]\\r\\nSport: Hockey\\r\\nSports brand: Wild Card\\r\\nProduct line: Platinum\\r\\nYear: 1991\\r\\nCard condition: Lightly Played\\r\\n[End classification]'));
+ f.editor.reset(listing('[Card Condition]\r\nNear Mint\r\nSports brand: Fleer\r\n[Listing classification]\r\nSport: Hockey\r\nSports brand: Wild Card\r\nProduct line: Platinum\r\nYear: 1991\r\nCard condition: Lightly Played\r\n[End classification]'));
  assert.equal(f.controls.sportsBrand.value,'Other / Unknown');
  assert.equal(f.controls.sportsBrandCustom.value,'Wild Card');
  assert.equal(f.controls.sportsProductLine.value,'Platinum');
@@ -46,7 +46,7 @@ test('Tanner: latest sports edit restores custom brand, line and current conditi
  assert.doesNotMatch(updated,/Sports brand: Fleer|Sports brand: Other \/ Unknown/);
 });
 test('Tanner: known brand replaces custom brand, resets its line, and serializes buyer identity',()=>{
- const f=fixture();f.editor.reset(listing('[Listing classification]\\nSport: Hockey\\nSports brand: Wild Card\\nProduct line: Platinum\\n[End classification]'));
+ const f=fixture();f.editor.reset(listing('[Listing classification]\nSport: Hockey\nSports brand: Wild Card\nProduct line: Platinum\n[End classification]'));
  f.enabled.checked=true;
  f.controls.sportsBrand.value='O-Pee-Chee';f.change('sportsBrand');
  assert.equal(f.controls.sportsBrandCustom.value,'');
@@ -57,7 +57,7 @@ test('Tanner: known brand replaces custom brand, resets its line, and serializes
  assert.doesNotMatch(updated,/Sports brand: Wild Card|Product line: Platinum/);
 });
 test('Tanner and Jayden: switching sport removes stale manufacturer, line, year and grading',()=>{
- const f=fixture();f.editor.reset(listing('[Listing classification]\\nSport: Hockey\\nSports brand: O-Pee-Chee\\nProduct line: Premier\\nYear: 1984\\nPlayer: Gretzky\\nGrader: PSA\\nGrade: 9\\nCertification: 123\\n[End classification]'));
+ const f=fixture();f.editor.reset(listing('[Listing classification]\nSport: Hockey\nSports brand: O-Pee-Chee\nProduct line: Premier\nYear: 1984\nPlayer: Gretzky\nGrader: PSA\nGrade: 9\nCertification: 123\n[End classification]'));
  f.enabled.checked=true;
  f.controls.sportsSport.value='Football';f.change('sportsSport');
  for(const id of ['sportsBrand','sportsBrandCustom','sportsProductLine','sportsYear','sportsPlayer','gradingCompany','gradingScore','gradingCert'])assert.equal(f.controls[id].value,'',id);
@@ -66,7 +66,7 @@ test('Tanner and Jayden: switching sport removes stale manufacturer, line, year 
  assert.doesNotMatch(updated,/O-Pee-Chee|Premier|Gretzky|PSA|Certification: 123/);
 });
 test('Tanner: Other / Unknown without exact brand is not presented to buyers as a publisher',()=>{
- const f=fixture();f.editor.reset(listing('[Listing classification]\\nSport: Hockey\\nSports brand: Other / Unknown\\n[End classification]'));
+ const f=fixture();f.editor.reset(listing('[Listing classification]\nSport: Hockey\nSports brand: Other / Unknown\n[End classification]'));
  f.enabled.checked=true;
  const updated=f.editor.values('Notes').description;
  assert.doesNotMatch(updated,/Sports brand: Other \/ Unknown/);
