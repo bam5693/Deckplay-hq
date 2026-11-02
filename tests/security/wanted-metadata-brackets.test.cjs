@@ -36,3 +36,25 @@ test('malformed or non-object Wanted metadata cannot invent an exact match', () 
   assert.equal(parse({ details: '[DeckPlay match: 42]' }), null);
   assert.equal(parse({ details: 'Looking for a card without exact fields' }), null);
 });
+
+const notesSource = html.match(/function wantedPublicNotes\(post\)\{[\s\S]*?\n\}/)?.[0];
+const listingFieldSource = html.match(/function wantedListingField\(description,field\)\{[\s\S]*?\n\}/)?.[0];
+assert.ok(notesSource && listingFieldSource, 'Wanted notes and listing classification readers must exist');
+const notes = vm.runInNewContext(source + '\n' + notesSource + '; wantedPublicNotes', {});
+const listingField = vm.runInNewContext(listingFieldSource + '; wantedListingField', {});
+
+test('Wanted board keeps buyer notes containing example metadata markers', () => {
+  const note = 'Need Special [SP]. Example [DeckPlay match: {"cardNumber":"fake"}]';
+  assert.equal(notes(wanted({ cardNumber: 'OP05-119', variant: 'Special [SP]' }, note)), note);
+  assert.equal(notes({ details: 'Plain buyer notes' }), 'Plain buyer notes');
+  assert.equal(notes({ details: 'Invalid [DeckPlay match: {' }), 'Invalid [DeckPlay match: {');
+});
+
+test('Wanted matching reads the latest complete seller classification, not a stale printing', () => {
+  const description = 'Card number: OP05-119\n' +
+    '[Listing classification]\nCard number: OP05-119\nSet: OP-05\nVariant: Regular\n[End classification]\n' +
+    '[Listing classification]\nCard number: OP05-119\nSet: OP-05\nVariant: Special [SP]\n[End classification]';
+  assert.equal(listingField(description, 'Variant'), 'Special [SP]');
+  assert.equal(listingField(description.replace(/\n/g, '\r\n'), 'Variant'), 'Special [SP]');
+  assert.equal(listingField('Variant: Regular', 'Variant'), 'Regular');
+});
