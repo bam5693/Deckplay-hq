@@ -1,13 +1,13 @@
-# DeckPlay HQ — Trunk 4 checkpoint (2026-11-02 05:41 CST)
+# DeckPlay HQ — Trunk 4 checkpoint (2026-11-02 07:07 CST)
 
-**Owner:** T4.1–T4.6 only, `dev/hourly-autonomous` → draft PR #10; no staging/production writes.
+**Owner:** T4.1–T4.6 on `dev/hourly-autonomous` → draft PR #10 only. No staging/production writes.
 
-## DONE — source fix, not accepted
-- **T4.1/T4.2 blocked-seller privacy:** `4ff85e2c024ab9ab8b1361e4c1b69ed61c6e03b7` fixes two reproduced incomplete-response leaks. Global block preflight previously treated `null` or malformed block rows as an empty block list, and Wanted Board accepted malformed block rows, revealing a blocked author's title. Both now validate rows before displaying content; invalid reads keep previous global blocks and show Wanted retry without author details.
-- **Proof:** Original source reproduced both failures. Updated committed source passed **20/20 focused V8 assertions** across null/missing/invalid block IDs, valid blocked/empty lists and preserved existing block state. Node regression file `f064ef39395cfaad42174046b2a77395514ddb63` parses; **Node test runner/browser/CI not executed**. Reused existing alert and Saved block-validation evidence; no broad reruns.
+## DONE — source improvement, NOT accepted
+- **T4.1 Saved profile removal recovery:** `994a85a91c452cf4c0f7fe8d5f600f1be639b309` fixes an observed mismatch: Saved profile removal previously treated only timeouts/aborts as uncertain, so a lost HTTP response (`Failed to fetch`), network disconnect or 5xx could show **Retry remove** and issue another delete without checking whether the first succeeded. Now it shows **Check removal status** and reads the account-scoped saved row before allowing another delete. Deterministic 4xx rejection remains retryable.
+- **Regression:** `13c219ee3d6353073f346d78452e5d10b76df00c` adds a Node regression exercising the actual Saved profile click handler with lost-response + status reconciliation. **Focused V8 execution of updated handler PASS:** 1 delete, 1 status read, 0 duplicate deletes; 10/10 classifier cases PASS. Five inline scripts and regression file parsed. **Node runner / Playwright / CI NOT executed**; previous PASS evidence preserved without reruns.
 
 ## IN PROGRESS — UX BLOCKED
-- T4.1–T4.6 remain unaccepted. Jayden (TCG buyer): an incomplete block lookup must not expose a blocked seller's Wanted title. Tanner (collector): a temporary privacy lookup failure must offer a retry instead of showing another account's hidden content. No added form steps. Mobile light/dark, independent reviewer, signed protected staging and physical Android journeys **not performed**. Owner screenshot atlas text consulted; image bytes **not inspected**. PR #10 remains conflicted; integration lead owns conflict resolution and final UX gate.
+- T4.1–T4.6 remain unaccepted. Jayden (TCG buyer): lost response should not cause an accidental second Saved removal. Tanner (sports collector): the button must say **Check removal status**, then allow a deliberate retry only if still saved. No added form step on confirmed success. Mobile light/dark, tap target and separate reviewer **not inspected**; owner's screenshot atlas text consulted, image bytes **not inspected**. Signed protected staging and physical Android **not performed**. PR #10 remains conflicted; integration lead owns review.
 
 ## NEXT
-- Continue independent T4 Saved/Wanted/collection defects only if reproducible; integration lead reviews PR #10 conflicts and verifies account-safe discovery on protected staging. No production, Auth, Storage or database changes.
+- Examine next reproducible T4.1 cross-account Saved/follow state defect, then T4.2/T4.3 privacy/alert gaps. Do not repeat accepted suites or touch staging, main, production, Auth, Storage, database or other trunks.
