@@ -78,6 +78,20 @@ test('T1.3 signed seller metadata edit reaches a separate buyer without stale va
     }
     await expect(details).not.toContainText('Base Set');
     await expect(details).not.toContainText('4/102');
+    // Buyer cannot change the seller's asking price, even when signed in.
+    const attempted = await buyer.evaluate(async id => {
+      const { data, error } = await supabaseClient.from('listings')
+        .update({ price: 0.01 }).eq('id', id).select('id');
+      return { updated: data?.length || 0, denied: !!error };
+    }, listingId);
+    expect(attempted.updated).toBe(0);
+    const actual = await page.evaluate(async id => {
+      const { data, error } = await supabaseClient.from('listings')
+        .select('price').eq('id', id).single();
+      if (error) throw Error(error.message);
+      return Number(data.price);
+    }, listingId);
+    expect(actual).toBe(25);
   } finally {
     if (buyerContext) await buyerContext.close();
     if (listingId) {
