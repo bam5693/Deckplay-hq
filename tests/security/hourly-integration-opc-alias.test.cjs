@@ -55,7 +55,7 @@ test('Jayden: One Piece release-code aliases find exact edited buyer listings wi
   assert.equal(search(typed),search(saved),typed+' must match '+saved);
   assert.ok(search('One Piece '+saved+' parallel').includes(search(typed)));
  }
- const corrected='Set: OP-16\\n[Listing classification]\\nSet: OP-17\\nCard number: OP-17-093\\n[End classification]';
+ const corrected='Set: OP-16\n[Listing classification]\nSet: OP-17\nCard number: OP-17-093\n[End classification]';
  const current=search(currentDescription(corrected));
  assert.ok(current.includes(search('OP17-093')));
  assert.ok(!current.includes(search('OP16')),'superseded set must not match');
