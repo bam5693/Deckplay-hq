@@ -177,13 +177,31 @@
   state.textContent='Moderation decision outcome unconfirmed. Refresh the queue and inspect status/history before any further action.';
   status.textContent=message;
  }
+ // Decisions require evidence from a recent authorized queue read, not a
+ // report left open for hours. A stale snapshot cannot initiate a write.
+ function freshReviewSnapshot(){
+  const age=Date.now()-Date.parse(queueCheckedAt||'');
+  return (queueState==='snapshot loaded'||queueState==='bounded snapshot')&&Number.isFinite(age)&&age>=0&&age<=300000;
+ }
+ function expireReviewSnapshot(){
+  reportsSnapshot=[];reviewDrafts=new Map();out.replaceChildren();
+  filters.forEach(control=>control.disabled=true);
+  queueState='stale snapshot';invalidateIncidentDraft();
+  coverage.textContent='Report evidence is older than five minutes. Refresh the private queue before deciding.';
+  state.textContent='Report snapshot expired. Refresh private report queue before making a moderation decision.';
+  status.textContent='No review action was sent. Refresh and review current evidence before trying again.';
+  if(!busy)refresh.disabled=false;
+ }
  async function act(button,name,payload,question){
   if(busy||!authorizedUser)return;
+  if(!freshReviewSnapshot()){expireReviewSnapshot();return}
   const version=generation,userId=authorizedUser;
   let expired=false,writeStarted=false,timer=null;
   const current=()=>version===generation&&authorizedUser===userId&&!document.hidden;
   const active=()=>current()&&!expired;
   if(!confirm(question))return;
+  // Confirmation may remain open until the evidence expires.
+  if(!freshReviewSnapshot()){expireReviewSnapshot();return}
   busy=true;controls(true);status.textContent='Verifying moderator access…';
   // Both the pre-write role/MFA check and the write itself must have a deadline.
   // A late role check must NEVER initiate a write; a late write is unconfirmed,
@@ -197,6 +215,7 @@
    const verified=await bounded(verifyAccess(active),'Moderator access timed out');
    if(!active())return;
    if(verified!==userId)deny('Your account changed. Reload the moderation queue.');
+   if(!freshReviewSnapshot()){expired=true;expireReviewSnapshot();return}
    writeStarted=true;
    const {error}=await bounded(client.rpc(name,payload),'Moderation write timed out');
    if(!active())return;
@@ -370,6 +389,7 @@
    :queueState==='loading'?'Still loading; no verified result'
    :queueState==='bounded snapshot'?'Loaded; limited to the first 100 reports'
    :queueState==='snapshot loaded'?'Loaded; snapshot only'
+   :queueState==='stale snapshot'?'Expired; staff must refresh before review'
    :'Not checked';
   incidentSummary.value=[
    'DECKPLAY HQ — OPERATOR INCIDENT HANDOFF (DRAFT; NOT SENT)',
