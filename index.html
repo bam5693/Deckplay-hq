@@ -1935,11 +1935,19 @@ document.getElementById("sportsSport").addEventListener("change",()=>{
 });
 let lastListingTcgGame=document.getElementById("tcgGame").value;
 let lastListingTcgEra=document.getElementById("tcgEra").value;
+let lastListingTcgSet=document.getElementById("tcgSet").value;
+function clearListingChangedSetIdentity(){
+ // The set determines a card number, printing and slab identity. Keep language,
+ // deck contents and seller prose; only invalidate card-specific exact claims.
+ for(const id of ["tcgCardNumber","tcgVariant","tcgCustomVariant","tcgRarity","tcgEdition","gradingCompany","gradingScore","gradingCert"])
+  document.getElementById(id).value="";
+ document.getElementById("listingStatus").textContent="Set changed. Recheck card number, printing and grading before posting.";
+}
 document.getElementById("tcgGame").addEventListener("change",()=>{
  const game=document.getElementById("tcgGame").value;
- if(applyingListingDraft){lastListingTcgGame=game;lastListingTcgEra=document.getElementById("tcgEra").value;return}
+ if(applyingListingDraft){lastListingTcgGame=game;lastListingTcgEra=document.getElementById("tcgEra").value;lastListingTcgSet=document.getElementById("tcgSet").value;return}
  if(game===lastListingTcgGame)return;
- const previous=lastListingTcgGame;lastListingTcgGame=game;lastListingTcgEra="";
+ const previous=lastListingTcgGame;lastListingTcgGame=game;lastListingTcgEra="";lastListingTcgSet="";
  if(!previous)return;
  for(const id of ["tcgCustomSet","tcgCustomVariant","tcgCardNumber","tcgRarity","tcgEdition"])
   document.getElementById(id).value="";
@@ -1949,12 +1957,16 @@ document.getElementById("tcgEra").addEventListener("change",()=>{
  const era=document.getElementById("tcgEra").value;
  if(applyingListingDraft){lastListingTcgEra=era;return}
  if(era===lastListingTcgEra)return;
- lastListingTcgEra=era;
+ const previous=lastListingTcgEra;lastListingTcgEra=era;lastListingTcgSet="";
  document.getElementById("tcgCustomSet").value="";
+ if(previous)clearListingChangedSetIdentity();
 });
 document.getElementById("tcgSet").addEventListener("change",()=>{
  const value=document.getElementById("tcgSet").value;
- if(!applyingListingDraft&&value&&value!=="Other / unknown")document.getElementById("tcgCustomSet").value="";
+ if(applyingListingDraft){lastListingTcgSet=value;return}
+ const previous=lastListingTcgSet;lastListingTcgSet=value;
+ if(previous&&previous!==value)clearListingChangedSetIdentity();
+ if(value&&value!=="Other / unknown")document.getElementById("tcgCustomSet").value="";
 });
 document.getElementById("tcgVariant").addEventListener("change",()=>{
  const value=document.getElementById("tcgVariant").value;
@@ -1963,6 +1975,7 @@ document.getElementById("tcgVariant").addEventListener("change",()=>{
 document.getElementById("listingForm").addEventListener("reset",()=>queueMicrotask(()=>{
  lastListingTcgGame=document.getElementById("tcgGame").value;
  lastListingTcgEra=document.getElementById("tcgEra").value;
+ lastListingTcgSet=document.getElementById("tcgSet").value;
  lastListingSportsSport=document.getElementById("sportsSport").value;
 }));
 function collectListingDraftValues(){
