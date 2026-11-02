@@ -379,3 +379,43 @@ test('T8.4: unsent review reasons survive filters and unchanged refresh but not 
  await expect(page.locator('#state')).toContainText('Sign in');
  expect(await page.evaluate(()=>moderationCalls)).not.toContain('review_deckplay_report');
 });
+
+test('T8.4: confirmed review stays confirmed after failed refresh and uncertain writes require inspection',async({page})=>{
+ await moderator(page);
+ await expect(page.locator('#reports')).toContainText('Private synthetic evidence');
+ await page.evaluate(()=>{
+  window.reviewPhase='confirmed';window.reviewWriteCount=0;
+  moderationFixture.rpc=async(name)=>{
+   moderationCalls.push(name);
+   if(name==='is_deckplay_moderator')return {data:true,error:null};
+   if(name==='review_deckplay_report'){
+    reviewWriteCount++;
+    return reviewPhase==='confirmed'
+     ?{data:null,error:null}
+     :{data:null,error:{message:'Sensitive timeout details must not appear'}};
+   }
+   if(name==='moderation_report_queue')return reviewPhase==='confirmed'
+    ?{data:null,error:{message:'Sensitive refresh error must not appear'}}
+    :{data:[{id:'synthetic-report',reason:'Counterfeit suspicion',details:'Fresh private evidence',status:'open'}],error:null};
+   throw Error('Unexpected moderation RPC: '+name);
+  };
+ });
+ await page.getByRole('textbox',{name:'Reason for review action (required)'}).fill('Evidence reviewed and decision documented.');
+ page.once('dialog',dialog=>dialog.accept());
+ await page.getByRole('button',{name:'Resolve report',exact:true}).click();
+ await expect(page.locator('#state')).toContainText('Private report queue unavailable');
+ await expect(page.locator('#actionStatus')).toContainText('Review action recorded, but the queue could not be reloaded');
+ await expect(page.locator('#actionStatus')).toContainText('Do not repeat');
+ await expect(page.locator('#reports')).toBeEmpty();
+ expect(await page.evaluate(()=>reviewWriteCount)).toBe(1);
+ await page.evaluate(()=>{reviewPhase='uncertain'});
+ await page.locator('#refreshReports').click();
+ await expect(page.locator('#reports')).toContainText('Fresh private evidence');
+ await page.getByRole('textbox',{name:'Reason for review action (required)'}).fill('A separate review requires further investigation.');
+ page.once('dialog',dialog=>dialog.accept());
+ await page.getByRole('button',{name:'Resolve report',exact:true}).click();
+ await expect(page.locator('#actionStatus')).toContainText('Review outcome could not be confirmed');
+ await expect(page.locator('#actionStatus')).toContainText('do not immediately repeat');
+ await expect(page.locator('#actionStatus')).not.toContainText('Sensitive timeout details');
+ expect(await page.evaluate(()=>reviewWriteCount)).toBe(2);
+});
