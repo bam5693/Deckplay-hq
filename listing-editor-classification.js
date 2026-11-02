@@ -73,7 +73,7 @@ function listingEditorRestoreSportsBrand(options,saved){
 function listingEditorRestoreCatalogChoice(options,saved){
  const value=String(saved||'').trim();
  // Do not resurrect historical placeholder text as a custom exact release.
- if(/^Other(?:\\s*\\/\\s*unknown)?$/i.test(value))return {selected:'',custom:''};
+ if(/^Other(?:\s*\/\s*unknown)?$/i.test(value))return {selected:'',custom:''};
  const known=value&&Array.from(options||[]).some(option=>option.value===value);
  return {selected:known?value:'',custom:known?'':value};
 }
