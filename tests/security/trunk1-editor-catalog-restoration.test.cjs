@@ -49,6 +49,11 @@ function mount(description,game='pokemon',category='trading_cards',type='single'
   listingContentsBlock(){return ''},readListingContents(){return {quantity:'',unit:'',contents:''}},deckQuantitySummary(){return {complete:true,invalid:false,total:0}},
   listingSportsBrandValue(selected,custom){return selected==='Other / Unknown'?custom:selected}
  };
+ // Load the real shared publication helper instead of stubbing its semantics.
+ const html=fs.readFileSync(path.join(__dirname,'../../index.html'),'utf8');
+ const exactHelper=html.match(/function listingExactCardChoice\(custom,selected\)\{[\s\S]*?\n\}/)?.[0];
+ assert.ok(exactHelper,'shared exact-choice helper is required');
+ vm.runInNewContext(exactHelper+'; this.listingExactCardChoice=listingExactCardChoice;',ctx);
  vm.runInNewContext(source,ctx);
  const status={textContent:''};
  const editor=ctx.window.createListingEditorClassification(container,status);
@@ -171,4 +176,32 @@ test('editing video games and hardware does not show irrelevant card-only help',
  const editor=fs.readFileSync(path.join(__dirname,'../../listing-editor.js'),'utf8');
  assert.match(editor,/Describe the exact version, everything included, its condition and any flaws/);
  assert.doesNotMatch(editor,/Keep card numbers, decklists, printing, condition and flaws accurate/);
+});
+
+
+test('Jayden: optional unknown set and variant do not publish invented exact identity',()=>{
+ const ui=mount(block(['Era: Scarlet & Violet','Set: 151','Variant: Regular']));
+ ui.change('tcgSet','Other / unknown');ui.change('tcgVariant','Other');
+ const saved=ui.editor.values('A genuine seller note').description;
+ assert.doesNotMatch(saved,/^Set: Other \/ unknown$/m);
+ assert.doesNotMatch(saved,/^Variant: Other$/m);
+ assert.doesNotMatch(saved,/^Set: /m);
+ assert.doesNotMatch(saved,/^Variant: /m);
+ assert.match(saved,/A genuine seller note/);
+ const reopened=mount(saved);
+ assert.equal(reopened.control('tcgCustomSet').value,'');
+ assert.equal(reopened.control('tcgCustomVariant').value,'');
+});
+
+test('Tanner: unknown sports brand is not an exact brand, but named vintage brand is',()=>{
+ const ui=mount(block(['Sport: Hockey','Sports brand: O-Pee-Chee','Year: 1984']),'sports_cards');
+ ui.change('sportsBrand','Other / Unknown');
+ ui.control('sportsBrandCustom').value='';
+ const unknown=ui.editor.values('Vintage card, publisher unverified').description;
+ assert.doesNotMatch(unknown,/^Sports brand:/m);
+ assert.match(unknown,/Vintage card, publisher unverified/);
+ ui.control('sportsBrandCustom').value='O-Pee-Chee';
+ const exact=ui.editor.values('Vintage card, publisher verified').description;
+ assert.match(exact,/^Sports brand: O-Pee-Chee$/m);
+ assert.doesNotMatch(exact,/Upper Deck/);
 });
