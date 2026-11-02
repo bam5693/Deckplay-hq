@@ -7,7 +7,7 @@ const vm=require('node:vm');
 const path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'../../listing-editor-classification.js'),'utf8');
 
-function mount(description,game='pokemon'){
+function mount(description,game='pokemon',category='trading_cards',type='single'){
  const catalog={
   pokemon:{'Scarlet & Violet':['151','Paldea Evolved','Other / unknown']},
   one_piece:{'Main booster sets':['OP-17','Other / unknown']}
@@ -52,7 +52,7 @@ function mount(description,game='pokemon'){
  vm.runInNewContext(source,ctx);
  const status={textContent:''};
  const editor=ctx.window.createListingEditorClassification(container,status);
- editor.reset({category:'trading_cards',product_type:'single',tcg_game:game,description,condition:'used'});
+ editor.reset({category,product_type:type,tcg_game:game,description,condition:'used'});
  enabled.checked=true;enabled.change();
  const control=id=>fields.children.map(w=>w.children[1]).find(el=>el.id==='editAttribute_'+id);
  const change=(id,value)=>{const el=control(id);el.value=value;fields.change({target:el})};
@@ -149,4 +149,26 @@ test('Jayden: switching an edited Pokémon slab to One Piece clears old number, 
  const saved=ui.editor.values('One Piece card').description;
  assert.match(saved,/Set: OP-17/);
  assert.doesNotMatch(saved,/151|4\/102|First Edition|98765|PSA/);
+});
+
+test('eight listing types: editing only exposes relevant card, deck, game, hardware and collectible controls',()=>{
+ const matrix=[
+  ['single','trading_cards'],['deck','trading_cards'],['lot','trading_cards'],
+  ['sealed','trading_cards'],['game','video_games'],['console','consoles'],
+  ['figure','collectibles'],['other','other']
+ ];
+ for(const [type,category] of matrix){
+  const ui=mount('', 'pokemon',category,type);
+  assert.equal(ui.control('tcgGame').disabled,category!=='trading_cards',type+' card controls');
+  assert.equal(ui.control('deckList').disabled,type!=='deck',type+' deck controls');
+  assert.equal(ui.control('gamePlatform').disabled,category!=='video_games',type+' game controls');
+  assert.equal(ui.control('consoleModel').disabled,category!=='consoles',type+' hardware controls');
+  assert.equal(ui.control('collectibleSubcategory').disabled,category!=='collectibles',type+' collectible controls');
+ }
+});
+
+test('editing video games and hardware does not show irrelevant card-only help',()=>{
+ const editor=fs.readFileSync(path.join(__dirname,'../../listing-editor.js'),'utf8');
+ assert.match(editor,/Describe the exact version, everything included, its condition and any flaws/);
+ assert.doesNotMatch(editor,/Keep card numbers, decklists, printing, condition and flaws accurate/);
 });
