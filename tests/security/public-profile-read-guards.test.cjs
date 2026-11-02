@@ -46,7 +46,7 @@ function classify(listingData, wantedData, listingError = null, wantedError = nu
   return vm.runInNewContext('(function(){' + listDeclarations +
     ';return {listingUnavailable,wantedUnavailable,listingCount:listings.length,wantedCount:wanted.length,hasMoreListings}})()', {
     pResult: {data: {username: 'seller-a'}}, lResult: {data: listingData, error: listingError},
-    wResult: {data: wantedData, error: wantedError}, safeImageUrl: () => null
+    wResult: {data: wantedData, error: wantedError}, blockResult: {data: null}, safeImageUrl: () => null
   });
 }
 
