@@ -1,4 +1,4 @@
-const { test, expect } = require('@playwright/test');
+const { test, expect, devices } = require('@playwright/test');
 const { signIn, seedListing, cleanup, marker } = require('../helpers/staging.cjs');
 
 // Staging-only signed transaction: one disposable seller and one separate buyer.
@@ -57,7 +57,9 @@ test('T1.3 signed seller metadata edit reaches a separate buyer without stale va
     expect(saved.description).not.toContain('Base Set');
     expect(saved.description).not.toContain('4/102');
 
+    // Exercise a real mobile viewport/touch-enabled buyer rather than a desktop-sized tab.
     buyerContext = await browser.newContext({
+      ...devices['Pixel 7'],
       baseURL: process.env.DECKPLAY_STAGING_URL,
       httpCredentials: { username: 'deckplay', password: process.env.DECKPLAY_STAGING_ACCESS_PASSWORD },
       ignoreHTTPSErrors: !!process.env.CODEX_NETWORK_PROXY_ACTIVE
