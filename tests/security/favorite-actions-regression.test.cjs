@@ -75,6 +75,25 @@ test('failed favorite removal restores the saved state',async()=>{
   assert.deepEqual(h.notices,['Delete failed']);
 });
 
+test('a failed-fetch response checks server state before allowing a second favorite write',async()=>{
+  let writes=0,reads=0;
+  const h=harness(null,{
+    supabaseClient:{from:()=>({
+      insert:async()=>{writes++;return {error:{message:'Failed to fetch'}}},
+      select:()=>{const q={eq:()=>q,maybeSingle:async()=>{reads++;return {data:{listing_id:'listing-1'},error:null}}};return q;}
+    })}
+  });
+  await h.context.window.favoriteActions.toggle('card-1');
+  assert.equal(h.saved.has('card-1'),false);
+  assert.equal(h.context.window.favoriteActions.uncertain('card-1'),true);
+  assert.match(h.notices.at(-1),/may have completed/i);
+  await h.context.window.favoriteActions.toggle('card-1');
+  assert.equal(writes,1,'retry must not duplicate an ambiguous network write');
+  assert.equal(reads,1,'retry must reconcile against the server');
+  assert.equal(h.saved.has('card-1'),true);
+  assert.match(h.notices.at(-1),/Confirmed: this item is saved/);
+});
+
 test('a timed-out save checks persisted state before any second write',async()=>{
   let inserts=0,reads=0;
   const h=harness(null,{
