@@ -1,3 +1,14 @@
+// Legacy creation used "Storage/version"; edits use "Storage / version".
+// Never resurrect an old value when a newer classification is authoritative.
+function listingEditorClassificationField(description,latest,label){
+ const source=String(latest??description??"");
+ const aliases=label==="Storage / version"?["Storage / version","Storage/version"]:[label];
+ for(const alias of aliases){
+  const match=source.match(new RegExp('(?:^|\\n)'+alias+': ([^\\n]*)'));
+  if(match)return match[1];
+ }
+ return "";
+}
 function latestEditorClassification(description){
  const edits=[...String(description||"").matchAll(/(?:^|\n)\[Listing classification\]\r?\n([\s\S]*?)\r?\n\[End classification\]/g)];
  return edits.length?edits[edits.length-1][1]:null;
@@ -178,7 +189,7 @@ window.createListingEditorClassification=(container,status)=>{
   // The latest edited classification is authoritative; old seller disclosures can
   // still contain the original Set, Variant or Card condition values.
   const latest=latestEditorClassification(description);
-  const line=label=>{const pattern=new RegExp('(?:^|\\n)'+label+': ([^\\n]*)');return (latest??description).match(pattern)?.[1]||''};
+  const line=label=>listingEditorClassificationField(description,latest,label);
   for(const [id,label]of [['gamePlatform','Platform'],['consoleItemType','Hardware type'],['consoleBrand','Brand'],['consoleModel','Model'],['consoleStorage','Storage / version'],['sportsSport','Sport'],['sportsBrand','Sports brand'],['sportsProductLine','Product line'],['sportsYear','Year'],['sportsPlayer','Player'],['gradingCompany','Grader'],['gradingScore','Grade'],['gradingCert','Certification'],['tcgCardNumber','Card number'],['tcgRarity','Rarity'],['tcgEdition','Edition / printing'],['tcgLanguage','Language'],['deckLeader','Deck'],['deckCardCount','Cards']])set(id,line(label));
   // Restore optional set era before reloading its dependent set choices.
   set('tcgEra',line('Era'));
