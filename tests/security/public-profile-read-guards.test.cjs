@@ -38,6 +38,7 @@ test('public collection links and storefront never open on incomplete block veri
 });
 
 const listDeclarations = [
+  lineWith('function validPublicStorefrontRows('),
   lineWith('listingUnavailable=!!lResult.error'),
   lineWith('wantedUnavailable=!!wResult.error'),
   lineWith('let hasMoreListings=!listingUnavailable')
@@ -45,7 +46,7 @@ const listDeclarations = [
 function classify(listingData, wantedData, listingError = null, wantedError = null) {
   return vm.runInNewContext('(function(){' + listDeclarations +
     ';return {listingUnavailable,wantedUnavailable,listingCount:listings.length,wantedCount:wanted.length,hasMoreListings}})()', {
-    pResult: {data: {username: 'seller-a'}}, lResult: {data: listingData, error: listingError},
+    id: 'seller-a', pResult: {data: {username: 'seller-a'}}, lResult: {data: listingData, error: listingError},
     wResult: {data: wantedData, error: wantedError}, blockResult: {data: null}, safeImageUrl: () => null
   });
 }
@@ -63,7 +64,7 @@ test('missing or malformed public inventory and Wanted responses are not reporte
   const validEmpty = classify([], []);
   assert.equal(validEmpty.listingUnavailable, false);
   assert.equal(validEmpty.wantedUnavailable, false);
-  const validListing = classify([{id: 'active-a'}], [{id: 'wanted-a'}]);
+  const validListing = classify([{id: 'active-a', title: 'One Piece card', seller_id: 'seller-a'}], [{id: 'wanted-a'}]);
   assert.equal(validListing.listingCount, 1);
   assert.equal(validListing.wantedCount, 1);
   assert.equal(validListing.listingUnavailable, false);
@@ -74,6 +75,44 @@ test('missing or malformed public inventory and Wanted responses are not reporte
 
 test('public-profile UI uses unavailable states and rejects malformed Wanted retry', () => {
   assert.match(html, /listingUnavailable\?"Listings unavailable"/);
-  assert.match(html, /if\(listingUnavailable\)\{results\.textContent=/);
+  assert.match(html, /if\(listingUnavailable\)\{results\.innerHTML=/);
+  assert.match(html, /data-retry-public-listings/);
   assert.match(html, /if\(error\|\|!Array\.isArray\(data\)\)throw error\|\|Error\("Wanted posts response was incomplete\."\)/);
+});
+
+// The seller's next page must not be mistaken for an empty end of inventory.
+// A foreign-owner or incomplete batch must fail before any rows or offsets change.
+const pageStart = html.indexOf('if(error||!validPublicStorefrontRows(data,id))throw');
+const pageEnd = html.indexOf('\n    const menu=storefrontTools.querySelector', pageStart);
+assert.ok(pageStart >= 0 && pageEnd > pageStart, 'Expected public seller pagination guard');
+const pageGuard = html.slice(pageStart, pageEnd);
+function loadPage(data, error = null) {
+  const context = {data, error, id: 'seller-a', listings: [{id: 'existing', title: 'Saved card', seller_id: 'seller-a'}], nextListingOffset: 60, hasMoreListings: true};
+  const code = lineWith('function validPublicStorefrontRows(') + '\n' + pageGuard;
+  try { vm.runInNewContext('(function(){' + code + '})()', context); }
+  catch (caught) { return {failed: true, message: String(caught), ...context}; }
+  return {failed: false, ...context};
+}
+
+test('public seller pages reject incomplete and foreign inventory before advancing', () => {
+  for (const data of [null, undefined, {}, [null], [{}], [{id: 'foreign', title: 'Other seller card', seller_id: 'seller-b'}]]) {
+    const result = loadPage(data);
+    assert.equal(result.failed, true);
+    assert.equal(result.listings.length, 1);
+    assert.equal(result.nextListingOffset, 60);
+    assert.equal(result.hasMoreListings, true);
+  }
+  const valid = loadPage([{id: 'next', title: 'Sports card', seller_id: 'seller-a'}]);
+  assert.equal(valid.failed, false);
+  assert.equal(valid.listings.length, 2);
+  assert.equal(valid.nextListingOffset, 61);
+  assert.equal(valid.hasMoreListings, false);
+});
+
+test('public seller initial batch fails closed on foreign, partial or missing rows', () => {
+  for (const data of [[null], [{}], [{id: 'foreign', title: 'Card', seller_id: 'seller-b'}]]) {
+    assert.equal(classify(data, []).listingUnavailable, true);
+  }
+  assert.equal(classify([], []).listingUnavailable, false);
+  assert.equal(classify([{id: 'mine', title: 'Card', seller_id: 'seller-a'}], []).listingUnavailable, false);
 });
