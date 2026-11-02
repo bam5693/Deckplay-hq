@@ -1162,7 +1162,9 @@ async function loadListings(){
   const {data,error}=await readMarketplaceRequest(request,12000);
   if(!current())return;
   if(error)throw error;
-  const visibleData=(data||[]).filter(row=>!blockedCollectorIds.has(row.seller_id));
+  // An incomplete catalog is not an empty marketplace. Missing seller IDs can also bypass blocks.
+  if(!Array.isArray(data)||!data.every(row=>row&&typeof row.id==="string"&&row.id.trim()&&typeof row.seller_id==="string"&&row.seller_id.trim()&&typeof row.title==="string"&&row.title.trim()&&typeof row.category==="string"&&row.category.trim()&&row.price!==null&&row.price!==undefined&&Number.isFinite(Number(row.price))&&Number(row.price)>=0))throw Error("Marketplace listings response was incomplete.");
+  const visibleData=data.filter(row=>!blockedCollectorIds.has(row.seller_id));
   // Show items immediately: a slow/missing public profile must never hide a
   // valid listing or prevent a collector from opening a trade.
   items=visibleData.map(row=>marketplaceItemFromRow(row,null));
