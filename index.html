@@ -2001,6 +2001,10 @@ function wantedMetadata(post){
  const details=String(post.details||""),marker="[DeckPlay match: ";
  // Match the generated final metadata block, not an example in the buyer's notes.
  const start=details.lastIndexOf(marker);if(start<0)return null;
+ // Generated metadata is a final standalone block (or the only content).
+ // A buyer quoting a JSON example inside ordinary notes must not create
+ // an invented exact match or cause their remaining notes to disappear.
+ if(start>0&&details[start-1]!=="\n"&&details.slice(start-2,start)!=="\\n")return null;
  const begin=start+marker.length;
  let quoted=false,escaped=false;
  for(let i=begin;i<details.length;i++){
@@ -2010,6 +2014,8 @@ function wantedMetadata(post){
   if(ch==='"'){quoted=!quoted;continue}
   // Set names and variants may contain ']' inside JSON strings.
   if(ch==="]"&&!quoted){
+   // Reject a quoted example followed by more buyer prose.
+   if(details.slice(i+1).trim())return null;
    try{
     const metadata=JSON.parse(details.slice(begin,i));
     return metadata&&typeof metadata==="object"&&!Array.isArray(metadata)?metadata:null;
@@ -2022,7 +2028,9 @@ function wantedPublicNotes(post){
  const details=String(post.details||""),marker="[DeckPlay match: ";
  const last=details.lastIndexOf(marker);
  // Strip only the final generated metadata, never an example in buyer notes.
- return (last>=0&&wantedMetadata(post)?details.slice(0,last):details).trim();
+ const notes=last>=0&&wantedMetadata(post)?details.slice(0,last):details;
+ // Existing posts may use a literal backslash-n separator; don't show it.
+ return (notes.endsWith("\\n")?notes.slice(0,-2):notes).trim();
 }
 function wantedListingField(description,field){
  const prefix=field.toLowerCase()+":";
