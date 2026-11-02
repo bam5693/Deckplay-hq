@@ -27,10 +27,10 @@
    else reviewDrafts.delete(String(report.id));
   });
  }
- let queueState='not checked',queueCheckedAt=null;
+ let queueState='not checked',queueCheckedAt=null,appealQueueState='not checked',appealCheckedAt=null;
  function selectFilter(value){reportFilter=value;filters.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.reportFilter===value)))}
  function clearPrivate(){
-  ++appealsRequest;authorizedUser=null;busy=false;reportsSnapshot=[];reviewDrafts=new Map();queueState='not checked';queueCheckedAt=null;
+  ++appealsRequest;authorizedUser=null;busy=false;reportsSnapshot=[];reviewDrafts=new Map();queueState='not checked';queueCheckedAt=null;appealQueueState='not checked';appealCheckedAt=null;
   out.replaceChildren();status.textContent='';coverage.textContent='';refresh.disabled=false;
   filters.forEach(button=>button.disabled=true);
   incident.hidden=true;incidentSummary.value='';incidentStatus.textContent='';incidentCopy.disabled=true;
@@ -60,6 +60,7 @@
   const active=()=>current()&&!expired;
   if(!active())return;
   appealsRefresh.disabled=true;appealsList.replaceChildren();
+  appealQueueState='loading';appealCheckedAt=null;
   appealsStatus.textContent='Verifying staff access to private appeals…';
   try{
    // A stalled mobile request must not permanently disable retry. The late
@@ -84,6 +85,7 @@
    const {data,error}=result;
    if(error)throw error;
    if(!Array.isArray(data))throw Error('Appeal queue unavailable');
+   appealQueueState=data.length>20?'bounded snapshot':'snapshot loaded';appealCheckedAt=new Date().toISOString();
    const statuses={open:'Open',waiting_on_staff:'Waiting for staff',waiting_on_user:'Waiting for requester'};
    for(const ticket of data.slice(0,20)){
     const item=document.createElement('li');
@@ -98,6 +100,7 @@
   }catch(error){
    if(!current())return;
    if(error.message==='Appeal lookup timed out')expired=true;
+   appealQueueState='unavailable';appealCheckedAt=null;
    appealsList.replaceChildren();
    if(error.accessDenied||error.code==='42501'||error.status===401||error.status===403){
     ++generation;clearPrivate();
@@ -354,6 +357,11 @@
    :host==='deckplay-hq-staging.cstivers56.workers.dev'?'PRIVATE STAGING'
    :host==='localhost'||host==='127.0.0.1'?'LOCAL PREVIEW (synthetic)'
    :'UNVERIFIED ORIGIN — confirm separately';
+  const appeals=appealQueueState==='unavailable'?'Unavailable (verified staff; appeal request failed)'
+   :appealQueueState==='loading'?'Still loading; no verified result'
+   :appealQueueState==='bounded snapshot'?'Loaded; limited to the 20 longest-waiting active appeals'
+   :appealQueueState==='snapshot loaded'?'Loaded; bounded active-appeal snapshot'
+   :'Not checked';
   const queue=queueState==='unavailable'?'Unavailable (verified staff; queue request failed)'
    :queueState==='loading'?'Still loading; no verified result'
    :queueState==='bounded snapshot'?'Loaded; limited to the first 100 reports'
@@ -367,6 +375,8 @@
    'Observed impact: '+impact,
    'Moderation queue: '+queue,
    'Last successful queue check (UTC): '+(queueCheckedAt||'None this session'),
+   'Moderation appeals: '+appeals,
+   'Last successful appeal check (UTC): '+(appealCheckedAt||'None this session'),
    '',
    'MANUAL RESPONSE:',
    '1. Verify the affected environment independently; staging is not production.',
