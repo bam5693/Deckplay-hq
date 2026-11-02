@@ -458,3 +458,66 @@ test('late follow success after account change cannot show an old account confir
  await expect.poll(()=>page.evaluate(()=>followToasts)).toEqual([]);
  expect(await page.evaluate(()=>currentUser.id)).toBe('other-buyer');
 });
+
+
+test('malformed saved-list response preserves prior hearts and offers retry instead of false empty',async({page})=>{
+ await fixture(page,true);
+ await page.evaluate(()=>{
+  resetSavedListingsForAccount('first-buyer');saved.add('favorite-item');onlySavedListings=true;render();
+  window.savedReadQueue=[];supabaseClient.from=()=>({select:()=>({eq:()=>({})})});
+  readMarketplaceRequest=()=>new Promise(resolve=>savedReadQueue.push(resolve));
+  window.badSavedRefresh=loadSavedListings();
+ });
+ await expect.poll(()=>page.evaluate(()=>savedReadQueue.length)).toBe(1);
+ await page.evaluate(()=>savedReadQueue.shift()({data:null,error:null}));
+ await page.evaluate(()=>badSavedRefresh);
+ await expect(page.locator('#grid')).toContainText('Showing your previous saves for this account');
+ await expect(page.locator('#grid [data-heart]')).toHaveText('♥');
+ await expect(page.locator('#grid [data-retry-saved-listings]')).toBeVisible();
+ await page.locator('#grid [data-retry-saved-listings]').click();
+ await expect.poll(()=>page.evaluate(()=>savedReadQueue.length)).toBe(1);
+ await page.evaluate(()=>savedReadQueue.shift()({data:[],error:null}));
+ await expect(page.locator('#grid')).toContainText('No saved items to show yet');
+});
+
+test('saved profile does not mistake a malformed saved-ID response for an empty collection',async({page})=>{
+ await fixture(page);
+ await page.evaluate(()=>{
+  sellerRatingHtml=async()=>'';window.savedProfileReads=0;
+  supabaseClient.from=table=>{
+   const q={select:()=>q,eq:()=>q,order:()=>q,in:()=>q,then:(resolve,reject)=>{
+    const response=table==='saved_listings'?(++savedProfileReads===1?{data:[null],error:null}:{data:[{listing_id:'favorite-item'}],error:null}):
+     table==='listings'?{data:[{id:'favorite-item',title:'TEST ONLY saved card',price:25,status:'active',seller_id:'seller',image_urls:[]}],error:null}:{data:[],error:null};
+    return Promise.resolve(response).then(resolve,reject);
+   }};
+   q.maybeSingle=async()=>({data:{username:'jayden'},error:null});
+   return q;
+  };
+  return showCollectorPage('saved');
+ });
+ await expect(page.locator('#profilePageContent')).toContainText('Your saved items could not load');
+ await expect(page.locator('#profilePageContent')).not.toContainText('No saved items yet');
+ await page.locator('[data-retry-profile-saved]').click();
+ await expect(page.locator('#profilePageContent')).toContainText('TEST ONLY saved card');
+});
+
+test('saved profile retries malformed listing details instead of labeling saved cards unavailable',async({page})=>{
+ await fixture(page);
+ await page.evaluate(()=>{
+  sellerRatingHtml=async()=>'';window.savedListingReads=0;
+  supabaseClient.from=table=>{
+   const q={select:()=>q,eq:()=>q,order:()=>q,in:()=>q,then:(resolve,reject)=>{
+    const response=table==='saved_listings'?{data:[{listing_id:'favorite-item'}],error:null}:
+     table==='listings'?(++savedListingReads===1?{data:null,error:null}:{data:[{id:'favorite-item',title:'TEST ONLY recovered card',price:25,status:'active',seller_id:'seller',image_urls:[]}],error:null}):{data:[],error:null};
+    return Promise.resolve(response).then(resolve,reject);
+   }};
+   q.maybeSingle=async()=>({data:{username:'jayden'},error:null});
+   return q;
+  };
+  return showCollectorPage('saved');
+ });
+ await expect(page.locator('#profilePageContent')).toContainText('Your saved items could not load');
+ await expect(page.locator('#profilePageContent')).not.toContainText('Saved listing unavailable');
+ await page.locator('[data-retry-profile-saved]').click();
+ await expect(page.locator('#profilePageContent')).toContainText('TEST ONLY recovered card');
+});
