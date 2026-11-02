@@ -70,11 +70,10 @@ window.favoriteActions=(()=>{
  }
  return {toggle,pending:id=>pending.has(key(id)),uncertain:id=>unconfirmed.has(key(id)),
   reconcile:(owner,epoch)=>{
+   // A general Saved refresh may finish before a timed-out write commits.
+   // Its snapshot cannot prove whether that particular write succeeded.
+   // Preserve the Check saved status action until toggle() verifies that item.
    if(currentUser?.id!==owner||listingAccountVersion!==epoch)return;
-   for(const requestKey of unconfirmed.keys()){
-    const [entryOwner,entryEpoch]=JSON.parse(requestKey);
-    if(entryOwner===owner&&entryEpoch===epoch&&!pending.has(requestKey))unconfirmed.delete(requestKey);
-   }
   },
   pendingDesired:()=>[...pendingDesired.values()].filter(change=>change.owner===currentUser?.id&&change.epoch===listingAccountVersion)};
 })();
