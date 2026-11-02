@@ -171,8 +171,20 @@ window.createListingEditorClassification=(container,status)=>{
   const lines=['Category: '+controls.get('category').selectedOptions[0].textContent,'Listing type: '+controls.get('listingType').selectedOptions[0].textContent];
   const labels={tcgEra:'Era',gamePlatform:'Platform',consoleItemType:'Hardware type',consoleBrand:'Brand',consoleModel:'Model',consoleStorage:'Storage / version',sportsSport:'Sport',sportsBrand:'Sports brand',sportsProductLine:'Product line',sportsYear:'Year',sportsPlayer:'Player',gradingCompany:'Grader',gradingScore:'Grade',gradingCert:'Certification',tcgCardNumber:'Card number',tcgRarity:'Rarity',tcgEdition:'Edition / printing',tcgLanguage:'Language',deckLeader:'Deck',deckCardCount:'Cards',deckList:'Full decklist'};
   if(cards)lines.push('Card condition: '+controls.get('cardCondition').selectedOptions[0].textContent);
-  for(const [id,label]of Object.entries(labels))if(id!=='deckList'&&!controls.get(id).disabled&&get(id).trim())lines.push(label+': '+(id==='sportsBrand'?listingSportsBrandValue(get(id),get('sportsBrandCustom')):get(id)).trim());
-  if(cards){const setName=get('tcgCustomSet').trim()||get('tcgSet'),variant=get('tcgCustomVariant').trim()||get('tcgVariant');if(setName)lines.push('Set: '+setName);if(variant)lines.push('Variant: '+variant)}
+  for(const [id,label]of Object.entries(labels)){
+   if(id==='deckList'||controls.get(id).disabled||!get(id).trim())continue;
+   // Unknown is a fallback choice, not an exact sports manufacturer.
+   const exact=id==='sportsBrand'?listingSportsBrandValue(get(id),get('sportsBrandCustom')):get(id).trim();
+   if(exact)lines.push(label+': '+exact);
+  }
+  if(cards){
+   // Reuse the same exact-choice rule as seller publication and buyer details.
+   // An empty Other / unknown choice must never become an asserted card set.
+   const setName=listingExactCardChoice(get('tcgCustomSet'),get('tcgSet'));
+   const variant=listingExactCardChoice(get('tcgCustomVariant'),get('tcgVariant'));
+   if(setName)lines.push('Set: '+setName);
+   if(variant)lines.push('Variant: '+variant);
+  }
   // Keep the full decklist LAST so later optional set/variant metadata cannot
   // be mistaken for card rows on edit/reopen. Existing old saves still parse.
   if(type==='deck'&&get('deckList').trim())lines.push('Full decklist:\n'+get('deckList').trim());
