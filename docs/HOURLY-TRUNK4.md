@@ -1,13 +1,14 @@
-# DeckPlay HQ — Trunk 4 checkpoint (2026-11-02, 14 CST)
+# DeckPlay HQ — Trunk 4 checkpoint (2026-11-02, 15 CST)
 
-**Lane:** T4.1–T4.6, `dev/hourly-autonomous` → draft PR #10; code only, not deployed.
+**Lane:** T4.1–T4.6 only; `dev/hourly-autonomous` → draft PR #10. Source only, not deployed.
 
-## DONE — customer-facing source fix, NOT accepted
-- **T4.1 favorite retry safety:** [9d82d2e](https://github.com/bam5693/Deckplay-hq/commit/9d82d2ec0efb7599d7e7a53f2bd117e7d628fe78) treats string HTTP 5xx statuses and mobile `Load failed` / `ETIMEDOUT` as **uncertain writes**, not confirmed failures. The next heart tap checks persisted Saved status instead of duplicating a possibly completed save/removal.
-- **Evidence:** reproduced old string `503` response leaving status incorrectly retryable. **4/4 focused actual-handler V8 scenarios PASS** after fix: string 503 → one write/one verification read, 403 → ordinary rejection, mobile Load failed → verification, ETIMEDOUT → verification. [45f7696](https://github.com/bam5693/Deckplay-hq/commit/45f7696a69df2b13ef8eb1e6de4b369464d4b2ed) adds permanent Node regression; **syntax parsed, Node runner NOT executed**. Previous PASS evidence reused, not rerun.
+## DONE — T4.1 customer-facing fix, NOT accepted
+- **[13f1f1f](https://github.com/bam5693/Deckplay-hq/commit/13f1f1fe1238f490d973aaa3e397018a637de96e)**: Saved profile removal now treats string HTTP 5xx, mobile `Load failed` and `ETIMEDOUT` as potentially completed deletes; next tap verifies server status instead of repeating the delete. An offline preflight that sent **no** delete now correctly offers **Retry remove**, not misleading **Check removal status**.
+- **[f34a777](https://github.com/bam5693/Deckplay-hq/commit/f34a77763a321a9a09c4d9a5b96c09446caaae88)**: added two targeted browser regressions and corrected an old fixture to model a confirmed 403 rejection instead of ambiguous offline failure.
+- **Checks actually run:** before-fix actual-helper V8 repro (3 unsafe classifications); 10/10 candidate V8 classifications PASS; 7/7 committed-source V8 classifications PASS; test file JavaScript syntax PASS; source readback and offline preflight wiring verified. **Native Node, Playwright/browser, CI, staging, Android NOT run.** Historical PASS evidence not rerun.
 
 ## IN PROGRESS — UX BLOCKED
-- All six T4 acceptance IDs remain open. Jayden buyer: the heart now says check status rather than silently retrying an uncertain save. Tanner seller/collector: uncertain removal also reconciles. No new menu/extra step on confirmed success; offline and rejected states remain distinct. **Mobile light/dark, tap/scroll, independent reviewer, signed protected staging, physical Android NOT VERIFIED.** Screenshot atlas descriptions read; original image bytes not inspected. PR #10 has integration conflicts; no merge.
+- **Jayden (buyer):** uncertain removal must verify, not silently retry; a genuine offline preflight must not force an unnecessary status check. **Tanner (collector):** reopening Saved must keep a truthful removal action and protect other accounts; no extra step on confirmed success. Independent real buyer/seller review, mobile light/dark/tap targets, signed protected staging and physical Android unverified. Owner screenshot atlas **text** reviewed; original image bytes **not inspected**. T4.1–T4.6 remain unaccepted. PR #10 conflicted; integration lead alone resolves.
 
 ## NEXT
-- Continue earliest independently reproducible T4.1 Saved/follow account-isolation or T4.2 Wanted matching defect. Integration lead owns conflict resolution and focused deployed UX acceptance. No shared staging/production/DB writes.
+- Continue earliest reproducible T4.1 Saved account-isolation or T4.2 Wanted matching defect; integration lead owns conflict resolution and deployed UX acceptance. No shared staging/production/database writes.
