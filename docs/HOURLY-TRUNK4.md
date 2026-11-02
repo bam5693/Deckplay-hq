@@ -1,13 +1,13 @@
-# DeckPlay HQ — Trunk 4 checkpoint (2026-11-02 04:16 CST)
+# DeckPlay HQ — Trunk 4 checkpoint (2026-11-02 04:35 CST)
 
-**Owner:** T4.1–T4.6 on `dev/hourly-autonomous`; draft PR #10 for separate integration. No staging/production writes.
+**Owner:** T4.1–T4.6 only, `dev/hourly-autonomous` → draft PR #10; no staging/production writes.
 
-## DONE — branch code only, not accepted
-- **T4.1/T4.3 blocked-seller privacy:** `0a864e676205b94abc8e4ce8de3f338b1bf0e3a4` rejects malformed/partial `user_blocks` arrays before rendering Saved profile cards or discovery-alert titles. Before fix, a successful-but-incomplete block response (`[{}]`) displayed a Wanted alert with seller and listing title; now it fails closed with **Retry alerts** or **Retry saved items**. Legitimate empty block lists and verified blocked sellers still work.
-- **Focused proof:** 5/5 V8 executions of the actual modified alert handler passed (valid empty, blocked, missing ID, null row, null response); Saved profile guard static check passed. `99d58c9a2d5e71227cfe2b67bd3036319a09a5e8` adds focused Node regressions and repairs inaccurate existing block-list fixtures; **Node tests not executed**. No broad suite, CI dispatch, browser, signed staging or device run.
+## DONE — source fix, not accepted
+- **T4.1 ambiguous favorite response:** `13fb457319f0756afe1db00119873233f6244244` fixes a reproduced customer defect: a save returning `Failed to fetch` was treated as a definitive failure; a second heart tap issued a duplicate write without checking whether the first had committed. Transport/network and 502–504 errors now mark the write uncertain, restore the previous heart, and require a server status read before another change. Deterministic DB rejection still rolls back normally.
+- **Proof:** Before fix, actual handler made **2 writes / 0 reads** after the two taps. After fix, **5/5 focused V8 actual-handler cases passed** (failed-fetch response, network rejection, HTTP 503, deterministic rejection, account switching); source, Node regression and Playwright spec syntax parsed. Focused regression commits: Node `e09ce9581d88ec9c6fdc5a6abc6dd7cde150c07e`; browser expectation `2046245956d2fa6adad8e2778eba7993095798dd`. **Node/Playwright suites not executed**, no CI dispatched.
 
 ## IN PROGRESS — UX BLOCKED
-- T4.1–T4.6 remain unaccepted pending current-head integration, independent desktop/mobile light/dark and physical Android UX, and signed protected staging journeys. Jayden (TCG buyer) should never see blocked sellers in Saved or Wanted alerts after a partial response; Tanner (collector/seller) should see clear retry rather than an empty list. No new controls or long menus. Owner screenshot atlas text reviewed; image bytes not inspected. PR #10 remains draft/conflicted.
+- T4.1–T4.6 remain unaccepted. Jayden buyer: losing a save response must never cause a second unverified write; Tanner collector: a failed network response should explain why the heart appears unchanged and let him confirm status. Existing toast and heart retry controls reused; no added menu or steps beyond necessary reconciliation. Android-sized light/dark, independent reviewer, signed protected staging, and physical Android journeys **not performed**. Owner screenshot atlas text reviewed; image bytes **not inspected**. PR #10 remains conflicted; integration lead owns conflict resolution and acceptance.
 
 ## NEXT
-- Integration lead resolves PR #10 conflicts and validates a focused signed blocked-seller Saved/alert buyer journey. Hourly developer continues the earliest independent T4 customer defect without staging writes or repeating green suites.
+- Review next independent T4 customer defect (Saved isolation, Wanted privacy or collection inquiry), add only focused evidence; integration lead separately validates a signed favorite lost-response/retry journey after resolving PR #10. Do not repeat already-passing broad suites.
