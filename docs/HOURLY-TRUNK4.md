@@ -1,13 +1,13 @@
-# DeckPlay HQ — Trunk 4 checkpoint (2026-11-02, morning CST)
+# DeckPlay HQ — Trunk 4 checkpoint (2026-11-02, 08:56 CST)
 
-**Lane:** T4.1–T4.6, `dev/hourly-autonomous` → draft PR #10 only. No staging or production writes.
+**Lane:** T4.1–T4.6, `dev/hourly-autonomous` → draft PR #10 only. No staging/production writes.
 
-## DONE — source fix, NOT accepted
-- **T4.4 public collector privacy/recovery:** [5ce5aff](https://github.com/bam5693/Deckplay-hq/commit/5ce5affe4b48c6e32ae4f103295161df84917e8e) closes a reproducible fail-open profile preflight: a successful-but-incomplete block lookup (`data: undefined`) previously displayed a seller's profile, collection links and listings. Missing/mismatched block IDs now show a retry instead. Malformed/null listing and Wanted responses no longer claim a seller has zero items; Wanted retry also rejects incomplete data.
-- **Focused evidence:** 11 actual-source V8 assertions PASS (blocked/unknown/unblocked account results, malformed vs valid empty inventory). New Node regression [068f47d](https://github.com/bam5693/Deckplay-hq/commit/068f47dd00242f9e4c418123b533f0ad3275a80a) with fixture corrections [16adc7a](https://github.com/bam5693/Deckplay-hq/commit/16adc7a6585ceba68bde6918b9debbf14f0a883a), [caeb73f](https://github.com/bam5693/Deckplay-hq/commit/caeb73ffd30f16546f16d8ded4c049ddc52afe24) parses; **Node runner and browser NOT executed**. Existing green evidence not rerun.
+## DONE — source change, NOT accepted
+- **T4.1 seller-follow re-entry safety:** [301bfd1](https://github.com/bam5693/Deckplay-hq/commit/301bfd163d5562025546504b3754bceae6c064c4) fixes a reproduced duplicate follow-write: after a timeout, closing/reopening a seller profile reset the uncertain status and sent a second mutation (2 writes, 0 checks). Follow uncertainty now survives modal re-entry and an in-flight write; the next tap checks the current account's persisted follow before changing it. An unconfirmed result displays a warning instead of silent failure. Account changes clear the private lock.
+- **Regression:** [0507d0c](https://github.com/bam5693/Deckplay-hq/commit/0507d0c13f568dae5c64d9a9e336d0c24724ba5c), adjusted [9d135ae](https://github.com/bam5693/Deckplay-hq/commit/9d135aeeffdc0935e39cf47abf29c744ee31ff72). **6/6 focused tests executed in V8 with mocked Node modules PASS**, plus 15/15 direct actual-handler assertions and 5/5 inline-script syntax parses. **Native Node runner, browser, CI, signed staging and Android NOT run**. Existing green evidence not rerun.
 
 ## IN PROGRESS — UX BLOCKED
-- T4.1–T4.6 remain unaccepted. Jayden (TCG buyer) must not see a blocked collector's external links after an uncertain read; Tanner (sports collector) needs an honest unavailable/retry state, not “No active listings.” Mobile light/dark, tap targets, separate reviewer, signed staging and physical Android remain unverified. Owner screenshot atlas text reviewed; **image bytes not inspected**. PR #10 remains conflicted; integration lead owns conflict resolution and acceptance.
+- All T4.1–T4.6 remain unaccepted. Jayden (TCG buyer) must not accidentally follow twice after a lost response; Tanner (sports seller) needs a visible status-check warning, not a silent failed button. No new menu/field; tap-target dimensions and mobile light/dark legibility remain unreviewed. Owner screenshot atlas text read; **JPG bytes not inspected**. Independent reviewer, real buyer/seller journey, protected staging and physical Android pending. PR #10 conflicted; integration lead owns integration.
 
 ## NEXT
-- Inspect the next demonstrable T4.1 cross-account Saved/follow state issue, then unfinished T4.2/T4.3 matching and alert privacy. Implement only new customer-visible defects; no shared staging tests/deployments.
+- Inspect remaining T4.1 Saved cross-account/follow recovery, then T4.2/T4.3 matching/alert privacy. Fix a demonstrable customer defect; no shared staging tests or deployments.
