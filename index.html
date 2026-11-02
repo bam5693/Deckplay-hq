@@ -1293,7 +1293,7 @@ async function uploadPhotos(files,userId){
    const {data}=supabaseClient.storage.from("listing-images").getPublicUrl(path);
    urls.push(data.publicUrl);
   }
-  return urls;
+  return {urls,paths:uploadedPaths};
  }catch(error){
   // Never delete under a different account. Only objects created by this
   // failed attempt are eligible for scoped cleanup.
@@ -1307,6 +1307,20 @@ async function uploadPhotos(files,userId){
    }
   }
   throw error;
+ }
+}
+// Only objects from a definitively rejected insert may be removed. A network
+// timeout could mean a listing was committed, so never delete photos then.
+async function cleanupRejectedListingPhotos(paths,userId,accountVersion){
+ if(!paths.length)return;
+ if(currentUser?.id!==userId||listingAccountVersion!==accountVersion)
+  throw new Error("Account changed; temporary listing photos could not be safely cleared.");
+ try{
+  const {error}=await supabaseClient.storage.from("listing-images").remove(paths);
+  if(error)throw error;
+ }catch(error){
+  console.warn("Rejected listing photo cleanup failed",error);
+  throw new Error("The listing was rejected, but some uploaded photos could not be cleared. Contact support before retrying.");
  }
 }
 async function sendCollectorEmailForSource(sourceId){if(!currentUser||!sourceId)return;try{const {data}=await supabaseClient.from("collector_notifications").select("id").eq("actor_id",currentUser.id).eq("source_id",sourceId).order("created_at",{ascending:false}).limit(1);if(data?.[0]?.id)await supabaseClient.functions.invoke("send-collector-notification",{body:{notification_id:data[0].id}})}catch(err){console.warn("Email notification request failed",err)}}
@@ -1963,6 +1977,7 @@ document.getElementById("listingForm").addEventListener("submit",async event=>{
  const draft=()=>JSON.stringify([...form.elements].filter(el=>["INPUT","SELECT","TEXTAREA"].includes(el.tagName)&&el.type!=="file").map(el=>[el.id,el.value,el.checked]));
  const submittedDraft=draft();
  publishButton.disabled=true;publishButton.textContent="Posting…";form.classList.add("busy");status.textContent="Preparing and uploading photos. Please keep this page open…";
+ let insertAttempted=false,insertAcknowledged=false,serverRejected=false;
  try{
   const listingType=document.getElementById("listingType").value;
   const deckName=document.getElementById("deckLeader").value.trim(),deckCount=document.getElementById("deckCardCount").value,deckList=document.getElementById("deckList").value.trim();
@@ -1976,11 +1991,22 @@ document.getElementById("listingForm").addEventListener("submit",async event=>{
   const fullDescription=[contentsDetails,extraDetails,gradingDetails,consoleDetails,gamePlatformDetails,sportsBrandDetails,cardConditionDetails,tcgSetDetails,document.getElementById("description").value.trim()].filter(Boolean).join("\n\n");
   const listing={seller_id:userId,product_type:listingType,title:document.getElementById("item").value.trim(),description:fullDescription||null,category:document.getElementById("category").value,tcg_game:document.getElementById("category").value==="trading_cards"?document.getElementById("tcgGame").value:null,collectible_subcategory:["collectibles","other"].includes(document.getElementById("category").value)?document.getElementById("collectibleSubcategory").value:null,condition:document.getElementById("category").value==="trading_cards"?({near_mint:"like_new",lightly_played:"used",moderately_played:"used",heavily_played:"damaged",damaged:"damaged",sealed:"new",graded:"graded"})[document.getElementById("cardCondition").value]:document.getElementById("condition").value,price:Number(document.getElementById("price").value),image_urls:[],accepts_trades:document.getElementById("acceptsTrades").checked,accepts_price_offers:document.getElementById("acceptsPriceOffers").checked,status:"active"};
   await ensureProfile(user);if(!current())return;
-  listing.image_urls=await uploadPhotos(files,userId);if(!current())return;status.textContent="Posting listing...";
-  const {error}=await supabaseClient.from("listings").insert(listing);if(!current())return;if(error)throw error;
+  const uploaded=await uploadPhotos(files,userId);listing.image_urls=uploaded.urls;if(!current())return;status.textContent="Posting listing...";
+  insertAttempted=true;
+  const {error}=await supabaseClient.from("listings").insert(listing);if(!current())return;
+  if(error){
+   // SQLSTATE/PostgREST errors confirm rejection; an unknown/transport error
+   // is ambiguous and must never trigger deletion of potentially live photos.
+   if(!/^(?:[0-9A-Z]{5}|PGRST\d{3})$/.test(String(error.code||"")))
+    throw new Error("Posting could not be confirmed. Check My Listings before trying again.");
+   serverRejected=true;
+   await cleanupRejectedListingPhotos(uploaded.paths,userId,accountVersion);
+   throw new Error("The listing was rejected. Uploaded photos were cleared. Review the details and try again.");
+  }
+  insertAcknowledged=true;
   const unchanged=draft()===submittedDraft&&files.length===listingSelectedPhotos.length&&files.every((file,i)=>file===listingSelectedPhotos[i]);
   if(unchanged){try{sessionStorage.removeItem(listingDraftKey(userId))}catch{}form.reset();document.getElementById("listingType").dispatchEvent(new Event("change"));listingSelectedPhotos=[];renderListingPhotos();updateListingQuickSummary();syncGradedCondition();syncCategoryFields();document.getElementById("deckFields").hidden=true;status.textContent="";closeModal("sellModal");toast("Your listing is live!")}else{status.textContent="Your listing is live. Your newer edits and photos have been kept.";toast("Your submitted listing is live!")}await loadListings();
- }catch(error){if(current()){console.error("Could not publish listing",error);status.textContent=error.message||"The listing could not be published."}}finally{form.classList.remove("busy");publishButton.disabled=false;publishButton.textContent="Post listing"}
+ }catch(error){if(current()){console.error("Could not publish listing",error);status.textContent=insertAttempted&&!insertAcknowledged&&!serverRejected?"Posting could not be confirmed. Check My Listings before retrying; uploaded photos were not deleted.":error.message||"The listing could not be published."}}finally{form.classList.remove("busy");publishButton.disabled=false;publishButton.textContent="Post listing"}
 });
 // The Supabase SDK can restore a persisted tab session before its initial
 // callback reaches the UI. Restore UI state explicitly once, but never apply a
