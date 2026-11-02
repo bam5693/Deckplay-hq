@@ -80,7 +80,7 @@ function listingEditorRestoreCatalogChoice(options,saved){
 /* Independent editor controls clone the real seller catalog, without touching creation drafts. */
 window.createListingEditorClassification=(container,status)=>{
  container.innerHTML='<details><summary>Category, condition and item details</summary><label class="check-row"><input type="checkbox" id="editClassificationEnabled"> Change classification and item details</label><p class="file-help">Review your description when changing category. Your existing disclosures are preserved.</p><fieldset id="editClassificationFields" disabled style="border:0;padding:0;min-width:0;max-width:100%"></fieldset></details>';
- const fields=container.querySelector('fieldset'),enabled=container.querySelector('#editClassificationEnabled'),groups=new Map(),controls=new Map();let busy=false,lastSelectedGame='',lastSelectedSport='';
+ const fields=container.querySelector('fieldset'),enabled=container.querySelector('#editClassificationEnabled'),groups=new Map(),controls=new Map();let busy=false,lastSelectedGame='',lastSelectedSport='',lastSelectedEra='',lastSelectedSet='';
  const definitions=[['listingIncludedQuantity','Quantity included','all'],['listingQuantityUnit','Quantity unit','all'],['listingContentsList','Item-by-item contents','all'],['listingType','Listing type','all'],['category','Category','all'],['tcgGame','Game / series','cards'],['collectibleSubcategory','Collectible type','collectibles'],['gamePlatform','Game platform','games'],['consoleItemType','Hardware type','hardware'],['consoleBrand','Brand','hardware'],['consoleModel','Model','hardware'],['consoleStorage','Storage / version','hardware'],['condition','Condition','general'],['cardCondition','Card condition','cards'],['sportsSport','Sport','sports'],['sportsBrand','Sports card brand','sports'],['sportsBrandCustom','Brand not listed (optional)','sports'],['sportsProductLine','Product line (optional)','sports'],['sportsYear','Card year','sports'],['sportsPlayer','Player or subject','sports'],['gradingCompany','Grading company','graded'],['gradingScore','Grade','graded'],['gradingCert','Certification','graded'],['tcgEra','Era (optional)','cards'],['tcgSet','Set (optional)','cards'],['tcgCustomSet','Custom set','cards'],['tcgCardNumber','Card number','cards'],['tcgVariant','Variant','cards'],['tcgCustomVariant','Custom variant','cards'],['tcgRarity','Rarity','cards'],['tcgEdition','Edition / printing','cards'],['tcgLanguage','Language','cards'],['deckLeader','Deck name / leader','deck'],['deckCardCount','Number of cards','deck'],['deckList','Full decklist','deck']];
  for(const [source,label,group]of definitions){const el=document.getElementById(source).cloneNode(true);el.id='editAttribute_'+source;el.removeAttribute('aria-describedby');el.required=false;el.disabled=false;el.hidden=false;el.value='';const wrap=document.createElement('div'),heading=document.createElement('label');heading.htmlFor=el.id;heading.textContent=label;wrap.append(heading,el);fields.append(wrap);controls.set(source,el);groups.set(source,{wrap,group})}
  const get=id=>controls.get(id).value;
@@ -128,6 +128,7 @@ window.createListingEditorClassification=(container,status)=>{
   if(id==='tcgGame'){
    const changed=lastSelectedGame!==get(id);
    lastSelectedGame=get(id);
+   if(changed){lastSelectedEra='';lastSelectedSet=''}
    sets();set('tcgCustomSet','');set('tcgCustomVariant','');
    // An edited listing can retain old card numbers, printing and even slab
    // certificates after a game switch. Never publish the prior card identity.
@@ -144,9 +145,21 @@ window.createListingEditorClassification=(container,status)=>{
     status.textContent='Sport changed. Review brand, year, player and grading before saving.';
    }
   }
+  // A different release cannot inherit a previous card's number, printing
+  // or slab certificate. Initial selection and unchanged values are safe.
+  const clearChangedSetIdentity=()=>{
+   for(const field of ['tcgCardNumber','tcgVariant','tcgCustomVariant','tcgRarity','tcgEdition','gradingCompany','gradingScore','gradingCert'])set(field,'');
+   status.textContent='Set changed. Recheck card number, printing and grading before saving.';
+  };
   if(id==='tcgEra'){
+   const previous=lastSelectedEra;lastSelectedEra=get(id);lastSelectedSet='';
    deckplayFillOptions(controls.get('tcgSet'),deckplaySets[get('tcgGame')]?.[get('tcgEra')]||[],'Not specified');
    set('tcgCustomSet','');
+   if(previous&&previous!==get(id))clearChangedSetIdentity();
+  }
+  if(id==='tcgSet'){
+   const previous=lastSelectedSet;lastSelectedSet=get(id);
+   if(previous&&previous!==get(id))clearChangedSetIdentity();
   }
   // A deliberate known selection must replace, not be silently overridden by,
   // an old custom value restored from a previous edit. Keep Other editable.
@@ -183,7 +196,7 @@ window.createListingEditorClassification=(container,status)=>{
   const option=options.find(o=>o.textContent.trim()===conditionLine)||(!latest?options.find(o=>description.includes('[Card Condition]\n'+o.textContent.trim())):null);
   if(option)set('cardCondition',option.value);else if(row.condition==='graded')set('cardCondition','graded');else if(row.condition==='new')set('cardCondition','sealed');
   set('deckList',listingEditorLatestDeckList(description));
-  if(!get('consoleItemType'))set('consoleItemType',{consoles:'Console',controllers:'Controller',accessories:'Accessory'}[get('category')]);lastSelectedGame=get('tcgGame');lastSelectedSport=get('sportsSport');sync();
+  if(!get('consoleItemType'))set('consoleItemType',{consoles:'Console',controllers:'Controller',accessories:'Accessory'}[get('category')]);lastSelectedGame=get('tcgGame');lastSelectedSport=get('sportsSport');lastSelectedEra=get('tcgEra');lastSelectedSet=get('tcgSet');sync();
  }
  function values(description){
   if(!enabled.checked)return null;sync();const invalid=[...controls.values()].find(el=>!el.disabled&&!el.checkValidity());if(invalid){invalid.focus();throw Error('Review '+invalid.labels?.[0]?.textContent+' before saving.')}
