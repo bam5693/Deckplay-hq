@@ -70,3 +70,28 @@ test('legacy Windows CRLF contents remain readable without inventing a unit coun
   assert.deepEqual(helpers.listingDisclosedQuantity(valid), { amount: 2, unit: 'games' });
   assert.equal(helpers.listingLotBadge(valid), '2 games · lot price');
 });
+
+test('malformed quantity labels never turn into one card in buyer details', () => {
+  for (const quantity of ['several', 'four', '4.0', ' 4', '']) {
+    const description = contents(['Quantity included: ' + quantity, 'Unit: cards']);
+    assert.equal(helpers.listingDisclosedQuantity(description), null, quantity);
+    assert.equal(helpers.listingLotBadge(description), '', quantity);
+    assert.match(helpers.listingAskingPriceScope(description), /Check the description/, quantity);
+  }
+});
+
+test('blank or malformed units never default to items in buyer lot pricing', () => {
+  for (const unit of ['Unit:', 'Unit: ', 'Unit:    ']) {
+    const description = contents(['Quantity included: 4', unit]);
+    assert.equal(helpers.listingDisclosedQuantity(description), null, unit);
+    assert.equal(helpers.listingLotBadge(description), '', unit);
+    assert.match(helpers.listingAskingPriceScope(description), /Check the description/, unit);
+  }
+});
+
+test('a valid four-card lot still shows accurate quantity and whole-listing price', () => {
+  const description = contents(['Quantity included: 4', 'Unit: cards', 'Sold together for the listing price.']);
+  assert.deepEqual(helpers.listingDisclosedQuantity(description), { amount: 4, unit: 'cards' });
+  assert.equal(helpers.listingLotBadge(description), '4 cards · lot price');
+  assert.match(helpers.listingAskingPriceScope(description), /Not a per-unit price/);
+});
