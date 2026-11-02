@@ -31,6 +31,42 @@ test('trade-only inquiry preserves drafts after failure and prevents repeated ta
  await expect(page.locator('#collectionInquiryBody')).toHaveValue('Would you trade for One Piece?');
  await expect(page.locator('#collectionInquiryForm button')).toBeEnabled();
 });
+test('closing and reopening a collection inquiry restores the same collector draft',async({page})=>{
+ await fixture(page,'buy_trade');await page.locator('[data-collection-inquiry]').click();
+ await page.locator('#collectionInquiryItem').fill('One Piece OP05-119 Special [SP]');
+ await page.locator('#collectionInquiryIntent').selectOption('buy');
+ await page.locator('#collectionInquiryBody').fill('Would you consider selling or trading?');
+ await page.locator('#collectionInquiryModal [data-close="collectionInquiryModal"]').click();
+ await page.evaluate(()=>showPublicProfile('tanner'));
+ await page.locator('[data-collection-inquiry]').click();
+ await expect(page.locator('#collectionInquiryItem')).toHaveValue('One Piece OP05-119 Special [SP]');
+ await expect(page.locator('#collectionInquiryIntent')).toHaveValue('buy');
+ await expect(page.locator('#collectionInquiryBody')).toHaveValue('Would you consider selling or trading?');
+ await expect(page.locator('#collectionInquiryStatus')).toContainText('draft was restored');
+ expect(await page.evaluate(()=>inquiryWrites.length)).toBe(0);
+});
+test('timed-out collection inquiry reopens with a blocked retry and preserved draft',async({page})=>{
+ await fixture(page,'trades');await page.locator('[data-collection-inquiry]').click();
+ await page.locator('#collectionInquiryItem').fill('PSA 9 sports card #42');
+ await page.locator('#collectionInquiryBody').fill('Would you trade this card?');
+ await page.locator('#collectionInquiryForm button[type="submit"]').click();
+ await page.evaluate(()=>finishInquiry({error:{message:'Request timed out'}}));
+ await expect(page.locator('#collectionInquiryContinue')).toHaveText('Check inbox');
+ await page.locator('#collectionInquiryModal [data-close="collectionInquiryModal"]').click();
+ await page.evaluate(()=>showPublicProfile('tanner'));
+ await page.locator('[data-collection-inquiry]').click();
+ await expect(page.locator('#collectionInquiryBody')).toHaveValue('Would you trade this card?');
+ await expect(page.locator('#collectionInquiryForm button[type="submit"]')).toBeDisabled();
+ await expect(page.locator('#collectionInquiryStatus')).toContainText('may have been sent');
+ await page.evaluate(()=>{window.inboxOpens=[];showInboxPage=async target=>inboxOpens.push(target??null)});
+ await page.locator('#collectionInquiryContinue').click();
+ expect(await page.evaluate(()=>({writes:inquiryWrites.length,targets:inboxOpens}))).toEqual({writes:1,targets:[null]});
+ await page.evaluate(()=>showPublicProfile('tanner'));
+ await page.locator('[data-collection-inquiry]').click();
+ await expect(page.locator('#collectionInquiryBody')).toHaveValue('Would you trade this card?');
+ await expect(page.locator('#collectionInquiryForm button[type="submit"]')).toBeEnabled();
+ expect(await page.evaluate(()=>inquiryWrites.length)).toBe(1);
+});
 test('account switch clears the private collection inquiry draft',async({page})=>{
  await fixture(page,'buy_trade');await page.locator('[data-collection-inquiry]').click();await page.locator('#collectionInquiryBody').fill('Private draft');
  await page.evaluate(()=>{currentUser={id:'another'};syncInboxDraftUser()});
