@@ -1951,9 +1951,9 @@ document.getElementById("tcgGame").addEventListener("change",()=>{
  if(game===lastListingTcgGame)return;
  const previous=lastListingTcgGame;lastListingTcgGame=game;lastListingTcgEra="";lastListingTcgSet="";
  if(!previous)return;
- for(const id of ["tcgCustomSet","tcgCustomVariant","tcgCardNumber","tcgRarity","tcgEdition"])
+ for(const id of ["tcgCustomSet","tcgCustomVariant","tcgCardNumber","tcgRarity","tcgEdition","gradingCompany","gradingScore","gradingCert"])
   document.getElementById(id).value="";
- document.getElementById("listingStatus").textContent="Card game changed. Previous set, card number and variant details were cleared; review before posting.";
+ document.getElementById("listingStatus").textContent="Card game changed. Previous set, card number, variant and grading details were cleared; review before posting.";
 });
 document.getElementById("tcgEra").addEventListener("change",()=>{
  const era=document.getElementById("tcgEra").value;
