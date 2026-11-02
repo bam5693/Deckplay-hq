@@ -175,6 +175,33 @@ test('T8.5: verified operator can prepare a safe incident handoff when report qu
  expect(draft).not.toContain('Private fixture details must never escape');
  expect(await page.evaluate(()=>moderationCalls)).not.toContain('review_deckplay_report');
  await expect(page.locator('#incidentCopy')).toBeEnabled();
+ // Report health and appeal health are independent. No ticket body may enter a handoff.
+ await page.evaluate(()=>{
+  window.appealTestMode='ready';
+  moderationFixture.from=table=>{
+   if(table!=='support_tickets')throw Error('Unexpected table');
+   return {select(){return this},eq(){return this},neq(){return this},order(){return this},
+    limit(){return Promise.resolve(appealTestMode==='ready'
+     ?{data:[{status:'waiting_on_staff',updated_at:'2026-11-01T18:30:00Z',body:'PRIVATE APPEAL BODY'}],error:null}
+     :{data:null,error:{message:'PRIVATE APPEAL DATABASE ERROR'}})}};
+  };
+ });
+ await page.locator('#appealsRefresh').click();
+ await expect(page.locator('#appealsStatus')).toContainText('Showing 1 active moderation appeal');
+ await page.locator('#incidentPrepare').click();
+ const healthyAppealDraft=await page.locator('#incidentSummary').inputValue();
+ expect(healthyAppealDraft).toContain('Moderation queue: Unavailable');
+ expect(healthyAppealDraft).toContain('Moderation appeals: Loaded; bounded active-appeal snapshot');
+ expect(healthyAppealDraft).toMatch(/Last successful appeal check \(UTC\): 20\d\d-/);
+ expect(healthyAppealDraft).not.toContain('PRIVATE APPEAL BODY');
+ await page.evaluate(()=>{appealTestMode='error'});
+ await page.locator('#appealsRefresh').click();
+ await expect(page.locator('#appealsStatus')).toContainText('unavailable. Refresh appeals to retry.');
+ await page.locator('#incidentPrepare').click();
+ const failedAppealDraft=await page.locator('#incidentSummary').inputValue();
+ expect(failedAppealDraft).toContain('Moderation appeals: Unavailable (verified staff; appeal request failed)');
+ expect(failedAppealDraft).toContain('Last successful appeal check (UTC): None this session');
+ expect(failedAppealDraft).not.toContain('PRIVATE APPEAL DATABASE ERROR');
  await page.evaluate(()=>fireModerationAuth('SIGNED_OUT',null));
  await expect(page.locator('#incidentPanel')).toBeHidden();
  await expect(page.locator('#incidentSummary')).toHaveValue('');
