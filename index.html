@@ -3753,6 +3753,11 @@ let profileLoadVersion=0;
 // A timed-out profile removal can have reached the server. Reconcile it before retrying.
 const uncertainProfileSavedRemovals=new Set();
 const profileSavedRemoveKey=(owner,epoch,id)=>JSON.stringify([owner,epoch,String(id)]);
+// A delete can commit even if its HTTP response is lost. Require a status read before retrying.
+function uncertainProfileSavedRemoval(error){
+ const message=String(error?.message||'');
+ return /timed out|abort|failed to fetch|fetch failed|network|connection|offline|econnreset|socket hang up/i.test(message)||['AbortError','TimeoutError'].includes(error?.name)||['502','503','504'].includes(String(error?.code||''))||(typeof error?.status==='number'&&error.status>=500);
+}
 function profileSavedRemoveLabel(id){return currentUser&&uncertainProfileSavedRemovals.has(profileSavedRemoveKey(currentUser.id,listingAccountVersion,id))?"Check removal status":"Remove from saved"}
 async function showCollectorPage(tab="listings"){
  if(!currentUser){openModal("authModal");return}
@@ -3893,7 +3898,7 @@ document.getElementById("profilePageContent").addEventListener("click",async e=>
    await showCollectorPage("saved");
   }catch(error){
    if(sameView()){
-    if(!checking&&(/timed out|abort/i.test(String(error?.message||""))||["AbortError","TimeoutError"].includes(error?.name)))uncertainProfileSavedRemovals.add(key);
+    if(!checking&&uncertainProfileSavedRemoval(error))uncertainProfileSavedRemovals.add(key);
     const unknown=uncertainProfileSavedRemovals.has(key);
     removeSaved.disabled=false;removeSaved.removeAttribute("aria-busy");removeSaved.textContent=unknown?"Check removal status":"Retry remove";
     let status=removeSaved.nextElementSibling;
