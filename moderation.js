@@ -229,14 +229,25 @@
    entries.replaceChildren();
    if(!history.open){message.textContent='';return}
    const version=generation,userId=authorizedUser;
-   const active=()=>token===request&&version===generation&&userId===authorizedUser&&history.isConnected&&history.open&&!document.hidden;
+   let expired=false,timeout;
+   const current=()=>token===request&&version===generation&&userId===authorizedUser&&history.isConnected&&history.open&&!document.hidden;
+   const active=()=>current()&&!expired;
    void (async()=>{
     message.textContent='Verifying access to private review history…';
     try{
-     const verified=await verifyAccess(active);if(!active())return;
-     if(verified!==userId)deny('Moderator account changed. Refresh to retry.');
-     const {data,error}=await client.rpc('moderation_report_review_history',{p_report_id:report.id});
+     // Recheck access and fetch audit history within one bounded request.
+     // A late authorization result must not start a new audit read.
+     const result=await Promise.race([
+      (async()=>{
+       const verified=await verifyAccess(active);if(!active())return null;
+       if(verified!==userId)deny('Moderator account changed. Refresh to retry.');
+       return client.rpc('moderation_report_review_history',{p_report_id:report.id});
+      })(),
+      new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('Review history timed out')),12000)})
+     ]);
      if(!active())return;
+     if(!result)throw Error('History unavailable');
+     const {data,error}=result;
      if(error)throw error;
      if(!Array.isArray(data))throw Error('History unavailable');
      if(!data.length){message.textContent='No recorded status decisions for this report.';return}
@@ -249,13 +260,14 @@
      }
      message.textContent=data.length>=20?'Showing the latest 20 recorded status decisions.':'Showing '+data.length+' recorded status decision(s).';
     }catch(error){
-     if(!active())return;
+     if(!current())return;
+     if(error.message==='Review history timed out')expired=true;
      entries.replaceChildren();
      if(error.accessDenied||error.code==='42501'||error.status===401||error.status===403){
       ++generation;clearPrivate();
       state.textContent=error.accessDenied?error.message:'Moderator access could not be verified. Refresh to retry.';
-     }else message.textContent='Review history unavailable. Close and reopen to retry.';
-    }
+     }else message.textContent=expired?'Review history took too long. Close and reopen to retry.':'Review history unavailable. Close and reopen to retry.';
+    }finally{clearTimeout(timeout)}
    })();
   });
  }

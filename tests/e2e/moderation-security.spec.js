@@ -466,6 +466,37 @@ test('T8.4: stalled appeal lookup times out safely and allows retry',async({page
 });
 
 
+test('T8.4: stalled private review history times out, ignores late audit reasons and retries',async({page})=>{
+ await moderator(page);
+ await expect(page.locator('#reports')).toContainText('Private synthetic evidence');
+ await page.clock.install();
+ await page.evaluate(()=>{
+  window.historyMode='pending';window.finishStalledHistory=null;
+  const original=moderationFixture.rpc;
+  moderationFixture.rpc=async(name,payload)=>{
+   if(name!=='moderation_report_review_history')return original(name,payload);
+   moderationCalls.push(name);
+   if(historyMode==='pending')return new Promise(resolve=>window.finishStalledHistory=resolve);
+   return {data:[{reviewed_at:'2026-11-02T06:00:00Z',previous_status:'open',next_status:'reviewing',review_reason:'Newly verified decision after retry'}],error:null};
+  };
+ });
+ const history=page.locator('.review-history');
+ await history.locator('summary').click();
+ await expect.poll(()=>page.evaluate(()=>typeof finishStalledHistory)).toBe('function');
+ await page.clock.fastForward(12050);
+ await expect(history).toContainText('Review history took too long. Close and reopen to retry.');
+ await page.evaluate(()=>{
+  historyMode='ready';
+  finishStalledHistory({data:[{reviewed_at:'2026-11-01T00:00:00Z',previous_status:'open',next_status:'resolved',review_reason:'STALE AUDIT REASON MUST NOT APPEAR'}],error:null});
+ });
+ await expect(history).not.toContainText('STALE AUDIT REASON MUST NOT APPEAR');
+ await history.locator('summary').click();
+ await history.locator('summary').click();
+ await expect(history).toContainText('Newly verified decision after retry');
+ await page.evaluate(()=>fireModerationAuth('SIGNED_OUT',null));
+ await expect(page.locator('#reports')).toBeEmpty();
+});
+
 test('T8.2: stalled report queue refresh times out safely and allows retry',async({page})=>{
  await moderator(page);
  await expect(page.locator('#reports')).toContainText('Private synthetic evidence');

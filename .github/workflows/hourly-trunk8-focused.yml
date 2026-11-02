@@ -1,4 +1,4 @@
-name: Trunk 8 bounded report refresh focused check
+name: Trunk 8 bounded review history focused check
 on:
   push:
     branches: [dev/hourly-trunk8]
@@ -35,6 +35,6 @@ jobs:
           path: ~/.cache/ms-playwright
           key: staging-playwright-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install chromium --only-shell
-      - name: T8.2 stalled report refresh local mock only (desktop and mobile)
+      - name: T8.4 stalled review history local mock only (desktop and mobile)
         run: |
-          npx playwright test --config=playwright.local.config.js moderation-security.spec.js --grep 'T8.2: stalled report queue refresh times out safely and allows retry' --project=local-desktop --project=local-mobile --max-failures=1 --timeout=20000
+          npx playwright test --config=playwright.local.config.js moderation-security.spec.js --grep 'T8.4: stalled private review history times out, ignores late audit reasons and retries' --project=local-desktop --project=local-mobile --max-failures=1 --timeout=20000
