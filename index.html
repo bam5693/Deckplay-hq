@@ -1713,11 +1713,22 @@ document.getElementById("tcgGame").addEventListener("change",deckplaySyncSetFiel
 document.getElementById("category").addEventListener("change",deckplaySyncSetFields);
 deckplaySyncSetFields();
 
+let applyingListingDraft=false;
 function syncGradedCondition(){const isCards=document.getElementById("category").value==="trading_cards";const standard=document.getElementById("condition"),cardWrap=document.getElementById("cardConditionWrap"),card=document.getElementById("cardCondition");standard.parentElement.querySelector('label[for="condition"]').hidden=isCards;standard.hidden=isCards;standard.disabled=isCards;cardWrap.hidden=!isCards;card.disabled=!isCards;if(isCards){card.required=true}else{card.required=false;if(standard.value==="graded")standard.value="used"}syncGradingFields()}
 function syncGradingFields(){const show=document.getElementById("category").value==="trading_cards"&&document.getElementById("cardCondition").value==="graded";document.getElementById("gradingFields").hidden=!show;document.getElementById("gradingCompany").required=show;document.getElementById("gradingScore").required=show}
-document.getElementById("cardCondition").addEventListener("change",syncGradingFields);
+// A slab's grader, score and certificate must not silently reappear if a
+// seller switches to raw/sealed condition (or leaves trading cards entirely).
+// Draft restoration sets fields in sequence and must retain the saved draft.
+function clearStaleListingGrade(){
+ if(!applyingListingDraft&&(document.getElementById("category").value!=="trading_cards"||document.getElementById("cardCondition").value!=="graded")){
+  for(const id of ["gradingCompany","gradingScore","gradingCert"])document.getElementById(id).value="";
+ }
+ syncGradingFields();
+}
+document.getElementById("cardCondition").addEventListener("change",clearStaleListingGrade);
 document.getElementById("condition").addEventListener("change",syncGradingFields);
 document.getElementById("category").addEventListener("change",syncGradedCondition);
+document.getElementById("category").addEventListener("change",clearStaleListingGrade);
 syncGradedCondition();
 // The listing type is the single primary classification. Only "Other" needs a category chooser.
 const listingTypeCategories={single:"trading_cards",deck:"trading_cards",lot:"trading_cards",sealed:"trading_cards",game:"video_games",figure:"collectibles"};
@@ -1904,7 +1915,7 @@ document.getElementById("listingType").addEventListener("change",updateDeckQuant
 document.getElementById("listingForm").addEventListener("reset",()=>queueMicrotask(updateDeckQuantityStatus));
 // Text-only drafts survive a page reload in this browser tab. Never store photos or credentials.
 const listingDraftKey=id=>"deckplay-listing-draft-v1:"+id;
-let applyingListingDraft=false,listingDraftEditVersion=0,cloudDraftRequestVersion=0,cloudDraftBusy=false;
+let listingDraftEditVersion=0,cloudDraftRequestVersion=0,cloudDraftBusy=false;
 // A game/era change must not silently publish a prior card's custom set or
 // variant. Preserve values during draft restoration, but clear obsolete
 // identity only when a collector explicitly changes the parent choice.
