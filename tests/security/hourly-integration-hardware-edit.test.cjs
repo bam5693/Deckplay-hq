@@ -32,7 +32,7 @@ function fixture(){
 }
 function row(category='consoles',subtype='Console'){
  return {category,product_type:'console',condition:'used',
-  description:'[Listing classification]\\nHardware type: '+subtype+'\\n[End classification]'};
+  description:'[Listing classification]\nHardware type: '+subtype+'\n[End classification]'};
 }
 
 test('Tanner: edited Console / Controller / Accessory subtype determines buyer category',()=>{
