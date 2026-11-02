@@ -619,3 +619,23 @@ test('T8.4: stalled moderator verification never writes and timed-out decisions 
  await expect(page.getByRole('button',{name:'Resolve report',exact:true})).toHaveCount(0);
  expect(await page.evaluate(()=>moderationCalls.filter(name=>name==='review_deckplay_report').length)).toBe(1);
 });
+
+
+test('T8.4: stale report snapshot cannot submit decisions until a fresh authorized read',async({page})=>{
+ await moderator(page);
+ await expect(page.locator('#reports')).toContainText('Private synthetic evidence');
+ await page.clock.install();
+ await page.clock.fastForward(301000);
+ await page.getByRole('textbox',{name:'Reason for review action (required)'}).fill('Five-minute-old evidence must not authorize a decision.');
+ await page.getByRole('button',{name:'Resolve report',exact:true}).click();
+ await expect(page.locator('#state')).toContainText('Report snapshot expired');
+ await expect(page.locator('#reports')).toBeEmpty();
+ await expect(page.locator('#queueCoverage')).toContainText('older than five minutes');
+ expect(await page.evaluate(()=>moderationCalls.filter(name=>name==='review_deckplay_report').length)).toBe(0);
+ await page.locator('#refreshReports').click();
+ await expect(page.locator('#reports')).toContainText('Private synthetic evidence');
+ await page.getByRole('textbox',{name:'Reason for review action (required)'}).fill('Freshly loaded synthetic evidence has been reviewed.');
+ page.once('dialog',dialog=>dialog.accept());
+ await page.getByRole('button',{name:'Resolve report',exact:true}).click();
+ await expect.poll(()=>page.evaluate(()=>moderationCalls.filter(name=>name==='review_deckplay_report').length)).toBe(1);
+});
