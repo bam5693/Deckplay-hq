@@ -152,10 +152,13 @@
     if(row?.error)throw row.error;
     if(!Number.isSafeInteger(row?.count)||row.count<0)throw Error('Support health unavailable');
    }
+   // Independent HEAD counts are not one transaction. Never display a safety
+   // subset larger than the overall unresolved count, even during updates.
+   if(result[1].count>result[0].count)throw Error('Inconsistent support snapshots');
    supportOpen.textContent=String(result[0].count);
    supportSafety.textContent=String(result[1].count);
    supportQueueState='snapshot loaded';supportCheckedAt=new Date().toISOString();invalidateIncidentDraft();
-   supportStatus.textContent='Live unresolved support totals verified for this staff session. Safety is included in the overall total.';
+   supportStatus.textContent='Unresolved support totals checked for this staff session. Safety is included in the overall total; these are separate point-in-time counts, not a transaction.';
   }catch(error){
    if(!current())return;
    if(error.message==='Support health timed out')expired=true;
@@ -164,7 +167,7 @@
    if(error.accessDenied||error.code==='42501'||error.status===401||error.status===403){
     ++generation;clearPrivate();
     state.textContent=error.accessDenied?error.message:'Moderator access could not be verified. Refresh to retry.';
-   }else supportStatus.textContent=expired?'Support queue check took too long. Refresh support health to retry.':'Support queue totals unavailable. Refresh support health to retry.';
+   }else supportStatus.textContent=expired?'Support queue check took too long. Refresh support health to retry.':error.message==='Inconsistent support snapshots'?'Support totals did not agree. Refresh to check again; no counts are displayed.':'Support queue totals unavailable. Refresh support health to retry.';
   }finally{clearTimeout(timeout);if(current())supportRefresh.disabled=false}
  }
  async function load(){

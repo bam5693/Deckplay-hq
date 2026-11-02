@@ -789,3 +789,47 @@ test('T8.5: incident handoff refuses stale health claims and expired prepared co
   await expect(page.locator('#incidentSummary')).toHaveValue('');
   await expect(page.locator('#incidentStatus')).toContainText('Handoff snapshot expired');
 });
+
+
+test('T8.2: contradictory independent support counts never show misleading staff totals',async({page})=>{
+ await moderator(page);
+ await expect(page.locator('#reports')).toContainText('Private synthetic evidence');
+ await page.evaluate(()=>{
+  window.supportCountMode='mismatch';
+  moderationFixture.from=table=>{
+   if(table!=='support_tickets')throw Error('Unexpected table');
+   return {
+    safety:false,
+    select(columns,options){
+     if(columns!=='id'||options?.head!==true||options?.count!=='exact')throw Error('Unsafe support projection');
+     return this;
+    },
+    eq(column,value){
+     if(column!=='category'||value!=='safety')throw Error('Unexpected category filter');
+     this.safety=true;return this;
+    },
+    neq(column,value){
+     if(column!=='status'||value!=='resolved')throw Error('Unexpected status filter');
+     return Promise.resolve({count:this.safety?(supportCountMode==='mismatch'?4:2):3,error:null});
+    }
+   };
+  };
+ });
+ await page.locator('#supportHealthRefresh').click();
+ await expect(page.locator('#supportOpenCount')).toHaveText('—');
+ await expect(page.locator('#supportSafetyCount')).toHaveText('—');
+ await expect(page.locator('#supportHealthStatus')).toContainText('totals did not agree');
+ await expect(page.locator('#supportHealthRefresh')).toBeEnabled();
+ await page.locator('#incidentPrepare').click();
+ await expect(page.locator('#incidentSummary')).toHaveValue(/Support queues: Unavailable/);
+ await page.evaluate(()=>{supportCountMode='consistent'});
+ await page.locator('#supportHealthRefresh').click();
+ await expect(page.locator('#supportOpenCount')).toHaveText('3');
+ await expect(page.locator('#supportSafetyCount')).toHaveText('2');
+ await expect(page.locator('#supportHealthStatus')).toContainText('separate point-in-time counts');
+ await expect(page.locator('#incidentSummary')).toHaveValue('');
+ await page.evaluate(()=>fireModerationAuth('SIGNED_OUT',null));
+ await expect(page.locator('#supportHealthPanel')).toBeHidden();
+ await expect(page.locator('#supportOpenCount')).toHaveText('—');
+ await expect(page.locator('#supportSafetyCount')).toHaveText('—');
+});
