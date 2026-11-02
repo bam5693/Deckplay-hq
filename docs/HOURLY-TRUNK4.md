@@ -1,14 +1,15 @@
-# DeckPlay HQ — hourly Trunk 4 checkpoint (2026-11-01 22:26 CST)
+# DeckPlay HQ — Trunk 4 hourly checkpoint (2026-11-01 23:06 CST)
 
-**Owner:** T4.1–T4.6 on `dev/hourly-autonomous` only; draft PR #10 to staging for independent review. No retired lease, staging writes, or production changes.
+**Owner:** T4.1–T4.6, branch `dev/hourly-autonomous`, draft PR #10 to staging. No shared staging/production edits or retired lease.
 
-## DONE — isolated branch code, NOT V1 acceptance
-- **T4.2 Wanted exact-match correctness:** `968f187589cb614b6bb1d55a703d58f01dfccdd1` fixes two reproduced customer bugs. `wantedListingField` formerly read the **first** complete seller classification and could show an obsolete Regular printing instead of the seller's latest Special [SP] variant. It now reads the **last complete** block. Wanted board notes formerly split at the **first** `[DeckPlay match:` string, hiding the rest of buyer notes when the buyer quoted an example; the new `wantedPublicNotes` strips only the final valid generated metadata.
-- Regression `f4a966f2141f8d91ef0008d7fbd307a9f2f0359e` added permanent focused Node cases. **6/6 focused V8 assertions of actual updated functions PASS** (latest variant, CRLF, legacy notes, quoted example, plain notes, malformed marker); committed test source and functions **parse as JavaScript**. **Node test suite NOT executed**, browser NOT run. Prior T4.1–T4.3 passing source evidence retained without reruns.
+## DONE — branch code, NOT V1 acceptance
+- **T4.2 Wanted matching / notes:** `7c502c1b44684bf8421d27c87a24f13b15367037` rejects inline or non-final `[DeckPlay match: {...}]` examples as generated matching data. A buyer's ordinary notes are no longer truncated and a quoted fake card number no longer invents an exact listing match. Legacy literal `\\n` separators no longer appear on the board.
+- **Focused proof:** reproduced old false match and truncated notes; 7/7 V8 assertions on patched actual parser/notes functions PASS (inline quote, trailing prose, real/literal newline, standalone generated block, earlier example + final generated block). `d4ff8013c1799482033c8faee7237a957152b1d4` adds permanent Node regressions; test file syntax PASS; **Node suite NOT run**. Prior T4 passing source checks retained, not rerun.
 
 ## IN PROGRESS — UX / staging acceptance BLOCKED
-Staging scoreboard T4.1–T4.6 remains unchecked. Jayden buyer: One Piece Special [SP] Wanted post must match only latest seller classification, retaining full notes; Tanner collector: revised sports/card set or printing must not match obsolete values. Only isolated handler evidence; no independent mobile light/dark screenshot, reviewer, signed private staging journey, exact deployed parity or physical Android. Owner screenshot **atlas text** read; JPG bytes **not inspected**. PR #10 remains draft/conflicted; integration lead owns conflict resolution and staging acceptance.
+- T4.1–T4.6 remain unchecked on staging scoreboard. Jayden TCG buyer: quoted metadata must stay visible and not create a false match; Tanner sports collector: generated final classification must still match precisely. Source-level evidence only; no independent desktop/mobile light/dark, signed protected staging, separate reviewer or physical Android pass. Owner screenshot atlas **text** read; JPG bytes **not inspected**.
+- PR #10 is draft and conflicted; integration lead owns conflict resolution. Legacy notes ending with a valid standalone JSON marker are indistinguishable from generated metadata without a schema change; not claimed solved.
 
 ## NEXT
-1. Inspect only another concrete unfinished T4.2/T4.3 matching or alert defect; implement customer-visible correction without repeating prior checks.
-2. Integration lead reviews PR #10, resolves conflicts, and performs targeted signed Jayden/Tanner desktop/mobile UX and privacy acceptance before any T4 checkbox.
+1. Inspect the next concrete unfinished T4.2/T4.3 Wanted matching or alert issue; build a scoped customer-facing fix without broad retests.
+2. Integration lead resolves PR #10 conflicts and performs focused signed Jayden/Tanner UX/privacy acceptance before checking any T4 item.
