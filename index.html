@@ -3798,8 +3798,11 @@ const uncertainProfileSavedRemovals=new Set();
 const profileSavedRemoveKey=(owner,epoch,id)=>JSON.stringify([owner,epoch,String(id)]);
 // A delete can commit even if its HTTP response is lost. Require a status read before retrying.
 function uncertainProfileSavedRemoval(error){
+ // An offline preflight never sent a delete. A transport failure or server
+ // 5xx may have committed despite losing its response; verify before retry.
+ if(error?.code==='OFFLINE_PRECHECK')return false;
  const message=String(error?.message||'');
- return /timed out|abort|failed to fetch|fetch failed|network|connection|offline|econnreset|socket hang up/i.test(message)||['AbortError','TimeoutError'].includes(error?.name)||['502','503','504'].includes(String(error?.code||''))||(typeof error?.status==='number'&&error.status>=500);
+ return /timed out|timeout|etimedout|abort|failed to fetch|fetch failed|load failed|network|connection|offline|econnreset|socket hang up/i.test(message)||['AbortError','TimeoutError'].includes(error?.name)||['502','503','504','ETIMEDOUT'].includes(String(error?.code||''))||(Number.isInteger(Number(error?.status))&&Number(error.status)>=500&&Number(error.status)<600);
 }
 function profileSavedRemoveLabel(id){return currentUser&&uncertainProfileSavedRemovals.has(profileSavedRemoveKey(currentUser.id,listingAccountVersion,id))?"Check removal status":"Remove from saved"}
 async function showCollectorPage(tab="listings"){
@@ -3915,7 +3918,7 @@ document.getElementById("profilePageContent").addEventListener("click",async e=>
   const sameView=()=>currentUser?.id===owner&&listingAccountVersion===epoch&&profileLoadVersion===view&&profileTab==="saved";
   removeSaved.disabled=true;removeSaved.setAttribute("aria-busy","true");removeSaved.textContent=checking?"Checking…":"Removing…";
   try{
-   if(typeof navigator!=="undefined"&&navigator.onLine===false)throw Error("Offline. Reconnect before changing saved items.");
+   if(typeof navigator!=="undefined"&&navigator.onLine===false)throw Object.assign(Error("Offline. Reconnect before changing saved items."),{code:"OFFLINE_PRECHECK"});
    if(checking){
     // The previous delete may still have committed after its timeout. Never blindly send another.
     const {data,error}=await readMarketplaceRequest(supabaseClient.from("saved_listings").select("listing_id").eq("user_id",owner).eq("listing_id",id).maybeSingle(),8000);
