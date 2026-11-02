@@ -27,7 +27,11 @@ test('video game customers see platform help, not card rarity advice; cards keep
  await page.locator('#listingType').selectOption('figure');
  await expect(page.locator('#listingDescriptionHelp')).not.toContainText('platform');
  await page.locator('#listingType').selectOption('sealed');
- await expect(page.locator('#listingDescriptionHelp')).toContainText('card');
+ await expect(page.locator('#listingDescriptionHelp')).toContainText('factory seal is intact');
+ await expect(page.locator('#listingDescriptionHelp')).toContainText('packaging damage');
+ await expect(page.locator('#listingDescriptionHelp')).not.toContainText('rarity');
+ await expect(page.locator('#listingDescriptionHelp')).not.toContainText('foil');
+ await expect(page.locator('#description')).toHaveAttribute('placeholder',/seal integrity/);
  await page.locator('#listingType').selectOption('deck');
  await expect(page.locator('#listingDescriptionHelp')).toContainText('decklist');
  await expect(page.locator('#listingDescriptionHelp')).not.toContainText('Missing a card');
