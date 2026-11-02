@@ -1,13 +1,13 @@
-# DeckPlay HQ — Trunk 4 checkpoint (2026-11-02, 12 CST)
+# DeckPlay HQ — Trunk 4 checkpoint (2026-11-02, 13 CST)
 
 **Lane:** T4.1–T4.6 on `dev/hourly-autonomous` → draft PR #10; source only.
 
-## DONE — source change, not accepted
-- **T4.1 Saved timeout recovery:** [9381583](https://github.com/bam5693/Deckplay-hq/commit/938158385dda91489dbaab3cefd661f8104e98bf) prevents a broad Saved-list refresh from silently clearing an uncertain heart write. Its snapshot may precede the timed-out commit; the buyer retains **Check saved status** until an item-specific verification read, avoiding an accidental duplicate/reverse write. Reproduced before fix: 2 writes, 0 verification reads; after fix: 1 write, 1 verification read.
-- **Focused verification:** 2 actual-source V8 scenarios / 10 checks PASS (timeout + refresh + per-item confirmation; definitive server rejection remains retryable). [6bc4ba9](https://github.com/bam5693/Deckplay-hq/commit/6bc4ba9e1dbfde72f795d90c8f129a740dbde6f5) adds a browser regression case; file **syntax parsed in V8**, but Node/Playwright **not executed**. Previous PASS evidence not rerun.
+## DONE — code change, NOT accepted
+- **T4.4 seller collection recovery:** [21d3b79](https://github.com/bam5693/Deckplay-hq/commit/21d3b79d99b69713d8ebdc4d39dbb02598ebb3c0) prevents null/malformed legacy collection-link entries from crashing a public seller profile; filters unsafe entries **before** taking three links, preserves a valid later link, and keeps the normal Message collector action when there are no usable public links. Consent-based inquiry buttons remain OFF for showcase-only/blocked views.
+- **Focused evidence:** reproduced pre-fix null-entry TypeError; **9/9 actual helper V8 checks PASS** after patch (malformed, fourth valid, escaping, HTTPS, consent/block, link limit, contact fallback). **5/5 inline index scripts syntax PASS**; [0ad2a59](https://github.com/bam5693/Deckplay-hq/commit/0ad2a591a97d6f4e4e63fe06c3124401da7a537b) adds a focused Node regression (**syntax PASS, Node runner NOT executed**). Previous PASS evidence reused, not rerun.
 
 ## IN PROGRESS — UX BLOCKED
-- **T4.1–T4.6 unaccepted.** Jayden (TCG buyer): refresh during uncertain save must still offer a check, not an unannounced second write. Tanner (sports collector): definitive permission failure should still allow retry without false success. Account switching, light/dark Android layout, tap targets, independent reviewer, authenticated staging and physical Android still require acceptance. Screenshot atlas descriptions reviewed; **image bytes not inspected**. PR #10 conflicted; integration lead owns integration.
+- All T4.1–T4.6 remain unaccepted; no staging integration. Jayden (TCG buyer) should see the valid collection link and permitted trade inquiry after a malformed earlier entry. Tanner (sports seller) should not lose storefront/contact controls because of old invalid collection data. No new choices or menus. Independent mobile light/dark, long-menu/tap review, signed protected staging, actual Android, and separate reviewer **NOT VERIFIED**. Owner screenshot atlas descriptions consulted; image bytes **not inspected**. PR #10 remains conflicted; integration lead owns resolution.
 
 ## NEXT
-- Inspect next unfinished T4.1 cross-account Saved/follow isolation or T4.2 exact Wanted matching; fix only a reproducible customer defect. Run the new narrow browser regression at integration when permitted. No merge/staging/production write.
+- Continue earliest independently reproducible T4.1 Saved/follow account-isolation or T4.2 Wanted matching issue; integration lead to run focused Node/browser and mobile acceptance after conflict resolution. No shared staging/production/DB writes.
