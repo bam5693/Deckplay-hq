@@ -15,7 +15,7 @@
 
 - **T8.2 bounded report refresh (2026-11-02):** Main private report refresh now has a 12-second shared authorization/read deadline, clears failed snapshots, restores retry, and ignores late replies. Unlike the already fixed appeal-only timeout, this covers the report queue itself. [Code ba3bbd1](https://github.com/bam5693/Deckplay-hq/commit/ba3bbd19ed0cd047a9c390eac8402d6ee270306e); [focused local desktop/mobile mock CI 41402993128](https://github.com/bam5693/Deckplay-hq/actions/runs/41402993128) **PASS** (syntax, HTML/SQL preflight, scoped Playwright). No staff session or staging deploy.
 
-**T8.4 bounded audit-history read (2026-11-02):** A stalled staff recheck or private audit RPC now times out after 12 seconds, offers close/reopen retry, and ignores late responses; account-change and MFA denial still clear private data. Focused local desktop/mobile synthetic test added; real staff AAL2 and SQL staging acceptance remain blocked.
+**T8.4 bounded audit-history read (2026-11-02):** A stalled staff recheck or private audit RPC now times out after 12 seconds, offers close/reopen retry, and ignores late responses; account-change and MFA denial still clear private data. Focused [local desktop/mobile synthetic run 41407088736](https://github.com/bam5693/Deckplay-hq/actions/runs/41407088736) **PASS** (syntax/SQL preflight and changed-path browser cases). Real staff AAL2 and SQL staging acceptance remain blocked.
 
 **IN PROGRESS / BLOCKED:** Independent UX/security review, protected staging integration, real staff AAL2 authorization/RLS/reply/appeal acceptance, incident DB/Auth/Storage restore evidence and production controls remain unverified. No T8.1–T8.6 milestone is fully accepted. T8.6 beta-guide code is independently owned by PR #36.
 
