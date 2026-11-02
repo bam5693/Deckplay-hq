@@ -62,11 +62,12 @@
    const verified=await verifyAccess(active);if(!active())return;
    if(verified!==userId)deny('Moderator account changed. Refresh to retry.');
    const {data,error}=await client.from('support_tickets')
-    .select('id,status,created_at,updated_at')
+    .select('status,updated_at')
     .eq('category','safety')
     .eq('subject','Request a moderation review')
     .neq('status','resolved')
-    .order('updated_at',{ascending:false})
+    .order('updated_at',{ascending:true})
+    .order('id',{ascending:true})
     .limit(21);
    if(!active())return;
    if(error)throw error;
@@ -80,8 +81,8 @@
     appealsList.append(item);
    }
    appealsStatus.textContent=!data.length?'No active moderation appeal requests found.':
-    data.length>20?'Showing 20 recently updated active appeals; additional requests may exist. Open Help & support → Safety queue to respond.':
-    'Showing '+data.length+' active moderation appeal request(s). Open Help & support → Safety queue to respond.';
+    data.length>20?'Showing the 20 longest-waiting active appeals (oldest update first); more requests exist beyond this snapshot. Open Help & support → Safety queue to respond.':
+    'Showing '+data.length+' active moderation appeal request(s), oldest update first. Open Help & support → Safety queue to respond.';
   }catch(error){
    if(!active())return;
    appealsList.replaceChildren();

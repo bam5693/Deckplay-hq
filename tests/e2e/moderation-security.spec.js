@@ -290,10 +290,20 @@ test('T8.4: private appeal snapshot uses staff RLS, handles failure and scrubs s
  await expect(page.locator('#appealsList')).toContainText('2026-11-01 18:30 UTC');
  await expect(page.locator('#appealsPanel')).not.toContainText('PRIVATE TICKET BODY MUST NOT RENDER');
  expect(await page.evaluate(()=>appealQuery)).toEqual([
-  ['from','support_tickets'],['select','id,status,created_at,updated_at'],
+  ['from','support_tickets'],['select','status,updated_at'],
   ['eq','category','safety'],['eq','subject','Request a moderation review'],
-  ['neq','status','resolved'],['order','updated_at',false],['limit',21]
+  ['neq','status','resolved'],['order','updated_at',true],['order','id',true],['limit',21]
  ]);
+ // A 21-item backlog must display the 20 longest-waiting appeals, not hide them behind new updates.
+ await page.evaluate(()=>{
+  appealRows=Array.from({length:21},(_,i)=>({status:'open',updated_at:new Date(Date.UTC(2026,10,1,0,i)).toISOString()}));
+ });
+ await page.locator('#appealsRefresh').click();
+ await expect(page.locator('#appealsList li')).toHaveCount(20);
+ await expect(page.locator('#appealsList li').first()).toContainText('2026-11-01 00:00 UTC');
+ await expect(page.locator('#appealsList li').last()).toContainText('2026-11-01 00:19 UTC');
+ await expect(page.locator('#appealsPanel')).not.toContainText('2026-11-01 00:20 UTC');
+ await expect(page.locator('#appealsStatus')).toContainText('20 longest-waiting active appeals');
  await page.evaluate(()=>{appealMode='error'});
  await page.locator('#appealsRefresh').click();
  await expect(page.locator('#appealsStatus')).toContainText('unavailable. Refresh appeals to retry.');
