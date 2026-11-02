@@ -1397,8 +1397,8 @@ function listingDisclosedQuantity(description){
  const quantities=lines.filter(line=>line.startsWith("Quantity included:"));
  const units=lines.filter(line=>line.startsWith("Unit:"));
  if(quantities.length!==1||units.length!==1)return null;
- const quantity=quantities[0].match(/^Quantity included: ([1-9]\\d*)$/)?.[1];
- const unit=units[0].match(/^Unit: (\\S[^\\n]*)$/)?.[1];
+ const quantity=quantities[0].match(/^Quantity included: ([1-9]\d*)$/)?.[1];
+ const unit=units[0].match(/^Unit: (\S[^\n]*)$/)?.[1];
  if(!quantity||!unit)return null;
  try{
   const parsed=readListingContents(raw);
