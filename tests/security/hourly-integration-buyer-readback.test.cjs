@@ -83,3 +83,20 @@ test('Tanner: CRLF buyer listing contents and current sports identity render wit
  assert.doesNotMatch(displayed,/\[(?:Listing classification|End classification|Listing contents|End listing contents)\]/);
  assert.equal(readable('Seller notes only'),'Seller notes only');
 });
+
+test('Tanner and Jayden: superseded generated type headings never leak into buyer details',()=>{
+ const readable=runInNewContext('('+source.match(/^function readableListingDescription\\(value\\)\\{[^\\n]+\\}$/m)[0]+')',{marketplaceCurrentSearchDescription:currentSearch});
+ const hockey=['Seller note: packed carefully','[Sports Cards]','Sport: Hockey','Brand: Fleer','Year: 1981','Player: Gretzky','[Graded Card]','Grader: PSA','Grade: 8','[Listing classification]','Sport: Hockey','Sports brand: O-Pee-Chee','Year: 1983-84','[End classification]'].join('\\r\\n');
+ const before=currentSearch(hockey),displayed=readable(hockey);
+ assert.ok(!displayed.includes('[Sports Cards]')&&!displayed.includes('[Graded Card]'));
+ assert.ok(!displayed.includes('Fleer')&&!displayed.includes('1981'));
+ assert.ok(displayed.includes('O-Pee-Chee')&&displayed.includes('1983-84'));
+ assert.ok(displayed.includes('Seller note: packed carefully'));
+ const game=['Seller note: tested','[Video Game]','Platform: PlayStation 4','[Listing classification]','Platform: Nintendo Switch 2','[End classification]'].join('\\n');
+ const updatedGame=readable(game);
+ assert.ok(!updatedGame.includes('[Video Game]')&&!updatedGame.includes('PlayStation 4'));
+ assert.ok(updatedGame.includes('Nintendo Switch 2')&&updatedGame.includes('Seller note: tested'));
+ const hardware=['[Hardware: Controller]','Brand: Old brand','[Listing classification]','Hardware type: Controller','Brand: Current brand','[End classification]'].join('\\n');
+ assert.ok(!readable(hardware).includes('[Hardware: Controller]'));
+ assert.equal(currentSearch('Unedited seller notes\\n[Video Game]'),'Unedited seller notes\\n[Video Game]');
+});
