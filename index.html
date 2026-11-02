@@ -1045,8 +1045,8 @@ async function loadBlockedCollectors(){
   const lookup=supabaseClient.from("user_blocks").select("blocked_id").eq("blocker_id",userId);
   const {data,error}=await readMarketplaceRequest(lookup,8000);
   if(request!==blockedCollectorsLoadVersion||currentUser?.id!==userId)return false;
-  if(error)throw error;
-  blockedCollectorIds.clear();(data||[]).forEach(x=>blockedCollectorIds.add(x.blocked_id));
+  if(error||!validBlockedCollectorRows(data))throw error||Error("Blocked-collector response was incomplete.");
+  blockedCollectorIds.clear();data.forEach(x=>blockedCollectorIds.add(x.blocked_id));
   return true;
  }catch(error){
   if(request===blockedCollectorsLoadVersion&&currentUser?.id===userId)console.warn("Could not confirm blocked collectors; catalog will remain hidden until retry",error);
@@ -1944,7 +1944,7 @@ async function loadWanted(){
  }catch(error){postsResult={data:null,error}}
  if(!active())return;
  if(postsResult?.error||!Array.isArray(postsResult?.data)){grid.innerHTML='<p role="status" class="muted">Wanted posts could not load. <button type="button" class="ghost" data-retry-wanted>Retry wanted posts</button></p>';return}
- if(blocksResult?.error||!Array.isArray(blocksResult?.data)){grid.innerHTML='<p role="alert" class="muted">Could not verify blocked collectors. Wanted posts are hidden until this check succeeds. <button type="button" class="ghost" data-retry-wanted>Retry wanted posts</button></p>';return}
+ if(blocksResult?.error||!validBlockedCollectorRows(blocksResult?.data)){grid.innerHTML='<p role="alert" class="muted">Could not verify blocked collectors. Wanted posts are hidden until this check succeeds. <button type="button" class="ghost" data-retry-wanted>Retry wanted posts</button></p>';return}
  wantedVisibleBlockedIds=new Set(blocksResult.data.map(row=>row.blocked_id).filter(Boolean));
  const visiblePosts=postsResult.data.filter(p=>!wantedVisibleBlockedIds.has(p.user_id)&&!blockedCollectorIds.has(p.user_id));
  wantedVisiblePosts=new Map(visiblePosts.map(p=>[String(p.id),p]));
