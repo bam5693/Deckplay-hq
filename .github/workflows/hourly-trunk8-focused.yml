@@ -35,6 +35,6 @@ jobs:
           path: ~/.cache/ms-playwright
           key: staging-playwright-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install chromium --only-shell
-      - name: T8.5 incident handoff local mock only (desktop and mobile)
+      - name: T8.4 stale report decision guard (local desktop and mobile mocks)
         run: |
-          npx playwright test --config=playwright.local.config.js moderation-security.spec.js --grep 'T8.5: verified operator can prepare a safe incident handoff when report queue fails' --project=local-desktop --project=local-mobile --max-failures=1 --timeout=20000
+          npx playwright test --config=playwright.local.config.js moderation-security.spec.js --grep 'T8.4: stale report snapshot cannot submit decisions until a fresh authorized read' --project=local-desktop --project=local-mobile --max-failures=1 --timeout=20000
