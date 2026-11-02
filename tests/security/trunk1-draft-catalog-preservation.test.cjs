@@ -87,3 +87,16 @@ test("ordinary classification change still refreshes dependent catalog controls"
  assert.equal(x.elements.tcgSet.value,"");
  assert.equal(x.resets,1);
 });
+
+test("incompatible legacy type/category draft normalizes and clears stale catalog choices",()=>{
+ const x=harness();x.api.applyListingDraftValues({...pokemon,listingType:"game",category:"trading_cards"});
+ assert.equal(x.elements.category.value,"video_games");
+ assert.equal(x.elements.tcgSet.value,"");
+ assert.equal(x.elements.tcgVariant.value,"");
+ assert.equal(x.elements.item.value,"Charizard");
+});
+test("Other listing type with explicit trading-card category keeps its catalog",()=>{
+ const x=harness();x.api.applyListingDraftValues({...pokemon,listingType:"other",category:"trading_cards"});
+ assert.equal(x.elements.category.value,"trading_cards");
+ assert.equal(x.elements.tcgSet.value,"151");
+});
