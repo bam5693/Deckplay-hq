@@ -115,3 +115,25 @@ test('T1.5 blocked collector profile links fail closed on stale cache, lookup er
   if(mode==='lookup-error')expect(outcome.text).toContain('Could not verify collector privacy');
  }
 });
+
+test('T1.5 Jayden: one temporarily unavailable photo has a retry that restores zoom',async({page})=>{
+ await openFixture(page,{n:'Synthetic TCG listing',p:19,c:'Trading Cards',imageUrls:[]});
+ let attempts=0;
+ await page.route('https://example.test/flaky.jpg',route=>{
+  attempts++;
+  if(attempts===1)return route.abort();
+  return route.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL/nwAAAABJRU5ErkJggg==','base64')});
+ });
+ await page.evaluate(()=>showDetails({n:'Synthetic TCG listing',p:19,c:'Trading Cards',imageUrls:['https://example.test/flaky.jpg']}));
+ await expect(page.locator('.detail-photo-load-status')).toContainText('could not load');
+ await expect(page.locator('#detailZoomButton')).toBeHidden();
+ await expect(page.getByRole('button',{name:'Retry photo'})).toBeVisible();
+ await page.getByRole('button',{name:'Retry photo'}).click();
+ await expect(page.locator('#detailGalleryMain')).toHaveAttribute('src','https://example.test/flaky.jpg');
+ await expect(page.locator('.detail-photo-load-status')).toBeHidden();
+ await expect(page.getByRole('button',{name:'Retry photo'})).toBeHidden();
+ await expect(page.locator('#detailZoomButton')).toBeVisible();
+ expect(attempts).toBe(2);
+ await page.getByRole('button',{name:'Enlarge listing photo'}).click();
+ await expect(page.locator('#detailPhotoZoom')).toBeVisible();
+});
