@@ -929,7 +929,7 @@ test('T8.5: report queue settlement invalidates prepared loading-state handoff',
   await expect(page.locator('#state')).toContainText(outcome==='success'?'1 report returned':'Private report queue unavailable');
   await expect(page.locator('#incidentSummary')).toHaveValue('');
   await expect(page.locator('#incidentCopy')).toBeDisabled();
-  await expect(page.locator('#incidentStatus')).toContainText('Queue state changed');
+  await expect(page.locator('#incidentStatus')).toContainText(outcome==='success'?'Queue state changed':'Report queue unavailable');
   await expect(page.locator('#incidentStatus')).not.toContainText('PRIVATE BACKEND ERROR');
  }
 });
