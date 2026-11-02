@@ -79,3 +79,22 @@ test("unrelated editor condition changes do not erase a valid graded slab",()=>{
  f.change("sportsBrand","Panini");
  assert.equal(f.values.gradingCert,"PSA-12345");
 });
+
+test("eight listing types do not carry a card slab into non-card categories",()=>{
+ const cases=[
+  ["single","trading_cards",true],["deck","trading_cards",true],
+  ["lot","trading_cards",true],["sealed","trading_cards",true],
+  ["game","video_games",false],["console","consoles",false],
+  ["figure","collectibles",false],["other","other",false]
+ ];
+ for(const [type,category,card] of cases){
+  const f=editForm();
+  f.change("listingType",type);
+  assert.equal(f.values.category,category,type+" category");
+  assert.equal(f.values.gradingCert,card?"PSA-12345":"",type+" grading scope");
+  // New-listing creation derives its category from the same eight choices.
+  const create=createForm();
+  create.change("category",category);
+  assert.equal(create.fields.gradingCert.value,card?"PSA-12345":"",type+" create scope");
+ }
+});
