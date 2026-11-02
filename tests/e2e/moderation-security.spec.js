@@ -770,7 +770,7 @@ test('T8.5: incident handoff refuses stale health claims and expired prepared co
   // A freshly loaded report snapshot is still current when the draft is prepared.
   await page.clock.fastForward(4*60*1000);
   await page.locator('#incidentPrepare').click();
-  await expect(page.locator('#incidentSummary')).toContainText('Moderation queue: Loaded; snapshot only');
+  await expect(page.locator('#incidentSummary')).toHaveValue(/Moderation queue: Loaded; snapshot only/);
   await expect(page.locator('#incidentCopy')).toBeEnabled();
   // Snapshot crossed the five-minute freshness boundary while the draft was open.
   await page.clock.fastForward(61*1000);
