@@ -65,11 +65,15 @@ function listingEditorPreserveDescription(original,edited){
 function listingEditorRestoreSportsBrand(options,saved){
  const value=String(saved||'').trim();
  if(!value)return {selected:'',custom:''};
+ // Older listings may have saved the fallback literally; it is not a brand.
+ if(value==='Other / Unknown')return {selected:value,custom:''};
  if(Array.from(options||[]).some(option=>option.value===value))return {selected:value,custom:''};
  return {selected:'Other / Unknown',custom:value};
 }
 function listingEditorRestoreCatalogChoice(options,saved){
  const value=String(saved||'').trim();
+ // Do not resurrect historical placeholder text as a custom exact release.
+ if(/^Other(?:\\s*\\/\\s*unknown)?$/i.test(value))return {selected:'',custom:''};
  const known=value&&Array.from(options||[]).some(option=>option.value===value);
  return {selected:known?value:'',custom:known?'':value};
 }
