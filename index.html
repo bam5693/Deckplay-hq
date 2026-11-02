@@ -1443,7 +1443,7 @@ function listingBuyerSpecifics(item){
  const category=item.rawCategory||({ "Trading Cards":"trading_cards","Video Games":"video_games","Consoles & Controllers":"consoles" }[item.c]||"");
  const fields=category==="trading_cards"?
   (item.game==="sports_cards"?
-   [["Card condition",["Card condition"]],["Sport",["Sport"]],["Brand",["Sports brand","Brand"]],["Product line",["Product line"]],["Year",["Year"]],["Player",["Player"]],["Grader",["Grader"]],["Grade",["Grade"]],["Certification",["Certification"]]]:
+   [["Card condition",["Card condition"]],["Sport",["Sport"]],["Brand",["Sports brand","Brand"]],["Product line",["Product line"]],["Year",["Year"]],["Player",["Player"]],["Set",["Set"]],["Card number",["Card number"]],["Variant",["Variant"]],["Edition / printing",["Edition / printing"]],["Language",["Language"]],["Rarity",["Rarity"]],["Grader",["Grader"]],["Grade",["Grade"]],["Certification",["Certification"]]]:
    [["Card condition",["Card condition"]],["Set",["Set"]],["Card number",["Card number"]],["Variant",["Variant"]],["Edition / printing",["Edition / printing"]],["Language",["Language"]],["Rarity",["Rarity"]],["Grader",["Grader"]],["Grade",["Grade"]],["Certification",["Certification"]]])
   :category==="video_games"?[["Platform",["Platform"]]]
   :["consoles","controllers","accessories"].includes(category)?
