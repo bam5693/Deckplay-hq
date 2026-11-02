@@ -12,7 +12,7 @@ assert.ok(source, 'Wanted metadata parser must be present');
 const parse = vm.runInNewContext(source + '; wantedMetadata', {});
 
 const wanted = (meta, note = 'Looking for this printing') => ({
-  details: note + '\\n[DeckPlay match: ' + JSON.stringify(meta) + ']'
+  details: note + '\n[DeckPlay match: ' + JSON.stringify(meta) + ']'
 });
 const plain = value => JSON.parse(JSON.stringify(value));
 
