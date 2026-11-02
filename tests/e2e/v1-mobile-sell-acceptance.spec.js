@@ -13,7 +13,7 @@ test('a first-time seller makes one classification choice across eight listing t
   await expect(page.locator('#listingCategoryChoice'))[type==='other'?'toBeVisible':'toBeHidden']();
   await expect(page.locator('#listingCategoryChoice select')).toHaveCount(1);
   await expect(page.locator('#deckFields'))[type==='deck'?'toBeVisible':'toBeHidden']();
-  await expect(page.locator('#cardConditionWrap'))[category==='trading_cards'?'toBeVisible':'toBeHidden']();
+  await expect(page.locator('#cardConditionWrap'))[category==='trading_cards'&&type!=='sealed'?'toBeVisible':'toBeHidden']();
  }
 });
 test('video game customers see platform help, not card rarity advice; cards keep variants',async({page})=>{
@@ -213,4 +213,28 @@ test('quantity and bundle help follows the buyer-facing category without rewriti
  await page.locator('#category').selectOption('other');
  await expect(page.locator('#listingContentsHelp')).toContainText('items sold together');
  await expect(page.locator('#listingContentsHelp')).not.toContainText('hardware units');
+});
+
+
+test('sealed TCG listings use sealed condition without asking for single-card grading',async({page})=>{
+ await page.locator('#listingType').selectOption('single');
+ await expect(page.locator('#cardConditionWrap')).toBeVisible();
+ await expect(page.locator('#cardCondition')).toHaveValue('near_mint');
+ await page.locator('#listingType').selectOption('sealed');
+ await expect(page.locator('#category')).toHaveValue('trading_cards');
+ await expect(page.locator('#cardConditionWrap')).toBeHidden();
+ await expect(page.locator('#cardCondition')).toHaveValue('sealed');
+ await expect(page.locator('#cardCondition')).toBeDisabled();
+ await expect(page.locator('#gradingFields')).toBeHidden();
+ // A stale saved card condition must not misclassify a sealed box on restore.
+ await page.evaluate(()=>applyListingDraftValues({listingType:'sealed',category:'trading_cards',cardCondition:'near_mint'}));
+ await expect(page.locator('#cardCondition')).toHaveValue('sealed');
+ await expect(page.locator('#cardConditionWrap')).toBeHidden();
+ // Returning to a single card restores the editable default, not sealed-only state.
+ await page.locator('#listingType').selectOption('single');
+ await expect(page.locator('#cardConditionWrap')).toBeVisible();
+ await expect(page.locator('#cardCondition')).toBeEnabled();
+ await expect(page.locator('#cardCondition')).toHaveValue('near_mint');
+ await page.locator('#listingType').selectOption('deck');
+ await expect(page.locator('#cardConditionWrap')).toBeVisible();
 });
