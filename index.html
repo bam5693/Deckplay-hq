@@ -1622,7 +1622,7 @@ function listingExactCardChoice(custom,selected){
  // An unknown fallback is not an exact seller-provided set or variant.
  return exact||(/^Other(?:\s*\/\s*unknown)?$/i.test(choice)?"":choice);
 }
-function listingSportsBrandValue(selected,custom){const value=String(selected||"").trim();return value==="Other / Unknown"?(String(custom||"").trim()||value):value}
+function listingSportsBrandValue(selected,custom){const value=String(selected||"").trim();return value==="Other / Unknown"?String(custom||"").trim():value}
 function syncSportsBrandCustom(){const brand=document.getElementById("sportsBrand").value;const wrap=document.getElementById("sportsBrandCustomWrap"),input=document.getElementById("sportsBrandCustom");wrap.hidden=brand!=="Other / Unknown";input.disabled=wrap.hidden;if(wrap.hidden)input.value=""}
 function toggleSportsBrand(){const sports=document.getElementById("category").value==="trading_cards"&&document.getElementById("tcgGame").value==="sports_cards";const wrap=document.getElementById("sportsBrandWrap");wrap.hidden=!sports;for(const id of ["sportsSport","sportsBrand","sportsYear","sportsPlayer"]){const field=document.getElementById(id);field.required=sports;if(!sports)field.value=""}if(!sports){document.getElementById("sportsBrand").value="";document.getElementById("sportsProductLine").value=""}syncSportsBrandCustom()}
 document.getElementById("sportsBrand").addEventListener("change",syncSportsBrandCustom);
@@ -1906,6 +1906,20 @@ let applyingListingDraft=false,listingDraftEditVersion=0,cloudDraftRequestVersio
 // A game/era change must not silently publish a prior card's custom set or
 // variant. Preserve values during draft restoration, but clear obsolete
 // identity only when a collector explicitly changes the parent choice.
+// Changing sports invalidates previously entered sport-specific identity.
+// Preserve the first selection and all values restored from a saved draft.
+let lastListingSportsSport=document.getElementById("sportsSport").value;
+document.getElementById("sportsSport").addEventListener("change",()=>{
+ const sport=document.getElementById("sportsSport").value;
+ if(applyingListingDraft){lastListingSportsSport=sport;return}
+ if(sport===lastListingSportsSport)return;
+ const previous=lastListingSportsSport;lastListingSportsSport=sport;
+ if(!previous)return;
+ for(const id of ["sportsBrand","sportsBrandCustom","sportsProductLine","sportsYear","sportsPlayer"])
+  document.getElementById(id).value="";
+ syncSportsBrandCustom();
+ document.getElementById("listingStatus").textContent="Sport changed. Previous brand, product line, year and player were cleared; review before posting.";
+});
 let lastListingTcgGame=document.getElementById("tcgGame").value;
 let lastListingTcgEra=document.getElementById("tcgEra").value;
 document.getElementById("tcgGame").addEventListener("change",()=>{
@@ -1936,6 +1950,7 @@ document.getElementById("tcgVariant").addEventListener("change",()=>{
 document.getElementById("listingForm").addEventListener("reset",()=>queueMicrotask(()=>{
  lastListingTcgGame=document.getElementById("tcgGame").value;
  lastListingTcgEra=document.getElementById("tcgEra").value;
+ lastListingSportsSport=document.getElementById("sportsSport").value;
 }));
 function collectListingDraftValues(){
  const form=document.getElementById("listingForm");
@@ -2024,7 +2039,8 @@ document.getElementById("listingForm").addEventListener("submit",async event=>{
   const gradingDetails=(document.getElementById("category").value==="trading_cards"&&document.getElementById("cardCondition").value==="graded")?`[Graded Card]\nGrader: ${document.getElementById("gradingCompany").value}\nGrade: ${document.getElementById("gradingScore").value}${document.getElementById("gradingCert").value.trim()?"\nCertification: "+document.getElementById("gradingCert").value.trim():""}`:"";
   const consoleDetails=["consoles","controllers","accessories"].includes(document.getElementById("category").value)?`[Hardware: ${document.getElementById("consoleItemType").value}]\nBrand: ${document.getElementById("consoleBrand").value}\nModel: ${document.getElementById("consoleModel").value.trim()}${document.getElementById("consoleStorage").value.trim()?"\nStorage/version: "+document.getElementById("consoleStorage").value.trim():""}`:"";
   const gamePlatformDetails=document.getElementById("category").value==="video_games"?`[Video Game]\nPlatform: ${document.getElementById("gamePlatform").value}`:"";
-  const sportsBrandDetails=document.getElementById("category").value==="trading_cards"&&document.getElementById("tcgGame").value==="sports_cards"?`[Sports Cards]\nSport: ${document.getElementById("sportsSport").value}\nBrand: ${listingSportsBrandValue(document.getElementById("sportsBrand").value,document.getElementById("sportsBrandCustom").value)}\nYear: ${document.getElementById("sportsYear").value.trim()}\nPlayer: ${document.getElementById("sportsPlayer").value.trim()}${document.getElementById("sportsProductLine").value.trim()?"\nProduct line: "+document.getElementById("sportsProductLine").value.trim():""}`:"";
+  const sportsBrand=listingSportsBrandValue(document.getElementById("sportsBrand").value,document.getElementById("sportsBrandCustom").value);
+  const sportsBrandDetails=document.getElementById("category").value==="trading_cards"&&document.getElementById("tcgGame").value==="sports_cards"?`[Sports Cards]\nSport: ${document.getElementById("sportsSport").value}${sportsBrand?"\nBrand: "+sportsBrand:""}\nYear: ${document.getElementById("sportsYear").value.trim()}\nPlayer: ${document.getElementById("sportsPlayer").value.trim()}${document.getElementById("sportsProductLine").value.trim()?"\nProduct line: "+document.getElementById("sportsProductLine").value.trim():""}`:"";
   const cardConditionDetails=document.getElementById("category").value==="trading_cards"?`[Card Condition]\n${document.getElementById("cardCondition").selectedOptions[0].textContent}`:"";
   const tcgSetDetails=document.getElementById("category").value==="trading_cards"&&!document.getElementById("tcgSetFields").hidden?[["Era",document.getElementById("tcgEra").value],["Set",listingExactCardChoice(document.getElementById("tcgCustomSet").value,document.getElementById("tcgSet").value)],["Card number",document.getElementById("tcgCardNumber").value.trim()],["Variant",listingExactCardChoice(document.getElementById("tcgCustomVariant").value,document.getElementById("tcgVariant").value)],["Rarity",document.getElementById("tcgRarity").value.trim()],["Edition / printing",document.getElementById("tcgEdition").value.trim()],["Language",document.getElementById("tcgLanguage").value.trim()]].filter(pair=>pair[1]).map(pair=>pair[0]+": "+pair[1]).join("\n"):"";
   const fullDescription=[contentsDetails,extraDetails,gradingDetails,consoleDetails,gamePlatformDetails,sportsBrandDetails,cardConditionDetails,tcgSetDetails,document.getElementById("description").value.trim()].filter(Boolean).join("\n\n");
