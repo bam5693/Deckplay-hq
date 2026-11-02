@@ -64,3 +64,24 @@ test('Jayden: One Piece release-code aliases find exact edited buyer listings wi
  assert.equal(search('OPC'),search('O-Pee-Chee'),'hockey alias must survive');
  assert.notEqual(search('OPC'),search('OP17'),'OPC must not collide with One Piece codes');
 });
+
+test('Jayden: release codes do not match neighboring releases or embedded identifiers',()=>{
+ const matches=extract('marketplaceSearchTermMatches');
+ const cases=[
+  ['OP17','OP-17-093',true],
+  ['OP17','OP170',false],
+  ['OP17','SHOP17',false],
+  ['OP17-093','OP17-0930',false],
+  ['OP17-093','OP17-093a',false],
+  ['EB05','EB050',false],
+  ['ST31','ST310',false],
+  ['PRB02','PRB020',false],
+  ['OP17','OP18',false],
+  ['OPC','O-Pee-Chee',true],
+  ['Fleer','Fleer',true],
+ ];
+ for(const [typed,listing,expected] of cases)
+  assert.equal(matches(search(listing),search(typed)),expected,typed+' vs '+listing);
+ assert.ok(source.includes('terms.every(term=>marketplaceSearchTermMatches(marketplaceSearchText('),
+  'marketplace buyer search must use token-aware matching');
+});
