@@ -4,6 +4,47 @@ function latestEditorClassification(description){
  return edits.length?edits[edits.length-1][1]:null;
 }
 
+// Generated classification belongs in structured controls, not duplicate
+// free-text notes after multiple seller edits.
+function listingEditorVisibleDescription(description){
+ const withoutContents=String(description||"").replace(/\r\n/g,"\n").replace(/^\[Listing contents\]\r?\n[\s\S]*?\r?\n\[End listing contents\]\r?\n*/,"");
+ const withoutEdits=withoutContents.replace(/(?:^|\r?\n)\[Listing classification\]\r?\n[\s\S]*?\r?\n\[End classification\](?=\r?\n|$)/g,"\n");
+ // A first-time listing may contain these old, app-generated blocks alongside
+ // the newer authoritative classification. Never put stale sport/platform or
+ // card-condition metadata back into editable seller prose.
+ const withoutLegacy=latestEditorClassification(description)===null?withoutEdits:withoutEdits
+  // A published deck has an app-generated original list before [Card Condition].
+  // On later edits the current classification is authoritative; never put the
+  // superseded list back into the seller notes. Keep unmarked seller prose.
+  .replace(/(?:^|\n)\[Complete Deck\]\r?\nDeck:[^\n]*\r?\nCards:[^\n]*\r?\n\r?\nFull decklist:\r?\n[\s\S]*?(?=\r?\n\r?\n\[Card Condition\]\r?\n)/g,"\n")
+  .replace(/(?:^|\n)\[Sports Cards\]\nSport:[^\n]*\nBrand:[^\n]*\nYear:[^\n]*\nPlayer:[^\n]*(?:\nProduct line:[^\n]*)?/g,"\n")
+  .replace(/(?:^|\n)\[Video Game\]\nPlatform:[^\n]*/g,"\n")
+  // The original seller form put unmarked TCG set/variant lines immediately
+  // after [Card Condition]. When a later classification exists, remove only
+  // an entire recognizable multi-field generated paragraph. A lone "Set:"
+  // line may be the seller's own note and must not be silently discarded.
+  .replace(/(^|\n)\[Card Condition\]\n[^\n]*(?:\n\n([^\n]+(?:\n[^\n]+)*))?/g,(match,lead,paragraph)=>{
+   const lines=String(paragraph||"").split("\n");
+   const generated=lines.length>=2&&lines.every(line=>/^(?:Era|Set|Card number|Variant|Rarity|Edition \/ printing|Language):\s*\S/.test(line));
+   return lead+(generated?"":paragraph?"\n\n"+paragraph:"");
+  })
+  // Grading details were another generated legacy block. The newer
+  // classification is authoritative; keep only actual seller prose.
+  .replace(/(?:^|\n)\[Graded Card\]\nGrader:[^\n]*\nGrade:[^\n]*(?:\nCertification:[^\n]*)?/g,"\n");
+ return withoutLegacy.replace(/^\n+|\n+$/g,"").replace(/\n{3,}/g,"\n\n");
+}
+
+// Preserve the current public classification and quantity disclosure when
+// editing prose, without reintroducing superseded generated identity blocks.
+function listingEditorPreserveDescription(original,edited){
+ const raw=String(original||""),notes=String(edited||"");
+ if(listingEditorVisibleDescription(raw).trim()===notes.trim())return original;
+ const contents=raw.match(/^\[Listing contents\]\r?\n[\s\S]*?\r?\n\[End listing contents\]/)?.[0]||"";
+ const latest=latestEditorClassification(raw);
+ const classification=latest===null?"":"[Listing classification]\n"+latest+"\n[End classification]";
+ return [contents,classification,notes.trim()].filter(Boolean).join("\n\n")||null;
+}
+
 function listingEditorLatestDeckList(description){
  const latest=latestEditorClassification(description);
  const source=(latest??String(description||"")).replace(/\r\n?/g,"\n");
@@ -109,7 +150,7 @@ window.createListingEditorClassification=(container,status)=>{
   if(id==='category'&&['consoles','controllers','accessories'].includes(get(id)))set('consoleItemType',{consoles:'Console',controllers:'Controller',accessories:'Accessory'}[get(id)]);
   sync();
  });enabled.addEventListener('change',sync);
- const strip=text=>stripListingContents(String(text||'')).replace(/^\[Listing classification\]\n[\s\S]*?\n\[End classification\]\n*/,'');
+ const strip=listingEditorVisibleDescription;
  function reset(row={}){
   for(const [id,el]of controls){el.value='';if(id==='condition')el.value='used';if(id==='cardCondition')el.value='lightly_played'}
   enabled.checked=false;container.querySelector('details').open=false;busy=false;
@@ -151,5 +192,5 @@ window.createListingEditorClassification=(container,status)=>{
   if(cards){const setName=get('tcgCustomSet').trim()||get('tcgSet'),variant=get('tcgCustomVariant').trim()||get('tcgVariant');if(setName)lines.push('Set: '+setName);if(variant)lines.push('Variant: '+variant)}
   return {category,product_type:type,tcg_game:cards?get('tcgGame'):null,collectible_subcategory:category==='collectibles'?get('collectibleSubcategory'):null,condition:cards?(type==='sealed'?'new':({near_mint:'like_new',lightly_played:'used',moderately_played:'used',heavily_played:'damaged',damaged:'damaged',sealed:'new',graded:'graded'})[get('cardCondition')]):get('condition'),description:(contentsBlock?contentsBlock+'\n\n':'')+'[Listing classification]\n'+lines.join('\n')+'\n[End classification]\n\n'+strip(description)};
  }
- reset();return {reset,values,strip,preserve(original,edited){if(strip(original).trim()===(edited||'').trim())return original;const prefix=String(original||'').slice(0,String(original||'').length-strip(original).length);return prefix+(edited||'')||null},setBusy(value){busy=value;sync()}};
+ reset();return {reset,values,strip,preserve:listingEditorPreserveDescription,setBusy(value){busy=value;sync()}};
 };
