@@ -174,3 +174,45 @@ test('offline tap does not optimistically save and can retry after reconnecting'
   assert.equal(h.saved.has('card-1'),true);
   assert.deepEqual(h.notices,['You are offline. Reconnect, then retry this saved-item change.','Saved to your account']);
 });
+
+
+test('Saved profile lost-response removal checks persisted status before another delete',async()=>{
+  const html=fs.readFileSync(path.resolve(__dirname,'../../index.html'),'utf8');
+  const helper=html.match(/function uncertainProfileSavedRemoval\(error\)\{[\s\S]*?\n\}/)?.[0];
+  assert.ok(helper,'Saved profile must classify ambiguous delete errors');
+  const classify=new Function(helper+';return uncertainProfileSavedRemoval')();
+  assert.equal(classify({message:'Failed to fetch'}),true);
+  assert.equal(classify({status:503}),true);
+  assert.equal(classify({message:'permission denied',status:403}),false);
+  const start=html.indexOf(' const removeSaved=e.target.closest("[data-remove-profile-saved]");');
+  const end=html.indexOf(' const tabRetry=e.target.closest("[data-retry-profile-tab]");',start);
+  assert.ok(start>=0&&end>start,'Saved profile removal click handler must exist');
+  const button={dataset:{removeProfileSaved:'card-1'},disabled:false,setAttribute(){},removeAttribute(){},textContent:'Remove from saved',nextElementSibling:null,after(node){this.nextElementSibling=node}};
+  let writes=0,reads=0;
+  const ctx={
+    currentUser:{id:'buyer'},listingAccountVersion:1,profileLoadVersion:1,profileTab:'saved',
+    uncertainProfileSavedRemovals:new Set(),
+    profileSavedRemoveKey:(owner,epoch,id)=>JSON.stringify([owner,epoch,String(id)]),
+    uncertainProfileSavedRemoval:classify,navigator:{onLine:true},
+    readMarketplaceRequest:async request=>await request,
+    supabaseClient:{from:()=>({
+      delete:()=>({eq:()=>({eq:async()=>{writes++;return {error:{message:'Failed to fetch'}}}})}),
+      select:()=>({eq:()=>({eq:()=>({maybeSingle:async()=>{reads++;return {data:{listing_id:'card-1'},error:null}}})})})
+    })},
+    saved:new Set(['card-1']),savedListingsLoadVersion:0,
+    showCollectorPage:async()=>{},toast:()=>{},
+    document:{createElement:()=>({dataset:{},setAttribute(){},matches:selector=>selector==='[data-saved-remove-error]'})}
+  };
+  const handler=new Function(...Object.keys(ctx),'return async function(e){'+html.slice(start,end)+'}')(...Object.values(ctx));
+  const event={target:{closest:selector=>selector==='[data-remove-profile-saved]'?button:null}};
+  await handler(event);
+  assert.equal(writes,1);
+  assert.equal(reads,0);
+  assert.equal(button.textContent,'Check removal status');
+  assert.equal(ctx.uncertainProfileSavedRemovals.size,1);
+  await handler(event);
+  assert.equal(writes,1,'checking must not retry a possibly committed delete');
+  assert.equal(reads,1);
+  assert.equal(button.textContent,'Remove from saved');
+  assert.equal(ctx.uncertainProfileSavedRemovals.size,0);
+});
