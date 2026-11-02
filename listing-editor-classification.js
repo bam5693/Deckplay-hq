@@ -27,7 +27,7 @@ function listingEditorLatestDeckList(description){
 /* Independent editor controls clone the real seller catalog, without touching creation drafts. */
 window.createListingEditorClassification=(container,status)=>{
  container.innerHTML='<details><summary>Category, condition and item details</summary><label class="check-row"><input type="checkbox" id="editClassificationEnabled"> Change classification and item details</label><p class="file-help">Review your description when changing category. Your existing disclosures are preserved.</p><fieldset id="editClassificationFields" disabled style="border:0;padding:0;min-width:0;max-width:100%"></fieldset></details>';
- const fields=container.querySelector('fieldset'),enabled=container.querySelector('#editClassificationEnabled'),groups=new Map(),controls=new Map();let busy=false,lastSelectedSport='',lastSelectedGame='';
+ const fields=container.querySelector('fieldset'),enabled=container.querySelector('#editClassificationEnabled'),groups=new Map(),controls=new Map();let busy=false,lastSelectedSport='',lastSelectedGame='',lastSelectedEra='',lastSelectedSet='';
  const definitions=[['listingIncludedQuantity','Quantity included','all'],['listingQuantityUnit','Quantity unit','all'],['listingContentsList','Item-by-item contents','all'],['listingType','Listing type','all'],['category','Category','all'],['tcgGame','Game / series','cards'],['collectibleSubcategory','Collectible type','collectibles'],['gamePlatform','Game platform','games'],['consoleItemType','Hardware type','hardware'],['consoleBrand','Brand','hardware'],['consoleModel','Model','hardware'],['consoleStorage','Storage / version','hardware'],['condition','Condition','general'],['cardCondition','Card condition','cards'],['sportsSport','Sport','sports'],['sportsBrand','Sports card brand','sports'],['sportsBrandCustom','Brand not listed (optional)','sports'],['sportsProductLine','Product line (optional)','sports'],['sportsYear','Card year','sports'],['sportsPlayer','Player or subject','sports'],['gradingCompany','Grading company','graded'],['gradingScore','Grade','graded'],['gradingCert','Certification','graded'],['tcgEra','Era (optional)','cards'],['tcgSet','Set (optional)','cards'],['tcgCustomSet','Custom set','cards'],['tcgCardNumber','Card number','cards'],['tcgVariant','Variant','cards'],['tcgCustomVariant','Custom variant','cards'],['tcgRarity','Rarity','cards'],['tcgEdition','Edition / printing','cards'],['tcgLanguage','Language','cards'],['deckLeader','Deck name / leader','deck'],['deckCardCount','Number of cards','deck'],['deckList','Full decklist','deck']];
  for(const [source,label,group]of definitions){const el=document.getElementById(source).cloneNode(true);el.id='editAttribute_'+source;el.removeAttribute('aria-describedby');el.required=false;el.disabled=false;el.hidden=false;el.value='';const wrap=document.createElement('div'),heading=document.createElement('label');heading.htmlFor=el.id;heading.textContent=label;wrap.append(heading,el);fields.append(wrap);controls.set(source,el);groups.set(source,{wrap,group})}
  const get=id=>controls.get(id).value;
@@ -56,6 +56,7 @@ window.createListingEditorClassification=(container,status)=>{
    const previous=lastSelectedGame,next=get('tcgGame');lastSelectedGame=next;
    sets();
    if(previous&&previous!==next){
+    lastSelectedEra='';lastSelectedSet='';
     // A card from another game must not inherit its old set, printing or slab.
     for(const field of ['tcgEra','tcgSet','tcgCustomSet','tcgVariant','tcgCustomVariant','tcgCardNumber','tcgRarity','tcgEdition','sportsSport','sportsBrand','sportsBrandCustom','sportsProductLine','sportsYear','sportsPlayer','gradingCompany','gradingScore','gradingCert'])set(field,'');
     lastSelectedSport='';
@@ -76,7 +77,30 @@ window.createListingEditorClassification=(container,status)=>{
     status.textContent='Sport changed. Previous brand, line, player, year and grading cleared. Review before saving.';
    }
   }
-  if(id==='tcgEra')deckplayFillOptions(controls.get('tcgSet'),deckplaySets[get('tcgGame')]?.[get('tcgEra')]||[],'Not specified');
+  // A newly selected release cannot keep another set's number, printing or slab.
+  const clearChangedSetIdentity=()=>{
+   for(const field of ['tcgCardNumber','tcgVariant','tcgCustomVariant','tcgRarity','tcgEdition','gradingCompany','gradingScore','gradingCert'])set(field,'');
+   status.textContent='Set changed. Recheck card number, printing and grading before saving.';
+  };
+  if(id==='tcgEra'){
+   const previous=lastSelectedEra,previousSet=lastSelectedSet,next=get('tcgEra');
+   lastSelectedEra=next;lastSelectedSet='';
+   deckplayFillOptions(controls.get('tcgSet'),deckplaySets[get('tcgGame')]?.[next]||[],'Not specified');
+   set('tcgCustomSet','');
+   if((previous&&previous!==next)||(!previous&&previousSet&&next))clearChangedSetIdentity();
+  }
+  if(id==='tcgSet'){
+   const previous=lastSelectedSet,next=get('tcgSet');
+   lastSelectedSet=next;
+   if(next!=='Other / unknown')set('tcgCustomSet','');
+   if(previous&&previous!==next)clearChangedSetIdentity();
+  }
+  if(id==='tcgCustomSet'){
+   const previous=lastSelectedSet,next=get('tcgCustomSet').trim();
+   lastSelectedSet=next;
+   if(previous&&previous!==next)clearChangedSetIdentity();
+  }
+  if(id==='tcgVariant'&&get('tcgVariant')!=='Other')set('tcgCustomVariant','');
   if(id==='category'&&['consoles','controllers','accessories'].includes(get(id)))set('consoleItemType',{consoles:'Console',controllers:'Controller',accessories:'Accessory'}[get(id)]);
   sync();
  });enabled.addEventListener('change',sync);
@@ -102,7 +126,7 @@ window.createListingEditorClassification=(container,status)=>{
   const conditionLine=line('Card condition');const option=[...controls.get('cardCondition').options].find(o=>o.textContent.trim()===conditionLine||(!latest&&description.includes('[Card Condition]\n'+o.textContent.trim())));
   if(option)set('cardCondition',option.value);else if(row.condition==='graded')set('cardCondition','graded');else if(row.condition==='new')set('cardCondition','sealed');
   set('deckList',listingEditorLatestDeckList(description));
-  if(!get('consoleItemType'))set('consoleItemType',{consoles:'Console',controllers:'Controller',accessories:'Accessory'}[get('category')]);lastSelectedSport=get('sportsSport');lastSelectedGame=get('tcgGame');sync();
+  if(!get('consoleItemType'))set('consoleItemType',{consoles:'Console',controllers:'Controller',accessories:'Accessory'}[get('category')]);lastSelectedSport=get('sportsSport');lastSelectedGame=get('tcgGame');lastSelectedEra=get('tcgEra');lastSelectedSet=get('tcgSet')||get('tcgCustomSet');sync();
  }
  function values(description){
   if(!enabled.checked)return null;sync();const invalid=[...controls.values()].find(el=>!el.disabled&&!el.checkValidity());if(invalid){invalid.focus();throw Error('Review '+invalid.labels?.[0]?.textContent+' before saving.')}
