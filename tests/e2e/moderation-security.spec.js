@@ -344,3 +344,38 @@ test('T8.4: no-op review actions are hidden and unknown report statuses fail clo
  await expect(unknown.locator('textarea')).toHaveCount(0);
  expect(await page.evaluate(()=>moderationCalls)).not.toContain('review_deckplay_report');
 });
+
+test('T8.4: unsent review reasons survive filters and unchanged refresh but not changed evidence or sign-out',async({page})=>{
+ await moderator(page);
+ await expect(page.locator('#reports')).toContainText('Private synthetic evidence');
+ const notes=page.getByRole('textbox',{name:'Reason for review action (required)'});
+ const draft='Still reviewing supplied evidence; do not submit yet.';
+ await notes.fill(draft);
+ await page.locator('[data-report-filter="reviewing"]').click();
+ await expect(page.locator('#reports .card')).toHaveCount(0);
+ await page.locator('[data-report-filter="all"]').click();
+ await expect(notes).toHaveValue(draft);
+ await page.locator('#refreshReports').click();
+ await expect(notes).toHaveValue(draft);
+ // The report remains open but its underlying evidence has changed:
+ // a previous unsent decision rationale must not silently carry over.
+ await page.evaluate(()=>{
+  moderationFixture.rpc=async name=>{
+   moderationCalls.push(name);
+   if(name==='is_deckplay_moderator')return {data:true,error:null};
+   if(name==='moderation_report_queue')return {data:[{
+    id:'synthetic-report',reason:'Counterfeit suspicion',details:'Updated evidence requiring new review',
+    status:'open',listing_id:null
+   }],error:null};
+   throw Error('No write or other RPC expected');
+  };
+ });
+ await page.locator('#refreshReports').click();
+ await expect(page.locator('#reports')).toContainText('Updated evidence requiring new review');
+ await expect(notes).toHaveValue('');
+ await notes.fill('A new unsent note that belongs to this moderator only.');
+ await page.evaluate(()=>fireModerationAuth('SIGNED_OUT',null));
+ await expect(page.locator('#reports')).toBeEmpty();
+ await expect(page.locator('#state')).toContainText('Sign in');
+ expect(await page.evaluate(()=>moderationCalls)).not.toContain('review_deckplay_report');
+});

@@ -11,10 +11,26 @@
  const appealsStatus=document.getElementById('appealsStatus'),appealsRefresh=document.getElementById('appealsRefresh');
  const client=window.supabase.createClient('https://yffruutknztvdyioovmp.supabase.co','sb_publishable_cHzM8sQmrqfcCH8lhESytg_FMJrQtCX');
  let generation=0,authorizedUser=null,busy=false,reportsSnapshot=[],reportFilter='all';
+ // Unsent review reasons live only in memory for this authorized page visit.
+ // Never restore them against changed evidence, another account or a denied read.
+ let reviewDrafts=new Map();
+ function evidenceFingerprint(report){
+  return JSON.stringify([report.status,report.reason,report.details,report.listing_id,report.reported_id,report.created_at]);
+ }
+ function rememberVisibleReviewDrafts(){
+  if(!authorizedUser)return;
+  const byId=new Map(reportsSnapshot.map(report=>[String(report.id),report]));
+  out.querySelectorAll('section.card[data-report-id]').forEach(card=>{
+   const report=byId.get(card.dataset.reportId),input=card.querySelector('textarea');
+   if(!report||!input)return;
+   if(input.value.trim())reviewDrafts.set(String(report.id),{fingerprint:evidenceFingerprint(report),value:input.value});
+   else reviewDrafts.delete(String(report.id));
+  });
+ }
  let queueState='not checked',queueCheckedAt=null;
  function selectFilter(value){reportFilter=value;filters.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.reportFilter===value)))}
  function clearPrivate(){
-  authorizedUser=null;busy=false;reportsSnapshot=[];queueState='not checked';queueCheckedAt=null;
+  authorizedUser=null;busy=false;reportsSnapshot=[];reviewDrafts=new Map();queueState='not checked';queueCheckedAt=null;
   out.replaceChildren();status.textContent='';coverage.textContent='';refresh.disabled=false;
   filters.forEach(button=>button.disabled=true);
   incident.hidden=true;incidentSummary.value='';incidentStatus.textContent='';incidentCopy.disabled=true;
@@ -76,6 +92,8 @@
   }finally{if(active())appealsRefresh.disabled=false}
  }
  async function load(){
+  rememberVisibleReviewDrafts();
+  const previousUser=authorizedUser,previousDrafts=new Map(reviewDrafts);
   const version=++generation,active=()=>version===generation;
   clearPrivate();refresh.disabled=true;state.textContent='Checking your moderator access…';
   try{
@@ -89,6 +107,12 @@
    if(!active())return;if(error)throw error;
    if(!Array.isArray(data))throw Error('Moderator queue is unavailable.');
    reportsSnapshot=data;queueState=data.length>=100?'bounded snapshot':'snapshot loaded';queueCheckedAt=new Date().toISOString();
+   // Keep only notes for the same verified moderator and identical report evidence.
+   // Changed status/details and reports omitted from this snapshot lose old notes.
+   if(previousUser===userId)for(const report of data){
+    const draft=previousDrafts.get(String(report.id));
+    if(draft&&draft.fingerprint===evidenceFingerprint(report))reviewDrafts.set(String(report.id),draft);
+   }
    filters.forEach(button=>button.disabled=false);
    state.textContent=data.length?data.length+(data.length===1?' report':' reports')+' returned by the private queue. Reports are allegations, not proof of wrongdoing.':'No reports returned by the private queue.';
    // The server RPC returns at most 100 reports, sorted open first. Never
@@ -197,7 +221,7 @@
   });
  }
  function renderReport(report){
-  const card=document.createElement('section');card.className='card';
+  const card=document.createElement('section');card.className='card';card.dataset.reportId=String(report.id);
   const heading=document.createElement('h2');heading.textContent=report.reason||'Report';card.append(heading);
   for(const [label,value] of Object.entries({Status:report.status,Created:report.created_at,Details:report.details,Listing:report.listing_id,'Reported user':report.reported_id,'Report ID':report.id})){
    const row=document.createElement('p'),title=document.createElement('strong');title.textContent=label+': ';row.append(title,document.createTextNode(String(value??'—')));card.append(row);
@@ -205,6 +229,8 @@
   const supportedStatus=report.status==='open'||report.status==='reviewing'||report.status==='resolved';
   const reasonLabel=document.createElement('label');reasonLabel.textContent='Reason for review action (required)';
   const reviewReason=document.createElement('textarea');reviewReason.maxLength=1000;reviewReason.rows=3;reviewReason.placeholder='Explain the evidence and review decision';
+  const saved=reviewDrafts.get(String(report.id));
+  if(saved?.fingerprint===evidenceFingerprint(report))reviewReason.value=saved.value;
   reasonLabel.append(reviewReason);if(supportedStatus)card.append(reasonLabel);
   else {const warning=document.createElement('p');warning.textContent='Unrecognized report status. Refresh the queue before taking a review action.';card.append(warning)}
   const actions=document.createElement('div');actions.className='controls';
@@ -278,7 +304,7 @@
  });
  filters.forEach(button=>button.addEventListener('click',()=>{
   if(!authorizedUser||busy||button.disabled)return;
-  selectFilter(button.dataset.reportFilter);renderSnapshot();
+  rememberVisibleReviewDrafts();selectFilter(button.dataset.reportFilter);renderSnapshot();
  }));
  refresh.addEventListener('click',()=>{if(!refresh.disabled&&!busy)void load()});
  appealsRefresh.addEventListener('click',()=>{
