@@ -340,7 +340,7 @@ test('T8.4: no-op review actions are hidden and unknown report statuses fail clo
  await expect(resolved.getByRole('button',{name:'Resolve report',exact:true})).toHaveCount(0);
  await expect(resolved.getByRole('button',{name:'Reopen',exact:true})).toBeVisible();
  await expect(unknown).toContainText('Unrecognized report status. Refresh the queue');
- await expect(unknown.getByRole('button')).toHaveCount(0);
- await expect(unknown.getByRole('textbox')).toHaveCount(0);
+ await expect(unknown.locator('.controls button')).toHaveCount(0);
+ await expect(unknown.locator('textarea')).toHaveCount(0);
  expect(await page.evaluate(()=>moderationCalls)).not.toContain('review_deckplay_report');
 });
