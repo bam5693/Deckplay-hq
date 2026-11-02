@@ -1093,6 +1093,8 @@ function marketplaceCurrentSearchDescription(value){
   // unmarked seller notes and unedited legacy decks remain untouched.
   .replace(/(?:^|\n)\[Complete Deck\]\r?\nDeck:[^\n]*\r?\nCards:[^\n]*\r?\n\r?\nFull decklist:\r?\n[\s\S]*?(?=\r?\n\r?\n\[Card Condition\]\r?\n)/g,"\n")
   .replace(/(?:^|\n)\[Card Condition\]\r?\n[^\n]*/gi,"\n")
+  // A newer classification supersedes original generated category headers.
+  .replace(/(?:^|\n)\[(?:Hardware:\s*(?:Console|Controller|Accessory)|Sports Cards|Video Game|Graded Card|Card Lot \/ Collection)\](?=\r?\n|$)/gi,"\n")
   .replace(/(?:^|\n)\[Listing classification\]\r?\n[\s\S]*?\r?\n\[End classification\]/g,"\n")
   .replace(/^(?:Category|Listing type|Card condition|Sport|Sports brand|Brand|Product line|Year|Player|Set|Era|Card number|Variant|Rarity|Edition \/ printing|Language|Platform|Hardware type|Model|Storage \/ version|Storage\/version|Grader|Grade|Certification|Deck|Cards):[^\n]*$/gmi,"");
  return (older+"\n"+description.slice(latest.index)).replace(/\n{3,}/g,"\n\n").trim();
