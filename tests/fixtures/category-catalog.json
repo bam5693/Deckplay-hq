@@ -1191,6 +1191,22 @@
               "label": "Phantasmal Flames"
             },
             {
+              "value": "Ascended Heroes",
+              "label": "Ascended Heroes"
+            },
+            {
+              "value": "Perfect Order",
+              "label": "Perfect Order"
+            },
+            {
+              "value": "Chaos Rising",
+              "label": "Chaos Rising"
+            },
+            {
+              "value": "Pitch Black",
+              "label": "Pitch Black"
+            },
+            {
               "value": "Other / unknown",
               "label": "Other / unknown"
             }
