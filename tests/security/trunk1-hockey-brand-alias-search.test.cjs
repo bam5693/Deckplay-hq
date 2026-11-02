@@ -58,3 +58,13 @@ test('Marketplace buyer render wires alias-aware search and brand filter', () =>
   assert.match(html, /marketplaceCurrentSearchDescription\(item.description\)/);
   assert.match(html, /if\(brand\)list=list.filter\(item=>marketplaceSportsBrandMatches\(item,brand\)\)/);
 });
+
+test('Jayden: One Piece card ID OP07-002 and ST31-001 are found with spaced collector input', () => {
+  assert.equal(normalizer('OP07-002'), normalizer('OP07 002'));
+  assert.equal(normalizer('OP-07-002'), normalizer('OP07-002'));
+  assert.equal(normalizer('ST31-001'), normalizer('ST31 001'));
+  assert.ok(matchesSearch('Card number: OP07-002', 'OP07 002'));
+  assert.ok(matchesSearch('Card number: ST31-001', 'ST31 001'));
+  assert.equal(matchesSearch('Card number: OP07-002', 'OP07 003'), false);
+  assert.equal(normalizer('OP17'), normalizer('OP-17'));
+});
