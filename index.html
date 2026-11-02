@@ -1997,7 +1997,27 @@ function syncWantedOfferFields(){
 document.getElementById("wantedOffer").addEventListener("change",syncWantedOfferFields);
 syncWantedCardFields();syncWantedOfferFields();
 document.addEventListener("DOMContentLoaded",syncWantedGameOptions);
-function wantedMetadata(post){const details=post.details||"";const start=details.indexOf("[DeckPlay match: ");if(start<0)return null;const end=details.indexOf("]",start);if(end<0)return null;try{return JSON.parse(details.slice(start+17,end))}catch{return null}}
+function wantedMetadata(post){
+ const details=String(post.details||""),marker="[DeckPlay match: ";
+ // Match the generated final metadata block, not an example in the buyer's notes.
+ const start=details.lastIndexOf(marker);if(start<0)return null;
+ const begin=start+marker.length;
+ let quoted=false,escaped=false;
+ for(let i=begin;i<details.length;i++){
+  const ch=details[i];
+  if(escaped){escaped=false;continue}
+  if(quoted&&ch==="\\"){escaped=true;continue}
+  if(ch==='"'){quoted=!quoted;continue}
+  // Set names and variants may contain ']' inside JSON strings.
+  if(ch==="]"&&!quoted){
+   try{
+    const metadata=JSON.parse(details.slice(begin,i));
+    return metadata&&typeof metadata==="object"&&!Array.isArray(metadata)?metadata:null;
+   }catch{return null}
+  }
+ }
+ return null;
+}
 function wantedListingField(description,field){
  const prefix=field.toLowerCase()+":";
  const normalized=String(description||"").replace(/\\r\\n|\\n|\r\n?/g,"\n");
