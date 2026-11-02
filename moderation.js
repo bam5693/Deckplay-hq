@@ -30,12 +30,21 @@
   });
  }
  let queueState='not checked',queueCheckedAt=null,appealQueueState='not checked',appealCheckedAt=null,supportQueueState='not checked',supportCheckedAt=null;
+ let incidentPreparedAt=0,incidentFreshness='';
+ // A successful read is a point-in-time observation, not perpetual health.
+ function healthIsStale(checkedAt){
+  const age=Date.now()-Date.parse(checkedAt||'');
+  return Number.isFinite(age)&&(age>300000||age<0);
+ }
+ function incidentFreshnessSignature(){
+  return [queueCheckedAt,appealCheckedAt,supportCheckedAt].map(t=>healthIsStale(t)?'stale':'current').join('|');
+ }
  function selectFilter(value){reportFilter=value;filters.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.reportFilter===value)))}
  function clearPrivate(){
   ++appealsRequest;++supportRequest;authorizedUser=null;busy=false;reportsSnapshot=[];reviewDrafts=new Map();queueState='not checked';queueCheckedAt=null;appealQueueState='not checked';appealCheckedAt=null;supportQueueState='not checked';supportCheckedAt=null;
   out.replaceChildren();status.textContent='';coverage.textContent='';refresh.disabled=false;
   filters.forEach(button=>button.disabled=true);
-  incident.hidden=true;incidentSummary.value='';incidentStatus.textContent='';incidentCopy.disabled=true;
+  incident.hidden=true;incidentSummary.value='';incidentStatus.textContent='';incidentCopy.disabled=true;incidentPreparedAt=0;incidentFreshness='';
   incidentKind.selectedIndex=0;incidentImpact.selectedIndex=0;
   appealsPanel.hidden=true;appealsList.replaceChildren();appealsStatus.textContent='';appealsRefresh.disabled=true;
   supportPanel.hidden=true;supportStatus.textContent='';supportOpen.textContent='—';supportSafety.textContent='—';supportRefresh.disabled=true;
@@ -414,7 +423,7 @@
  }
  const allowedIssues=new Set([...incidentKind.options].map(option=>option.value));
  const allowedImpacts=new Set([...incidentImpact.options].map(option=>option.value));
- function clearIncidentDraft(){incidentSummary.value='';incidentCopy.disabled=true;incidentStatus.textContent=''}
+ function clearIncidentDraft(){incidentSummary.value='';incidentCopy.disabled=true;incidentStatus.textContent='';incidentPreparedAt=0;incidentFreshness=''}
  function invalidateIncidentDraft(){
   if(!incidentSummary.value)return;
   clearIncidentDraft();incidentStatus.textContent='Queue state changed. Prepare a new handoff with the latest verified health.';
@@ -430,16 +439,16 @@
    :host==='deckplay-hq-staging.cstivers56.workers.dev'?'PRIVATE STAGING'
    :host==='localhost'||host==='127.0.0.1'?'LOCAL PREVIEW (synthetic)'
    :'UNVERIFIED ORIGIN — confirm separately';
-  const appeals=appealQueueState==='unavailable'?'Unavailable (verified staff; appeal request failed)'
+  const appeals=appealCheckedAt&&healthIsStale(appealCheckedAt)?'Stale; last appeal check older than five minutes — refresh before relying on availability':appealQueueState==='unavailable'?'Unavailable (verified staff; appeal request failed)'
    :appealQueueState==='loading'?'Still loading; no verified result'
    :appealQueueState==='bounded snapshot'?'Loaded; limited to the 20 longest-waiting active appeals'
    :appealQueueState==='snapshot loaded'?'Loaded; bounded active-appeal snapshot'
    :'Not checked';
-  const support=supportQueueState==='unavailable'?'Unavailable (verified staff; support request failed)'
+  const support=supportCheckedAt&&healthIsStale(supportCheckedAt)?'Stale; last support check older than five minutes — refresh before relying on availability':supportQueueState==='unavailable'?'Unavailable (verified staff; support request failed)'
     :supportQueueState==='loading'?'Still loading; no verified result'
     :supportQueueState==='snapshot loaded'?'Loaded; RLS-scoped unresolved totals (snapshot only)'
     :'Not checked';
-   const queue=queueState==='unavailable'?'Unavailable (verified staff; queue request failed)'
+   const queue=queueCheckedAt&&healthIsStale(queueCheckedAt)?'Stale; last report check older than five minutes — refresh before relying on availability':queueState==='unavailable'?'Unavailable (verified staff; queue request failed)'
    :queueState==='loading'?'Still loading; no verified result'
    :queueState==='bounded snapshot'?'Loaded; limited to the first 100 reports'
    :queueState==='snapshot loaded'?'Loaded; snapshot only'
@@ -467,10 +476,17 @@
    '',
    'No incident was filed. No feature control, rollback or account action was executed.'
   ].join('\n');
+  incidentPreparedAt=Date.now();incidentFreshness=incidentFreshnessSignature();
   incidentCopy.disabled=false;incidentStatus.textContent='Safe draft prepared locally. Nothing has been sent.';
  });
  incidentCopy.addEventListener('click',async()=>{
   if(!authorizedUser||incident.hidden||document.hidden||!incidentSummary.value)return;
+  // Prepared health claims must not be copied after their freshness expires.
+  if(!incidentPreparedAt||Date.now()<incidentPreparedAt||Date.now()-incidentPreparedAt>300000||incidentFreshness!==incidentFreshnessSignature()){
+   clearIncidentDraft();
+   incidentStatus.textContent='Handoff snapshot expired. Refresh relevant queues and prepare a new handoff before copying.';
+   return;
+  }
   const version=generation,owner=authorizedUser,value=incidentSummary.value;
   const active=()=>version===generation&&owner===authorizedUser&&!incident.hidden&&!document.hidden;
   try{
