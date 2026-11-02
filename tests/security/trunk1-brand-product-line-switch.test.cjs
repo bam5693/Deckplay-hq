@@ -10,10 +10,12 @@ const root = path.resolve(__dirname, '../..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const editor = fs.readFileSync(path.join(root, 'listing-editor-classification.js'), 'utf8');
 
-function sourceHelper(source, name) {
- const match = source.match(new RegExp('function ' + name + '\\\\([^)]*\\\\)\\\\{[\\\\s\\\\S]*?\\\\n\\\\}'));
- assert.ok(match, 'Missing helper: ' + name);
- return vm.runInNewContext('(' + match[0] + ')');
+function sourceHelper(source, name, context = {}) {
+ const start = source.indexOf('function ' + name + '(');
+ assert.ok(start >= 0, 'Missing helper: ' + name);
+ const end = source.indexOf('\\n}', start);
+ assert.ok(end > start, 'Unterminated helper: ' + name);
+ return vm.runInNewContext('(' + source.slice(start, end + 2) + ')', context);
 }
 
 function sellerListeners() {
@@ -80,7 +82,7 @@ test('Tanner editor: known and custom brand switches invalidate old product line
 });
 
 test('Jayden buyer: latest brand and line are searchable; stale identity is not', () => {
- const buyer = sourceHelper(html,'listingBuyerSpecifics');
+ const buyer = sourceHelper(html,'listingBuyerSpecifics',{escapeHtml:value=>String(value).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')});
  const search = sourceHelper(html,'marketplaceCurrentSearchDescription');
  const sport = sourceHelper(html,'sportsListingDetail');
  const description = '[Sports Cards]\nSport: Football\nBrand: Panini\nYear: 2024\nPlayer: Rookie\nProduct line: Prizm\n[Listing classification]\nSports brand: Topps\nProduct line: Chrome\nYear: 2024\nPlayer: Rookie\n[End classification]';
