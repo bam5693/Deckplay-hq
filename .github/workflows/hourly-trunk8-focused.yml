@@ -35,6 +35,6 @@ jobs:
           path: ~/.cache/ms-playwright
           key: staging-playwright-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install chromium --only-shell
-      - name: T8.4 stale report decision guard (local desktop and mobile mocks)
+      - name: T8.2 live staff support queue totals (local desktop and mobile mocks)
         run: |
-          npx playwright test --config=playwright.local.config.js moderation-security.spec.js --grep 'T8.4: stale report snapshot cannot submit decisions until a fresh authorized read' --project=local-desktop --project=local-mobile --max-failures=1 --timeout=20000
+          npx playwright test --config=playwright.local.config.js moderation-security.spec.js --grep 'T8.2: live staff support totals fail closed and never cross account boundaries' --project=local-desktop --project=local-mobile --max-failures=1 --timeout=20000
