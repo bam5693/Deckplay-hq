@@ -1617,6 +1617,11 @@ grid.addEventListener("click",e=>{
 document.getElementById("marketSearchFeedback").addEventListener("click",()=>openMarketplaceSearchFeedback("results"));
 document.querySelectorAll("[data-filter]").forEach(button=>button.addEventListener("click",()=>{filter=button.dataset.filter;cat="All";game="All";document.querySelectorAll("[data-game]").forEach(b=>b.classList.toggle("active",b.dataset.game==="All"));document.querySelectorAll("[data-filter]").forEach(item=>item.classList.toggle("active",item===button));document.querySelectorAll("[data-cat]").forEach(item=>item.classList.toggle("active",item.dataset.cat==="All"));render()}));
 document.querySelectorAll("[data-game]").forEach(button=>button.addEventListener("click",()=>{game=button.dataset.game;cat="All";filter="All";document.querySelectorAll("[data-game]").forEach(b=>b.classList.toggle("active",b===button));document.querySelectorAll("[data-cat]").forEach(b=>b.classList.toggle("active",b.dataset.cat==="All"));document.querySelectorAll("[data-filter]").forEach(b=>b.classList.toggle("active",b.dataset.filter==="All"));render()}));
+function listingExactCardChoice(custom,selected){
+ const exact=String(custom||"").trim(),choice=String(selected||"").trim();
+ // An unknown fallback is not an exact seller-provided set or variant.
+ return exact||(/^Other(?:\s*\/\s*unknown)?$/i.test(choice)?"":choice);
+}
 function listingSportsBrandValue(selected,custom){const value=String(selected||"").trim();return value==="Other / Unknown"?(String(custom||"").trim()||value):value}
 function syncSportsBrandCustom(){const brand=document.getElementById("sportsBrand").value;const wrap=document.getElementById("sportsBrandCustomWrap"),input=document.getElementById("sportsBrandCustom");wrap.hidden=brand!=="Other / Unknown";input.disabled=wrap.hidden;if(wrap.hidden)input.value=""}
 function toggleSportsBrand(){const sports=document.getElementById("category").value==="trading_cards"&&document.getElementById("tcgGame").value==="sports_cards";const wrap=document.getElementById("sportsBrandWrap");wrap.hidden=!sports;for(const id of ["sportsSport","sportsBrand","sportsYear","sportsPlayer"]){const field=document.getElementById(id);field.required=sports;if(!sports)field.value=""}if(!sports){document.getElementById("sportsBrand").value="";document.getElementById("sportsProductLine").value=""}syncSportsBrandCustom()}
@@ -1898,6 +1903,40 @@ document.getElementById("listingForm").addEventListener("reset",()=>queueMicrota
 // Text-only drafts survive a page reload in this browser tab. Never store photos or credentials.
 const listingDraftKey=id=>"deckplay-listing-draft-v1:"+id;
 let applyingListingDraft=false,listingDraftEditVersion=0,cloudDraftRequestVersion=0,cloudDraftBusy=false;
+// A game/era change must not silently publish a prior card's custom set or
+// variant. Preserve values during draft restoration, but clear obsolete
+// identity only when a collector explicitly changes the parent choice.
+let lastListingTcgGame=document.getElementById("tcgGame").value;
+let lastListingTcgEra=document.getElementById("tcgEra").value;
+document.getElementById("tcgGame").addEventListener("change",()=>{
+ const game=document.getElementById("tcgGame").value;
+ if(applyingListingDraft){lastListingTcgGame=game;lastListingTcgEra=document.getElementById("tcgEra").value;return}
+ if(game===lastListingTcgGame)return;
+ const previous=lastListingTcgGame;lastListingTcgGame=game;lastListingTcgEra="";
+ if(!previous)return;
+ for(const id of ["tcgCustomSet","tcgCustomVariant","tcgCardNumber","tcgRarity","tcgEdition"])
+  document.getElementById(id).value="";
+ document.getElementById("listingStatus").textContent="Card game changed. Previous set, card number and variant details were cleared; review before posting.";
+});
+document.getElementById("tcgEra").addEventListener("change",()=>{
+ const era=document.getElementById("tcgEra").value;
+ if(applyingListingDraft){lastListingTcgEra=era;return}
+ if(era===lastListingTcgEra)return;
+ lastListingTcgEra=era;
+ document.getElementById("tcgCustomSet").value="";
+});
+document.getElementById("tcgSet").addEventListener("change",()=>{
+ const value=document.getElementById("tcgSet").value;
+ if(!applyingListingDraft&&value&&value!=="Other / unknown")document.getElementById("tcgCustomSet").value="";
+});
+document.getElementById("tcgVariant").addEventListener("change",()=>{
+ const value=document.getElementById("tcgVariant").value;
+ if(!applyingListingDraft&&value&&value!=="Other")document.getElementById("tcgCustomVariant").value="";
+});
+document.getElementById("listingForm").addEventListener("reset",()=>queueMicrotask(()=>{
+ lastListingTcgGame=document.getElementById("tcgGame").value;
+ lastListingTcgEra=document.getElementById("tcgEra").value;
+}));
 function collectListingDraftValues(){
  const form=document.getElementById("listingForm");
  return Object.fromEntries([...form.elements].filter(el=>el.id&&["INPUT","SELECT","TEXTAREA"].includes(el.tagName)&&!["file","submit","hidden"].includes(el.type)).map(el=>[el.id,el.type==="checkbox"?el.checked:el.value]));
@@ -1987,7 +2026,7 @@ document.getElementById("listingForm").addEventListener("submit",async event=>{
   const gamePlatformDetails=document.getElementById("category").value==="video_games"?`[Video Game]\nPlatform: ${document.getElementById("gamePlatform").value}`:"";
   const sportsBrandDetails=document.getElementById("category").value==="trading_cards"&&document.getElementById("tcgGame").value==="sports_cards"?`[Sports Cards]\nSport: ${document.getElementById("sportsSport").value}\nBrand: ${listingSportsBrandValue(document.getElementById("sportsBrand").value,document.getElementById("sportsBrandCustom").value)}\nYear: ${document.getElementById("sportsYear").value.trim()}\nPlayer: ${document.getElementById("sportsPlayer").value.trim()}${document.getElementById("sportsProductLine").value.trim()?"\nProduct line: "+document.getElementById("sportsProductLine").value.trim():""}`:"";
   const cardConditionDetails=document.getElementById("category").value==="trading_cards"?`[Card Condition]\n${document.getElementById("cardCondition").selectedOptions[0].textContent}`:"";
-  const tcgSetDetails=document.getElementById("category").value==="trading_cards"&&!document.getElementById("tcgSetFields").hidden?[["Era",document.getElementById("tcgEra").value],["Set",document.getElementById("tcgCustomSet").value.trim()||document.getElementById("tcgSet").value],["Card number",document.getElementById("tcgCardNumber").value.trim()],["Variant",document.getElementById("tcgCustomVariant").value.trim()||document.getElementById("tcgVariant").value],["Rarity",document.getElementById("tcgRarity").value.trim()],["Edition / printing",document.getElementById("tcgEdition").value.trim()],["Language",document.getElementById("tcgLanguage").value.trim()]].filter(pair=>pair[1]).map(pair=>pair[0]+": "+pair[1]).join("\n"):"";
+  const tcgSetDetails=document.getElementById("category").value==="trading_cards"&&!document.getElementById("tcgSetFields").hidden?[["Era",document.getElementById("tcgEra").value],["Set",listingExactCardChoice(document.getElementById("tcgCustomSet").value,document.getElementById("tcgSet").value)],["Card number",document.getElementById("tcgCardNumber").value.trim()],["Variant",listingExactCardChoice(document.getElementById("tcgCustomVariant").value,document.getElementById("tcgVariant").value)],["Rarity",document.getElementById("tcgRarity").value.trim()],["Edition / printing",document.getElementById("tcgEdition").value.trim()],["Language",document.getElementById("tcgLanguage").value.trim()]].filter(pair=>pair[1]).map(pair=>pair[0]+": "+pair[1]).join("\n"):"";
   const fullDescription=[contentsDetails,extraDetails,gradingDetails,consoleDetails,gamePlatformDetails,sportsBrandDetails,cardConditionDetails,tcgSetDetails,document.getElementById("description").value.trim()].filter(Boolean).join("\n\n");
   const listing={seller_id:userId,product_type:listingType,title:document.getElementById("item").value.trim(),description:fullDescription||null,category:document.getElementById("category").value,tcg_game:document.getElementById("category").value==="trading_cards"?document.getElementById("tcgGame").value:null,collectible_subcategory:["collectibles","other"].includes(document.getElementById("category").value)?document.getElementById("collectibleSubcategory").value:null,condition:document.getElementById("category").value==="trading_cards"?({near_mint:"like_new",lightly_played:"used",moderately_played:"used",heavily_played:"damaged",damaged:"damaged",sealed:"new",graded:"graded"})[document.getElementById("cardCondition").value]:document.getElementById("condition").value,price:Number(document.getElementById("price").value),image_urls:[],accepts_trades:document.getElementById("acceptsTrades").checked,accepts_price_offers:document.getElementById("acceptsPriceOffers").checked,status:"active"};
   await ensureProfile(user);if(!current())return;
