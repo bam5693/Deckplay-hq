@@ -35,6 +35,6 @@ jobs:
           path: ~/.cache/ms-playwright
           key: staging-playwright-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install chromium --only-shell
-      - name: T8.2 inconsistent support counts (local desktop and mobile mocks)
+      - name: T8.5 uncertain-write handoff (local desktop and mobile mocks)
         run: |
-          npx playwright test --config=playwright.local.config.js moderation-security.spec.js --grep 'T8.2: contradictory independent support counts never show misleading staff totals' --project=local-desktop --project=local-mobile --max-failures=1 --timeout=20000
+          npx playwright test --config=playwright.local.config.js moderation-security.spec.js --grep 'T8.5: uncertain moderation decision clears prepared incident handoff' --project=local-desktop --project=local-mobile --max-failures=1 --timeout=20000
