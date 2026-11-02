@@ -1938,10 +1938,12 @@ document.getElementById("sportsSport").addEventListener("change",()=>{
  if(sport===lastListingSportsSport)return;
  const previous=lastListingSportsSport;lastListingSportsSport=sport;
  if(!previous)return;
- for(const id of ["sportsBrand","sportsBrandCustom","sportsProductLine","sportsYear","sportsPlayer","gradingCompany","gradingScore","gradingCert"])
+ // A new sport invalidates the previous card's number, set, variant and slab,
+ // not only its brand/player. Preserve language and seller-written description.
+ for(const id of ["sportsBrand","sportsBrandCustom","sportsProductLine","sportsYear","sportsPlayer","tcgEra","tcgSet","tcgCustomSet","tcgCardNumber","tcgVariant","tcgCustomVariant","tcgRarity","tcgEdition","gradingCompany","gradingScore","gradingCert"])
   document.getElementById(id).value="";
  syncSportsBrandCustom();
- document.getElementById("listingStatus").textContent="Sport changed. Previous brand, product line, year, player and grading certificate were cleared; review before posting.";
+ document.getElementById("listingStatus").textContent="Sport changed. Previous brand, year, player, set, card number, variant and grading details were cleared; review before posting.";
 });
 let lastListingTcgGame=document.getElementById("tcgGame").value;
 let lastListingTcgEra=document.getElementById("tcgEra").value;
