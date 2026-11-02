@@ -28,7 +28,7 @@ test('switching Hockey to Football clears old exact card identity and slab',()=>
  for(const id of staleIds)assert.equal(fields[id].value,'',id+' must not be published for a different sport');
  assert.equal(fields.tcgLanguage.value,'English');
  assert.equal(fields.description.value,'Seller note');
- assert.match(fields.listingStatus.value,/card number, variant and grading/);
+ assert.match(fields.listingStatus.textContent,/card number, variant and grading/);
  assert.equal(brandSyncs,1);
 });
 test('first sport selection does not erase an in-progress listing',()=>{
