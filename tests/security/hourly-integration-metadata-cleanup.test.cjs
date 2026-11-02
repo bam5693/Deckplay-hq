@@ -40,3 +40,29 @@ test('Jayden: old generated sports metadata is not repeated as seller prose',()=
  const text=newBlock+'\n\n[Sports Cards]\nSport: Hockey\nBrand: Old Brand\nYear: 1991\nPlayer: Example\n\nSeller note';
  assert.equal(visible(text),'Seller note');
 });
+
+test('Tanner: preserve a legacy decklist when newer metadata has no replacement',()=>{
+ const legacy='[Complete Deck]\nDeck: Red Leader\nCards: 3\n\nFull decklist:\n2x Test Card A\n1x Test Card B\n\n[Card Condition]\nNear Mint';
+ const record=legacy+'\n\n'+newBlock+'\n\nSeller packed all cards';
+ const notes=visible(record);
+ assert.match(notes,/\[Complete Deck\]/);
+ assert.match(notes,/2x Test Card A/);
+ assert.match(notes,/1x Test Card B/);
+ const updated=preserve(record,notes+'\nSleeved together');
+ assert.match(updated,/2x Test Card A/);
+ assert.match(updated,/1x Test Card B/);
+ assert.match(updated,/Set: Current Release/);
+ assert.match(updated,/Sleeved together/);
+});
+test('Jayden: suppress an old generated decklist only when current classification supplies its replacement',()=>{
+ const oldDeck='[Complete Deck]\nDeck: Old leader\nCards: 2\n\nFull decklist:\n2x Old Card\n\n[Card Condition]\nNear Mint';
+ const current='[Listing classification]\nDeck: Current leader\nCards: 2\nFull decklist:\n2x Current Card\n[End classification]';
+ const record=oldDeck+'\n\n'+current+'\n\nSleeved by seller';
+ const notes=visible(record);
+ assert.doesNotMatch(notes,/Old Card/);
+ assert.equal(notes,'Sleeved by seller');
+ const updated=preserve(record,'Sleeved by seller; binder included');
+ assert.match(updated,/2x Current Card/);
+ assert.doesNotMatch(updated,/Old Card/);
+ assert.match(updated,/binder included/);
+});
