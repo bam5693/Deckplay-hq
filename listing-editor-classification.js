@@ -28,6 +28,9 @@ function listingEditorVisibleDescription(description){
   .replace(/(?:^|\n)\[Complete Deck\]\r?\nDeck:[^\n]*\r?\nCards:[^\n]*\r?\n\r?\nFull decklist:\r?\n[\s\S]*?(?=\r?\n\r?\n\[Card Condition\]\r?\n)/g,"\n")
   .replace(/(?:^|\n)\[Sports Cards\]\nSport:[^\n]*\nBrand:[^\n]*\nYear:[^\n]*\nPlayer:[^\n]*(?:\nProduct line:[^\n]*)?/g,"\n")
   .replace(/(?:^|\n)\[Video Game\]\nPlatform:[^\n]*/g,"\n")
+  // Preserve seller notes, not original generated hardware or lot identity.
+  .replace(/(?:^|\n)\[Hardware:\s*(?:Console|Controller|Accessory)\]\nBrand:[^\n]*\nModel:[^\n]*(?:\nStorage\/version:[^\n]*)?/gi,"\n")
+  .replace(/(?:^|\n)\[Card Lot \/ Collection\](?=\n|$)/g,"\n")
   // The original seller form put unmarked TCG set/variant lines immediately
   // after [Card Condition]. When a later classification exists, remove only
   // an entire recognizable multi-field generated paragraph. A lone "Set:"
