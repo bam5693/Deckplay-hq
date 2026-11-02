@@ -1,5 +1,24 @@
 # Trunk 1 collector-first catalog coverage and search — 2026-10-31
 
+## 2026-11-02 11:40 CST — released Pokémon Mega Evolution expansion coverage (T1.3 branch candidate)
+
+| Priority / impact | Official source | Owner / exact check | Status |
+| --- | --- | --- | --- |
+| P1 — **Ascended Heroes** omitted from named seller set choices | [Pokémon product release, Jan 30 2026](https://press.pokemon.com/en/Pokemon-TCG-Mega-EvolutionAscended-Heroes) | T1 / `trunk1-pokemon-2026-set-parity.test.cjs` | **FIXED on T1 branch; V8 4/4; staging UNKNOWN** |
+| P1 — **Perfect Order** omitted | [Pokémon product, Mar 27 2026](https://www.pokemon.com/us/pokemon-tcg/product-gallery/mega-evolution-perfect-order-booster-bundle) | T1 / same test | **FIXED on T1 branch; staging UNKNOWN** |
+| P1 — **Chaos Rising** omitted | [Pokémon product, May 22 2026](https://www.pokemon.com/us/pokemon-tcg/product-gallery/mega-evolution-chaos-rising-booster-bundle) | T1 / same test | **FIXED on T1 branch; staging UNKNOWN** |
+| P1 — **Pitch Black** omitted | [Pokémon product, Jul 17 2026](https://www.pokemon.com/us/pokemon-tcg/product-gallery/mega-evolution-pitch-black-elite-trainer-box) | T1 / same test | **FIXED on T1 branch; staging UNKNOWN** |
+| P0 — original Type/Category redundancy and dark deck contrast | Owner atlas 33656/33662; prior branch source fixes | T1 + independent UX reviewer / prior [4/4 emulated matrix](https://github.com/bam5693/Deckplay-hq/actions/runs/41273761045) | **Prior source candidate; UX BLOCKED** |
+
+**Source defect:** `deckplaySets.pokemon['Mega Evolution']` and `tests/fixtures/category-catalog.json` listed only Mega Evolution and Phantasmal Flames. Four released, officially documented 2026 expansions forced misleading `Other / unknown` or custom text. **Fix:** index.html commit `c45697b`, canonical fixture `df3f757`. The four are **sets** under the existing Mega Evolution **era**, not manufacturers, brands, rarity or listing types. Existing Base Set, Phantasmal Flames and optional custom fallback retained; unreleased Nov 6 Delta Reign deliberately not added.
+
+**Focused evidence:** test `0d9b0ff`, escaping correction `098bd69`; committed test executed with V8 Node-compatible shims **4/4 PASS**, all five inline JS scripts syntax **5/5 PASS**. Checks seller/fixture exact parity, buyer seller-provided set/era synthetic detail, latest edit overriding old set in buyer search, and independent One Piece/Magic taxonomy. No native CI run URL, Playwright browser, signed publish/edit/buyer discovery, or deployed parity. **Not accepted.**
+
+**SCREENSHOT REGRESSION / UX ACCEPTANCE: BLOCKED.** Owner `33666.jpg` (Pokémon set chooser) is the relevant reported screen; the original JPG bytes were **not inspected**. Jayden developer-authored cold mission: select Ascended Heroes, enter exact card number/variant, save/edit and search as a different buyer; source/fixture/buyer render synthetic PASS, full customer flow **NOT VERIFIED**. Tanner skeptical negative: a vintage O-Pee-Chee listing or One Piece OP-17 must not inherit Pokémon set options; source check PASS for One Piece, sports picker unchanged. No new Type/Category/Cancel/quantity controls; prior eight-type emulated light/dark source candidate reused rather than rerun. No independent reviewer, actual 360px light/dark screenshots, long Android native select, wrong account, no-photo, offline, physical Android or signed staging readback. **VISUAL REVIEW BLOCKED.**
+
+**NEXT:** Manual G integrates draft PR #25 conflict-aware into protected staging, checks exact asset parity and performs one signed Pokémon Ascended Heroes seller publish/edit → separate buyer search/detail journey; independent reviewer examines actual light/dark mobile views and skipped-set/Cancel/reentry. T1.1/T1.2 accepted status preserved, T1.3–T1.6 open. No production/shared staging/database writes by this worker.
+
+
 ## 2026-11-02 08:39 CST — current hockey coverage update (branch-only)
 
 | Priority | Gap | Official source | Owner | Exact check | Status |
