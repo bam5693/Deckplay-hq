@@ -311,3 +311,36 @@ test('T8.4: private appeal snapshot uses staff RLS, handles failure and scrubs s
  await expect(page.locator('body')).not.toContainText('STALE ACCOUNT SECRET');
  await expect(page.locator('#reports')).toBeEmpty();
 });
+
+test('T8.4: no-op review actions are hidden and unknown report statuses fail closed',async({page})=>{
+ await moderator(page);
+ await expect(page.locator('#reports')).toContainText('Private synthetic evidence');
+ await page.evaluate(()=>{
+  moderationFixture.rpc=async(name)=>{
+   moderationCalls.push(name);
+   if(name==='is_deckplay_moderator')return {data:true,error:null};
+   if(name==='moderation_report_queue')return {data:[
+    {id:'a',reason:'Open allegation',details:'Evidence pending',status:'open'},
+    {id:'b',reason:'Under investigation',details:'Evidence under review',status:'reviewing'},
+    {id:'c',reason:'Closed allegation',details:'Resolved evidence',status:'resolved'},
+    {id:'d',reason:'Unexpected status',details:'Needs safe handling',status:'unrecognized'}
+   ],error:null};
+   throw Error('Unexpected RPC '+name);
+  };
+ });
+ await page.locator('#refreshReports').click();
+ const open=page.locator('#reports .card').filter({hasText:'Open allegation'});
+ const reviewing=page.locator('#reports .card').filter({hasText:'Under investigation'});
+ const resolved=page.locator('#reports .card').filter({hasText:'Closed allegation'});
+ const unknown=page.locator('#reports .card').filter({hasText:'Unexpected status'});
+ await expect(open.getByRole('button',{name:'Reopen',exact:true})).toHaveCount(0);
+ await expect(open.getByRole('button',{name:'Resolve report',exact:true})).toBeVisible();
+ await expect(reviewing.getByRole('button',{name:'Mark reviewing',exact:true})).toHaveCount(0);
+ await expect(reviewing.getByRole('button',{name:'Reopen',exact:true})).toBeVisible();
+ await expect(resolved.getByRole('button',{name:'Resolve report',exact:true})).toHaveCount(0);
+ await expect(resolved.getByRole('button',{name:'Reopen',exact:true})).toBeVisible();
+ await expect(unknown).toContainText('Unrecognized report status. Refresh the queue');
+ await expect(unknown.getByRole('button')).toHaveCount(0);
+ await expect(unknown.getByRole('textbox')).toHaveCount(0);
+ expect(await page.evaluate(()=>moderationCalls)).not.toContain('review_deckplay_report');
+});

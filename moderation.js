@@ -202,11 +202,15 @@
   for(const [label,value] of Object.entries({Status:report.status,Created:report.created_at,Details:report.details,Listing:report.listing_id,'Reported user':report.reported_id,'Report ID':report.id})){
    const row=document.createElement('p'),title=document.createElement('strong');title.textContent=label+': ';row.append(title,document.createTextNode(String(value??'—')));card.append(row);
   }
+  const supportedStatus=report.status==='open'||report.status==='reviewing'||report.status==='resolved';
   const reasonLabel=document.createElement('label');reasonLabel.textContent='Reason for review action (required)';
   const reviewReason=document.createElement('textarea');reviewReason.maxLength=1000;reviewReason.rows=3;reviewReason.placeholder='Explain the evidence and review decision';
-  reasonLabel.append(reviewReason);card.append(reasonLabel);
+  reasonLabel.append(reviewReason);if(supportedStatus)card.append(reasonLabel);
+  else {const warning=document.createElement('p');warning.textContent='Unrecognized report status. Refresh the queue before taking a review action.';card.append(warning)}
   const actions=document.createElement('div');actions.className='controls';
   for(const [label,next] of [['Mark reviewing','reviewing'],['Resolve report','resolved'],['Reopen','open']]){
+   // The SQL RPC silently ignores same-status writes; do not offer a fake success action.
+   if(!supportedStatus||next===report.status)continue;
    const button=document.createElement('button');button.type='button';button.textContent=label;
    button.addEventListener('click',()=>{
     const reason=reviewReason.value.trim();
@@ -218,7 +222,8 @@
   if(report.listing_id){
    const note=document.createElement('p');note.textContent='Listing removal is not available yet. Reviewing a report does not remove its listing.';card.append(note);
   }
-  card.append(actions);appendReviewHistory(card,report);out.append(card);
+  if(actions.children.length)card.append(actions);
+  appendReviewHistory(card,report);out.append(card);
  }
  const allowedIssues=new Set([...incidentKind.options].map(option=>option.value));
  const allowedImpacts=new Set([...incidentImpact.options].map(option=>option.value));

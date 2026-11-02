@@ -11,4 +11,6 @@
 
 **IN PROGRESS / BLOCKED:** Independent UX/security review and protected staging integration not yet performed. T8.1/T8.3/T8.4 real AAL2-authorized staff/RLS/ticket response/appeal acceptance unverified. T8.5 production monitoring and DB/Auth/Storage rollback restore proof unverified. T8.6 PR #36 separate. None of T8.1–T8.6 are fully accepted.
 
+- **T8.4 CURRENT:** Suppress same-status report actions that SQL silently no-ops (misleading success), and fail closed for unexpected status values; code and one desktop/mobile modeled regression submitted for focused CI. Independent UX and real MFA verification still pending.
+
 **NEXT EXECUTABLE:** Have independent integration reviewer verify appeal triage accessibility (mobile light/dark), RLS fields and matching requests in Help & support → Safety queue; approve isolated staging integration, then use an owner-authorized real MFA staff session to confirm cross-account boundaries. No automatic bans, appeals reversal, live invitations, deployment or production release.
