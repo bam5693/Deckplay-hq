@@ -34,7 +34,9 @@ function editForm(){
  const handle=new Function("id","get","set","sync","status","lastSelectedGame","lastSelectedSport","sets","deckplayFillOptions","controls","deckplaySets","allowed","defaults",editor.slice(start,stop)+"  sync();");
  const values={category:"trading_cards",listingType:"single",cardCondition:"graded",gradingCompany:"PSA",gradingScore:"10",gradingCert:"PSA-12345",tcgCardNumber:"OP17-001"};
  const status={textContent:""};
- return {values,status,change(id,value){values[id]=value;handle(id,key=>values[key]||"",(key,v)=>values[key]=v,()=>{},status,"","",()=>{},()=>{},{},{},{},{})}};
+ const defaults={single:"trading_cards",deck:"trading_cards",lot:"trading_cards",sealed:"trading_cards",game:"video_games",console:"consoles",figure:"collectibles",other:"other"};
+ const allowed={trading_cards:["single","deck","lot","sealed"],video_games:["game"],consoles:["console"],controllers:["console"],accessories:["console"],collectibles:["figure"],other:["other"]};
+ return {values,status,change(id,value){values[id]=value;handle(id,key=>values[key]||"",(key,v)=>values[key]=v,()=>{},status,"","",()=>{},()=>{},{},{},allowed,defaults)}};
 }
 
 test("new listing clears stale slab identity on graded to raw and does not restore it",()=>{
