@@ -2229,6 +2229,8 @@ let savedListingsLoadVersion=0,savedListingsOwnerId=null,savedListingsStatus="id
  // A failed/malformed account read is not evidence that a buyer has zero saves.
  // Validate before clearing previous favorites or declaring a collection empty.
  function validSavedListingRows(rows){return Array.isArray(rows)&&rows.every(row=>row&&typeof row.listing_id==="string"&&row.listing_id.trim().length>0)}
+ // A partial block-list read must never be mistaken for an unblocked account.
+ function validBlockedCollectorRows(rows){return Array.isArray(rows)&&rows.every(row=>row&&typeof row.blocked_id==="string"&&row.blocked_id.trim().length>0)}
 function resetSavedListingsForAccount(userId){
  const owner=userId||null;
  if(savedListingsOwnerId===owner)return;
@@ -2393,7 +2395,7 @@ async function loadNotificationCenter(){
  // Verify the current viewer's blocks before rendering any alert contents.
  const blockResult=await notificationRead(supabaseClient.from("user_blocks").select("blocked_id").eq("blocker_id",userId),6000);
  if(requestId!==notificationCenterLoadVersion||currentUser?.id!==userId)return;
- if(blockResult.error||!Array.isArray(blockResult.data)){lists.forEach(showNotificationRetry);return}
+ if(blockResult.error||!validBlockedCollectorRows(blockResult.data)){lists.forEach(showNotificationRetry);return}
  const blocked=new Set(blockResult.data.map(row=>row.blocked_id).filter(Boolean));
  const listingSellers=new Map((listingRows||[]).map(row=>[String(row.id),row.seller_id]));
  const visible=displayed.filter(n=>!blocked.has(n.actor_id)&&!blocked.has(listingSellers.get(String(n.source_id)))
@@ -3812,7 +3814,7 @@ async function showCollectorPage(tab="listings"){
   try{({data:blockedRows,error:blockError}=await readMarketplaceRequest(supabaseClient.from("user_blocks").select("blocked_id").eq("blocker_id",userId),8000))}
   catch(error){blockError=error}
   if(!current())return;
-  if(blockError||!Array.isArray(blockedRows)){content.innerHTML='<p class="muted" role="status">Could not verify blocked collectors. Your saved listings are hidden until this check succeeds. <button type="button" class="ghost" data-retry-profile-saved>Retry saved items</button></p>';return}
+  if(blockError||!validBlockedCollectorRows(blockedRows)){content.innerHTML='<p class="muted" role="status">Could not verify blocked collectors. Your saved listings are hidden until this check succeeds. <button type="button" class="ghost" data-retry-profile-saved>Retry saved items</button></p>';return}
   const blockedForSaved=new Set((blockedRows||[]).map(row=>row.blocked_id).filter(Boolean));
   let rows,error;
    try{({data:rows,error}=await readMarketplaceRequest(supabaseClient.from("saved_listings").select("listing_id").eq("user_id",userId),8000))}
