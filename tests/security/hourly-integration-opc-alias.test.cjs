@@ -8,17 +8,20 @@ const {join}=require('node:path');
 const {runInNewContext}=require('node:vm');
 const source=readFileSync(join(__dirname,'../../index.html'),'utf8');
 function extract(name){
- const match=source.match(new RegExp('function '+name+'\\([^]*?\\n\\}'));
- assert.ok(match,name+' must exist');
- return runInNewContext('('+match[0]+')');
+ const lines=source.split('\n');
+ const start=lines.findIndex(line=>line.startsWith('function '+name+'('));
+ assert.ok(start>=0,name+' must exist');
+ const end=lines[start].endsWith('}')?start:lines.findIndex((line,i)=>i>start&&line==='}');
+ assert.ok(end>=start,name+' must end');
+ return runInNewContext('('+lines.slice(start,end+1).join('\n')+')');
 }
 const search=extract('marketplaceSearchText');
 const detail=extract('sportsListingDetail');
 const currentDescription=extract('marketplaceCurrentSearchDescription');
 const hockey={rawCategory:'trading_cards',game:'sports_cards',description:
- '[Sports Cards]\\nSport: Hockey\\nBrand: Fleer\\nYear: 1981\\n'
- +'[Listing classification]\\nSport: Hockey\\nSports brand: O-Pee-Chee\\n'
- +'Year: 1983-84\\nPlayer: Wayne Gretzky\\n[End classification]'};
+ '[Sports Cards]\nSport: Hockey\nBrand: Fleer\nYear: 1981\n'
+ +'[Listing classification]\nSport: Hockey\nSports brand: O-Pee-Chee\n'
+ +'Year: 1983-84\nPlayer: Wayne Gretzky\n[End classification]'};
 test('Tanner: OPC shorthand finds current O-Pee-Chee buyer listing, not stale Fleer',()=>{
  const buyerText=search(currentDescription(hockey.description));
  assert.ok(buyerText.includes(search('OPC')));
