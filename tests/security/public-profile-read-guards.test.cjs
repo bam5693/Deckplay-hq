@@ -12,7 +12,7 @@ const lineWith = text => {
   return line;
 };
 const blockStart = html.indexOf('if(blockResult.error||blockResult.data===undefined');
-const blockEnd = html.indexOf('\n  if(pResult.error)', blockStart);
+const blockEnd = html.indexOf('\n if(pResult.error)', blockStart);
 assert.ok(blockStart >= 0 && blockEnd > blockStart, 'Expected public profile block preflight');
 const blockGuard = html.slice(blockStart, blockEnd);
 
