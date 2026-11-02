@@ -352,7 +352,7 @@ test('T8.4: unsent review reasons survive filters and unchanged refresh but not 
  const draft='Still reviewing supplied evidence; do not submit yet.';
  await notes.fill(draft);
  await page.locator('[data-report-filter="reviewing"]').click();
- await expect(page.locator('#reports .card')).toHaveCount(0);
+ await expect(page.locator('#reports section.card')).toHaveCount(0);
  await page.locator('[data-report-filter="all"]').click();
  await expect(notes).toHaveValue(draft);
  await page.locator('#refreshReports').click();
