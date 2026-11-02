@@ -9,8 +9,10 @@
  const incidentStatus=document.getElementById('incidentStatus');
  const appealsPanel=document.getElementById('appealsPanel'),appealsList=document.getElementById('appealsList');
  const appealsStatus=document.getElementById('appealsStatus'),appealsRefresh=document.getElementById('appealsRefresh');
+ const supportPanel=document.getElementById('supportHealthPanel'),supportStatus=document.getElementById('supportHealthStatus');
+ const supportRefresh=document.getElementById('supportHealthRefresh'),supportOpen=document.getElementById('supportOpenCount'),supportSafety=document.getElementById('supportSafetyCount');
  const client=window.supabase.createClient('https://yffruutknztvdyioovmp.supabase.co','sb_publishable_cHzM8sQmrqfcCH8lhESytg_FMJrQtCX');
- let generation=0,authorizedUser=null,busy=false,reportsSnapshot=[],reportFilter='all',appealsRequest=0;
+ let generation=0,authorizedUser=null,busy=false,reportsSnapshot=[],reportFilter='all',appealsRequest=0,supportRequest=0;
  // Unsent review reasons live only in memory for this authorized page visit.
  // Never restore them against changed evidence, another account or a denied read.
  let reviewDrafts=new Map();
@@ -30,12 +32,13 @@
  let queueState='not checked',queueCheckedAt=null,appealQueueState='not checked',appealCheckedAt=null;
  function selectFilter(value){reportFilter=value;filters.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.reportFilter===value)))}
  function clearPrivate(){
-  ++appealsRequest;authorizedUser=null;busy=false;reportsSnapshot=[];reviewDrafts=new Map();queueState='not checked';queueCheckedAt=null;appealQueueState='not checked';appealCheckedAt=null;
+  ++appealsRequest;++supportRequest;authorizedUser=null;busy=false;reportsSnapshot=[];reviewDrafts=new Map();queueState='not checked';queueCheckedAt=null;appealQueueState='not checked';appealCheckedAt=null;
   out.replaceChildren();status.textContent='';coverage.textContent='';refresh.disabled=false;
   filters.forEach(button=>button.disabled=true);
   incident.hidden=true;incidentSummary.value='';incidentStatus.textContent='';incidentCopy.disabled=true;
   incidentKind.selectedIndex=0;incidentImpact.selectedIndex=0;
   appealsPanel.hidden=true;appealsList.replaceChildren();appealsStatus.textContent='';appealsRefresh.disabled=true;
+  supportPanel.hidden=true;supportStatus.textContent='';supportOpen.textContent='—';supportSafety.textContent='—';supportRefresh.disabled=true;
  }
  function controls(disabled){out.querySelectorAll('button,textarea').forEach(control=>control.disabled=disabled);refresh.disabled=disabled;filters.forEach(button=>button.disabled=disabled)}
  function deny(message){const error=Error(message);error.accessDenied=true;throw error}
@@ -108,6 +111,45 @@
    }else appealsStatus.textContent=expired?'Private appeal lookup took too long. Refresh appeals to retry.':'Private appeal requests unavailable. Refresh appeals to retry.';
   }finally{clearTimeout(timeout);if(current())appealsRefresh.disabled=false}
  }
+ // Staff-only, RLS-scoped HEAD counts; no ticket body, owner ID or subject is fetched.
+ // Keep this independent from moderation and appeal availability.
+ async function loadSupportHealth(version,userId){
+  const request=++supportRequest;
+  let expired=false,timeout;
+  const current=()=>request===supportRequest&&version===generation&&authorizedUser===userId&&!supportPanel.hidden&&!document.hidden;
+  const active=()=>current()&&!expired;
+  if(!active())return;
+  supportRefresh.disabled=true;supportOpen.textContent='—';supportSafety.textContent='—';
+  supportStatus.textContent='Verifying staff access to live support queue totals…';
+  try{
+   const result=await Promise.race([
+    (async()=>{
+     const verified=await verifyAccess(active);
+     if(!active())return null;
+     if(verified!==userId)deny('Moderator account changed. Refresh to retry.');
+     return Promise.all([
+      client.from('support_tickets').select('id',{count:'exact',head:true}).neq('status','resolved'),
+      client.from('support_tickets').select('id',{count:'exact',head:true}).eq('category','safety').neq('status','resolved')
+     ]);
+    })(),
+    new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('Support health timed out')),12000)})
+   ]);
+   if(!active())return;
+   if(!Array.isArray(result)||result.length!==2||result.some(row=>row.error||!Number.isSafeInteger(row.count)||row.count<0))
+    throw Error('Support health unavailable');
+   supportOpen.textContent=String(result[0].count);
+   supportSafety.textContent=String(result[1].count);
+   supportStatus.textContent='Live unresolved support totals verified for this staff session. Safety is included in the overall total.';
+  }catch(error){
+   if(!current())return;
+   if(error.message==='Support health timed out')expired=true;
+   supportOpen.textContent='—';supportSafety.textContent='—';
+   if(error.accessDenied||error.code==='42501'||error.status===401||error.status===403){
+    ++generation;clearPrivate();
+    state.textContent=error.accessDenied?error.message:'Moderator access could not be verified. Refresh to retry.';
+   }else supportStatus.textContent=expired?'Support queue check took too long. Refresh support health to retry.':'Support queue totals unavailable. Refresh support health to retry.';
+  }finally{clearTimeout(timeout);if(current())supportRefresh.disabled=false}
+ }
  async function load(){
   rememberVisibleReviewDrafts();
   const previousUser=authorizedUser,previousDrafts=new Map(reviewDrafts);
@@ -122,8 +164,8 @@
    const userId=await Promise.race([verifyAccess(active),deadline]);if(!userId||!active())return;
    // Verified staff may prepare a safe incident handoff even if the queue RPC fails.
    // The panel contains no report data and is hidden on any role/MFA failure.
-   authorizedUser=userId;incident.hidden=false;appealsPanel.hidden=false;
-   void loadAppeals(version,userId);queueState='loading';queueCheckedAt=null;
+   authorizedUser=userId;incident.hidden=false;appealsPanel.hidden=false;supportPanel.hidden=false;
+   void loadAppeals(version,userId);void loadSupportHealth(version,userId);queueState='loading';queueCheckedAt=null;
    state.textContent='Loading private report queue…';
    const {data,error}=await Promise.race([client.rpc('moderation_report_queue'),deadline]);
    if(!active())return;if(error)throw error;
@@ -432,6 +474,9 @@
  refresh.addEventListener('click',()=>{if(!refresh.disabled&&!busy)void load()});
  appealsRefresh.addEventListener('click',()=>{
   if(!appealsRefresh.disabled&&authorizedUser&&!busy)void loadAppeals(generation,authorizedUser);
+ });
+ supportRefresh.addEventListener('click',()=>{
+  if(!supportRefresh.disabled&&authorizedUser&&!busy)void loadSupportHealth(generation,authorizedUser);
  });
  document.addEventListener('visibilitychange',()=>{
   if(document.hidden){++generation;clearPrivate();selectFilter('all');state.textContent='Private reports hidden while this tab is inactive.'}
