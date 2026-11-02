@@ -207,6 +207,10 @@
    if(!active())return;if(error)throw error;
    if(!Array.isArray(data))throw Error('Moderator queue is unavailable.');
    reportsSnapshot=data;queueState=data.length>=100?'bounded snapshot':'snapshot loaded';queueCheckedAt=new Date().toISOString();
+   // The queue may settle after staff prepared a handoff during its loading state.
+   // Invalidate that handoff immediately; a copy-time freshness check alone
+   // leaves an outdated draft visible until the operator clicks Copy.
+   invalidateIncidentDraft();
    // Keep only notes for the same verified moderator and identical report evidence.
    // Changed status/details and reports omitted from this snapshot lose old notes.
    if(previousUser===userId)for(const report of data){
@@ -229,7 +233,7 @@
      reportsSnapshot=[];out.replaceChildren();coverage.textContent='';status.textContent='';
      filters.forEach(button=>button.disabled=true);
      queueState='unavailable';queueCheckedAt=null;
-     incidentSummary.value='';incidentCopy.disabled=true;
+     invalidateIncidentDraft();
      incidentStatus.textContent='Report queue timed out; prepare a handoff or retry.';
     }
     state.textContent='Private report queue took too long. Refresh to retry.';
@@ -240,7 +244,7 @@
     reportsSnapshot=[];out.replaceChildren();coverage.textContent='';status.textContent='';
     filters.forEach(button=>button.disabled=true);
     queueState='unavailable';queueCheckedAt=null;
-    incidentSummary.value='';incidentCopy.disabled=true;
+    invalidateIncidentDraft();
     incidentStatus.textContent='Report queue unavailable; prepare a handoff or retry.';
     state.textContent='Private report queue unavailable. Refresh to retry.';
    }
