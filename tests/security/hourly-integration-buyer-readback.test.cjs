@@ -46,6 +46,20 @@ test('Jayden: corrected game platform wins, including intentionally cleared valu
  assert.ok(!currentSearch(description).includes('PlayStation 4'));
  assert.equal(currentPlatform(description.replace('Platform: Nintendo Switch 2','Platform: ')),'');
 });
+test('Tanner and Jayden: legacy CRLF card condition remains visible to buyers',()=>{
+ const legacy='Seller note: packed carefully\r\n[Card Condition]\r\nLightly Played\r\nSet: Base Set';
+ const result=specifics({rawCategory:'trading_cards',game:'pokemon',description:legacy});
+ assert.ok(result.includes('Card condition:</dt><dd')&&result.includes('Lightly Played'));
+ assert.ok(result.includes('Base Set')&&result.includes('Seller-provided item details'));
+ const sportsLegacy='[Card Condition]\r\nVery Good\r\nSport: Hockey\r\nSports brand: O-Pee-Chee';
+ const hockeyDetails=specifics({rawCategory:'trading_cards',game:'sports_cards',description:sportsLegacy});
+ assert.ok(hockeyDetails.includes('Very Good')&&hockeyDetails.includes('O-Pee-Chee'));
+ const latest=legacy+'\r\n[Listing classification]\r\nCard condition: Near Mint\r\nSet: 151\r\n[End classification]';
+ const updated=specifics({rawCategory:'trading_cards',game:'pokemon',description:latest});
+ assert.ok(updated.includes('Near Mint')&&updated.includes('151'));
+ assert.ok(!updated.includes('Lightly Played')&&!updated.includes('Base Set'));
+});
+
 test('Legacy descriptions and buyer wiring remain compatible',()=>{
  assert.equal(currentSearch('Seller notes only'),'Seller notes only');
  assert.equal(currentPlatform('Platform: Nintendo 64'),'Nintendo 64');
