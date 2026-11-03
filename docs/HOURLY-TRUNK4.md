@@ -1,16 +1,12 @@
-# DeckPlay HQ — Trunk 4 integration checkpoint (2026-11-02, 18 CST)
+# DeckPlay HQ — Trunk 4 checkpoint (2026-11-03)
 
-**Lane:** `dev/hourly-autonomous` → draft PR #10. **WIP limit: ONE extraction, no new feature commits.** Latest reviewed staging HEAD `3fbe1b45af64482dfebc80be0df00ecd955d7317`; T4 HEAD before this checkpoint `3e9c87a3d88aed5cbd8a5ab06fe3b08ca99b734e`. PR is diverged (210 ahead / 278 behind; 18 changed paths); **do not merge it wholesale**. Immutable `hold/2026-11-02-trunk4` remains untouched.
+## DONE
+- Owner-reported physical Android Profile > Wanted missing Delete action reproduced in source. Commit `df0bff1027c06b2393f0cef09b9ed05bd4f35103` adds an owner-scoped, 44px minimum **Delete wanted post** button on each own profile card; preserves title/details/budget. It confirms before deleting, prevents duplicate clicks, scopes writes and readback to owner/post, checks account epoch and view, handles offline/uncertain responses, refreshes profile/count and open Wanted board. Public collector profiles remain unchanged.
+- Existing T4.1 marketplace response guard already staged through PR #49; do not re-extract. Other PR #10 paths remain held.
 
-## DONE — source candidate identified, NOT integrated/accepted
-- **READY FOR INTEGRATION REVIEW (1 vertical slice; 2 file hunks):** T4.1 live catalog fail-closed response validation. [Source `61244ea`](https://github.com/bam5693/Deckplay-hq/commit/61244ea18aa26f387b3ee0d333fed048aeff9caf) changes only the `loadListings()` data guard in `index.html`: null/malformed rows and missing seller IDs now show **Retry live listings** rather than false empty results or unverified seller cards. Valid empty `[]` remains genuinely empty. [Regression `59c6e81`](https://github.com/bam5693/Deckplay-hq/commit/59c6e81b5d8870e537655f9c55cead59ac759550) adds one local-only browser case in `tests/e2e/marketplace-load-recovery.spec.js`.
-- **Staging comparison:** Current staging `loadListings()` still uses `(data||[]).filter(...)`, so this specific guard is **NOT ALREADY STAGED**. Staging lacks branch-only `blockedCollectorsReadyFor`; omit that fixture assignment when extracting the test. Stage `index.html` has other newer changes: apply the exact guard hunk manually on latest staging, **not** a whole-file cherry-pick or PR merge.
-- **Existing evidence reused, not rerun:** before-fix false-empty/missing-seller repro; 6/6 actual-source V8 checks PASS; 5/5 inline-script syntax checks PASS. Browser regression added/syntax-checked, **not executed**. No new CI, Node, browser, staging or device test this checkpoint.
-- **ALREADY STAGED:** T4.3 stale-alert-to-seller fallback is a prior *staging candidate* (scoreboard evidence), **not** accepted T4.3. Do not reimplement.
+## IN PROGRESS — UX BLOCKED
+- Focused source review completed; **no automated tests or browser journeys executed this checkpoint**. Required local mobile/profile normal-delete, failure, account-switch, cross-account negative regression and independent light/dark review remain outstanding. Owner screenshot bytes were not independently inspected. Source commit is NOT staged, deployed or accepted.
+- One active T4 Wanted profile management slice. Integration lead must isolate this single `index.html` hunk rather than merge diverged PR #10.
 
-## IN PROGRESS — BLOCKED
-- **Integration queue:** 1 T4.1 extraction candidate READY for lead review; **16 other changed PR paths held** (not part of this slice; no staging parity/acceptance claimed). **All six T4.1–T4.6 acceptance items remain UX BLOCKED** until independent reviewer, protected staging/signed buyer journeys and relevant mobile light/dark evidence. Original owner screenshot bytes **not inspected**; atlas text read.
-- **Jayden:** buyer must see a retry, never a fake empty One Piece market or a seller-less blocked card. **Tanner:** seller's valid inventory should still appear; a malformed row currently fails the entire batch (availability tradeoff for privacy). Real phone, tap-target and independent review unverified.
-
-## NEXT — integration lead only
-Extract `61244ea` guard + `59c6e81` one regression onto freshest staging, remove branch-only fixture assignment, run the one focused browser journey and independently review mobile light/dark, then protected staging signed acceptance if warranted. Preserve PR #10 and hold checkpoint; no direct staging/production/DB writes from this lane. Do not add unrelated T4 commits while this slice awaits disposition.
+## NEXT
+- Add/run one narrow local fixture regression for normal/failure/account-switch/cross-account, check delete response shape against real staging schema without writes, and independently inspect Android-sized light/dark UX. Hand exact hunk and evidence to manual G via issue #48. Do not deploy, merge, or touch production.
