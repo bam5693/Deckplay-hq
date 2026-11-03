@@ -9,6 +9,24 @@ async function inbox(page){
   supabaseClient.from=table=>{let inserted;const data=table==='collector_messages'?[{id:'old',sender_id:other,recipient_id:currentUser.id,body:'Corner photos please',created_at:now,read_at:now}]:table==='profiles'?[{id:other,username:'collector'}]:[];const q={then:(a,b)=>Promise.resolve({data,error:null}).then(a,b)};for(const method of ['select','eq','in','order','limit','update'])q[method]=()=>q;q.insert=p=>{inserted=p;photoWrites.push(p);return q};q.single=async()=>({data:{id:inserted.id},error:null});q.maybeSingle=async()=>({data:null,error:null});return q};sendCollectorEmailForSource=async()=>{};await showInboxPage(other);
  });
 }
+test('private photo picker explains privacy and limits and reports rejected files',async({page})=>{
+ await inbox(page);
+ const guidance=page.locator('.chat-photo-tools small');
+ await expect(guidance).toContainText('Up to 3 photos');
+ await expect(guidance).toContainText('JPEG, PNG or WebP');
+ await expect(guidance).toContainText('15 MB max each');
+ await expect(guidance).toContainText('shared only with this collector');
+
+ await page.locator('[data-photo-input="library"]').setInputFiles({name:'wrong-format.gif',mimeType:'image/gif',buffer:Buffer.from('GIF89a')});
+ await expect(page.locator('.chat-send-status')).toContainText('Choose a JPEG, PNG or WebP photo under 15 MB');
+ await expect(page.locator('.chat-photo-drafts img')).toHaveCount(0);
+ expect(await page.evaluate(()=>photoWrites.length)).toBe(0);
+
+ await page.locator('[data-photo-input="library"]').setInputFiles({name:'too-large.jpg',mimeType:'image/jpeg',buffer:Buffer.alloc(15*1024*1024+1)});
+ await expect(page.locator('.chat-send-status')).toContainText('Choose a JPEG, PNG or WebP photo under 15 MB');
+ await expect(page.locator('.chat-photo-drafts img')).toHaveCount(0);
+ expect(await page.evaluate(()=>photoWrites.length)).toBe(0);
+});
 test('photo previews survive navigation, cap at three, and are cleared on account change',async({page})=>{
  await inbox(page);await page.locator('[data-photo-input="library"]').setInputFiles([photo,photo,photo]);await expect(page.locator('.chat-photo-drafts img')).toHaveCount(3);await expect(page.locator('#chatInput')).toHaveJSProperty('required',false);
  await page.evaluate(()=>loadInbox());await expect(page.locator('.chat-photo-drafts img')).toHaveCount(3);await page.locator('[data-photo-input="library"]').setInputFiles(photo);await expect(page.locator('.chat-send-status')).toContainText('up to three');await expect(page.locator('.chat-photo-drafts img')).toHaveCount(3);
