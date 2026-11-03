@@ -2092,7 +2092,13 @@ function applyDeckplayAuthSession(event,session){
  if(event!=="INITIAL_SESSION")++authSessionGeneration;
  // A late empty INITIAL_SESSION must not erase a newer, verified UI session.
  if(event==="INITIAL_SESSION"&&!session?.user&&currentUser?.id)return;
+ const previousWantedViewer=currentUser?.id||null;
  currentUser=session?.user||null;
+ if(previousWantedViewer!==(currentUser?.id||null)){
+  ++wantedLoadVersion;
+  wantedView="community";
+  document.getElementById("wantedGrid").textContent="Loading community wanted posts…";
+ }
  // Clear the previous account's saved state before asynchronous block-list checks.
  resetSavedListingsForAccount(currentUser?.id||null);
  syncInboxDraftUser();updateAccountUI();startMessageUpdates();startNotificationUpdates();
@@ -2219,7 +2225,7 @@ document.getElementById("wantedForm").addEventListener("submit",async e=>{
   const {error}=await (write.abortSignal?write.abortSignal(AbortSignal.timeout(20000)):write);
   if(!valid())return;
   if(error){status.textContent=error.message||"Could not publish. Try again.";return}
-  resetWantedPublisher();closeModal("wantedModal");toast("Wanted post published!");await loadWanted();
+  resetWantedPublisher();closeModal("wantedModal");toast("Wanted post published!");setWantedView("mine");
  }catch(error){if(valid())status.textContent=error.message||"Could not publish. Try again."}
  finally{if(valid()){wantedPublishBusy=false;button.disabled=false;form.removeAttribute("aria-busy")}}
 });
