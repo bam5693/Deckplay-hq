@@ -1,15 +1,16 @@
-# DeckPlay HQ — Trunk 4 checkpoint (2026-11-02, 17 CST)
+# DeckPlay HQ — Trunk 4 integration checkpoint (2026-11-02, 18 CST)
 
-**Lane:** T4.1–T4.6 on `dev/hourly-autonomous` only → draft PR #10. Source only; no deployment.
+**Lane:** `dev/hourly-autonomous` → draft PR #10. **WIP limit: ONE extraction, no new feature commits.** Latest reviewed staging HEAD `3fbe1b45af64482dfebc80be0df00ecd955d7317`; T4 HEAD before this checkpoint `3e9c87a3d88aed5cbd8a5ab06fe3b08ca99b734e`. PR is diverged (210 ahead / 278 behind; 18 changed paths); **do not merge it wholesale**. Immutable `hold/2026-11-02-trunk4` remains untouched.
 
-## DONE — T4.1 catalog recovery/privacy fix; NOT accepted
-- **[61244ea](https://github.com/bam5693/Deckplay-hq/commit/61244ea18aa26f387b3ee0d333fed048aeff9caf):** a null/malformed live marketplace listing response no longer masquerades as a genuine empty catalog. Rows missing seller IDs (which would bypass buyer blocks), titles, categories or valid prices now fail closed with the existing **Retry live listings** control. Valid empty lists and valid/blocked rows retain intended behavior.
-- **[59c6e81](https://github.com/bam5693/Deckplay-hq/commit/59c6e81b5d8870e537655f9c55cead59ac759550):** added a local-only browser regression for null response, missing seller and genuine empty. **Browser test added and syntax-checked, NOT executed.**
-- **Focused actual-source V8:** reproduced pre-fix false-empty and missing-seller exposure; after fix 6/6 cases PASS (null, missing seller, invalid price, valid empty, valid listing, blocked seller). All five inline JavaScript scripts parse. Native Node, Playwright, CI, staging and Android NOT run; historical PASS evidence reused.
+## DONE — source candidate identified, NOT integrated/accepted
+- **READY FOR INTEGRATION REVIEW (1 vertical slice; 2 file hunks):** T4.1 live catalog fail-closed response validation. [Source `61244ea`](https://github.com/bam5693/Deckplay-hq/commit/61244ea18aa26f387b3ee0d333fed048aeff9caf) changes only the `loadListings()` data guard in `index.html`: null/malformed rows and missing seller IDs now show **Retry live listings** rather than false empty results or unverified seller cards. Valid empty `[]` remains genuinely empty. [Regression `59c6e81`](https://github.com/bam5693/Deckplay-hq/commit/59c6e81b5d8870e537655f9c55cead59ac759550) adds one local-only browser case in `tests/e2e/marketplace-load-recovery.spec.js`.
+- **Staging comparison:** Current staging `loadListings()` still uses `(data||[]).filter(...)`, so this specific guard is **NOT ALREADY STAGED**. Staging lacks branch-only `blockedCollectorsReadyFor`; omit that fixture assignment when extracting the test. Stage `index.html` has other newer changes: apply the exact guard hunk manually on latest staging, **not** a whole-file cherry-pick or PR merge.
+- **Existing evidence reused, not rerun:** before-fix false-empty/missing-seller repro; 6/6 actual-source V8 checks PASS; 5/5 inline-script syntax checks PASS. Browser regression added/syntax-checked, **not executed**. No new CI, Node, browser, staging or device test this checkpoint.
+- **ALREADY STAGED:** T4.3 stale-alert-to-seller fallback is a prior *staging candidate* (scoreboard evidence), **not** accepted T4.3. Do not reimplement.
 
-## IN PROGRESS — UX BLOCKED
-- **Jayden (buyer):** a bad catalog response must offer retry, not imply no One Piece cards exist; blocked-seller cards must not leak. **Tanner (collector/seller):** a legitimate empty market must remain distinct from an outage; seller cards need verified seller IDs. No new form or redundant step.
-- Independent buyer/seller review, mobile light/dark, tap targets, desktop/browser journey, protected signed staging and physical Android unverified. Owner atlas **text** reviewed; original screenshot bytes **not inspected**. T4.1–T4.6 remain unaccepted. PR #10 conflicted; integration lead owns resolution.
+## IN PROGRESS — BLOCKED
+- **Integration queue:** 1 T4.1 extraction candidate READY for lead review; **16 other changed PR paths held** (not part of this slice; no staging parity/acceptance claimed). **All six T4.1–T4.6 acceptance items remain UX BLOCKED** until independent reviewer, protected staging/signed buyer journeys and relevant mobile light/dark evidence. Original owner screenshot bytes **not inspected**; atlas text read.
+- **Jayden:** buyer must see a retry, never a fake empty One Piece market or a seller-less blocked card. **Tanner:** seller's valid inventory should still appear; a malformed row currently fails the entire batch (availability tradeoff for privacy). Real phone, tap-target and independent review unverified.
 
-## NEXT
-- Investigate cross-account Saved isolation and T4.2 Wanted exact matching; choose a new reproducible defect, no repeated full suites. No staging/production/DB writes.
+## NEXT — integration lead only
+Extract `61244ea` guard + `59c6e81` one regression onto freshest staging, remove branch-only fixture assignment, run the one focused browser journey and independently review mobile light/dark, then protected staging signed acceptance if warranted. Preserve PR #10 and hold checkpoint; no direct staging/production/DB writes from this lane. Do not add unrelated T4 commits while this slice awaits disposition.
