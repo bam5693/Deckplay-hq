@@ -1,6 +1,9 @@
 const {test,expect}=require('@playwright/test');
 async function openFixture(page,item){
  await page.route('https://**/*',route=>route.abort());
+ // Supply real decodable fixture pixels for ordinary gallery navigation and zoom.
+ // Separate buyer-photo recovery specs deliberately simulate failed image loads.
+ await page.route('https://example.test/**',route=>route.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL/nwAAAABJRU5ErkJggg==','base64')}));
  await page.goto('/');
  await page.evaluate(value=>showDetails(value),item);
 }
