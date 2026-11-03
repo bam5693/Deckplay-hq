@@ -1,12 +1,11 @@
 # DeckPlay HQ — Trunk 4 checkpoint (2026-11-03)
 
 ## DONE
-- Owner-reported physical Android Profile > Wanted missing Delete action reproduced in source. Commit `df0bff1027c06b2393f0cef09b9ed05bd4f35103` adds an owner-scoped, 44px minimum **Delete wanted post** button on each own profile card; preserves title/details/budget. It confirms before deleting, prevents duplicate clicks, scopes writes and readback to owner/post, checks account epoch and view, handles offline/uncertain responses, refreshes profile/count and open Wanted board. Public collector profiles remain unchanged.
-- Existing T4.1 marketplace response guard already staged through PR #49; do not re-extract. Other PR #10 paths remain held.
+- Profile > Wanted Delete owner action introduced at `df0bff1027c06b2393f0cef09b9ed05bd4f35103`. Source review found an actual rendering blocker: the Wanted profile query omitted `user_id` while the new owner-only card filter required it. Fixed the query projection in `3bf134f7552014f4c3728ccdb15ad6791274a704`; owner cards can now pass the owner check and show the 44px Delete control. No public-profile destructive action added.
+- T4.1 marketplace response guard already staged via PR #49; do not re-extract. Other PR #10 paths remain held.
 
 ## IN PROGRESS — UX BLOCKED
-- Focused source review completed; **no automated tests or browser journeys executed this checkpoint**. Required local mobile/profile normal-delete, failure, account-switch, cross-account negative regression and independent light/dark review remain outstanding. Owner screenshot bytes were not independently inspected. Source commit is NOT staged, deployed or accepted.
-- One active T4 Wanted profile management slice. Integration lead must isolate this single `index.html` hunk rather than merge diverged PR #10.
+- One active Wanted profile deletion slice on PR #10. Source inspection and exact one-line projection repair performed; **no automated tests or browser journeys executed**. Physical Android owner screenshot bytes were not inspected. Not deployed, staged or accepted.
 
 ## NEXT
-- Add/run one narrow local fixture regression for normal/failure/account-switch/cross-account, check delete response shape against real staging schema without writes, and independently inspect Android-sized light/dark UX. Hand exact hunk and evidence to manual G via issue #48. Do not deploy, merge, or touch production.
+- Focused local mobile/profile regression: render own card; confirm delete success and failure, uncertain response/readback, account switch and other-account denial. Inspect Android-sized light/dark screenshots independently. Hand only relevant `index.html` hunks (profile Wanted query, card and handler) to manual G via issue #48; never merge the conflicted PR wholesale.
