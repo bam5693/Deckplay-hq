@@ -1,8 +1,13 @@
 const {test,expect}=require('@playwright/test');
+const {readFileSync}=require('node:fs');
+const {join}=require('node:path');
+const localPage=readFileSync(join(__dirname,'../../index.html'),'utf8');
 async function openFixture(page,item){
  // Keep existing navigation checks independent of remote image servers.
  // A separate test below deliberately aborts one photo to verify recovery.
- await page.route('https://**/*',route=>route.request().resourceType()==='image'
+ await page.route('https://**/*',route=>route.request().isNavigationRequest()
+  ?route.fulfill({status:200,contentType:'text/html',body:localPage})
+  :route.request().resourceType()==='image'
   ?route.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL/nwAAAABJRU5ErkJggg==','base64')})
   :route.abort());
  await page.goto('/');
