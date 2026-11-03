@@ -167,3 +167,9 @@ test('wanted board tab controls are accessible and community is the default on o
   assert.match(html,/if\(open\)\{wantedView="community";loadWanted\(\)\}/);
   assert.match(html,/\.wanted-view-tabs button\{[^}]*min-height:48px/);
 });
+
+test('posting a wanted item opens My Wanted and account switches reset to Community', () => {
+  assert.match(html,/toast\("Wanted post published!"\);setWantedView\("mine"\)/);
+  assert.match(html,/previousWantedViewer!==\(currentUser\?\.id\|\|null\)/);
+  assert.match(html,/\+\+wantedLoadVersion;\s*wantedView="community"/);
+});
