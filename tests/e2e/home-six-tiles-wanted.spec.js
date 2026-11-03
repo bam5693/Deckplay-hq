@@ -144,7 +144,8 @@ test('own collector profile Wanted tab includes owner-scoped Delete and refreshe
  await root.locator('[data-own-wanted-delete="own-1"]').click();
  await expect(root).toContainText('No wanted posts yet');
  expect(await page.evaluate(()=>wantedDeletes)).toEqual([{id:'own-1',user_id:'buyer'}]);
- await page.locator('#homeWantedBoard').evaluate(button=>button.click());
+ await page.evaluate(()=>showHomePage());
+ await page.locator('#homeWantedBoard').click();
  await page.locator('#wantedMineTab').click();
  await expect(page.locator('#wantedGrid')).toContainText('You have no wanted posts yet');
 });
