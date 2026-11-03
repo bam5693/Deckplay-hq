@@ -1,0 +1,27 @@
+name: Focused blocked-profile browser acceptance
+on:
+  pull_request:
+    paths:
+      - 'tests/e2e/integration-blocked-profile.spec.js'
+      - 'playwright.local.config.js'
+      - 'index.html'
+      - '.github/workflows/focused-blocked-profile.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: blocked-profile-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  privacy-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npx playwright install chromium --only-shell
+      - name: Verify blocked/unblocked collector UI (mobile and desktop emulation)
+        run: npx playwright test --config=playwright.local.config.js tests/e2e/integration-blocked-profile.spec.js
