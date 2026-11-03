@@ -77,7 +77,7 @@ test('Profile Wanted: owner can delete and the card/count refresh; public profil
   toggleWanted(false);
   currentUser={id:'wanted-owner-a'};listingAccountVersion++;syncInboxDraftUser();
   window.profileWantedRows=[{id:'profile-wanted',user_id:'wanted-owner-a',title:'Luffy',details:'St01 luffy',game:'one_piece',budget:100}];
-  window.profileWantedDeletes=[];window.confirm=()=>true;
+  window.profileWantedDeletes=[];window.profileWantedDeleteError=null;window.confirm=()=>true;
   const originalFrom=supabaseClient.from.bind(supabaseClient);
   supabaseClient.from=table=>{
    if(table==='profiles')return {select:()=>({eq:()=>({maybeSingle:async()=>({data:{username:'fixture-owner'},error:null})})})};
@@ -89,6 +89,7 @@ test('Profile Wanted: owner can delete and the card/count refresh; public profil
      then:resolve=>Promise.resolve((()=>{
       if(!q.deleting)return {data:[],error:null};
       profileWantedDeletes.push(q.filters.slice());
+      if(profileWantedDeleteError)return {data:null,error:{message:profileWantedDeleteError}};
       const match=profileWantedRows.find(row=>q.filters.every(([k,v])=>String(row[k])===String(v)));
       if(match)profileWantedRows=profileWantedRows.filter(row=>row!==match);
       return {data:match?[{id:match.id}]:[],error:null};
@@ -104,8 +105,15 @@ test('Profile Wanted: owner can delete and the card/count refresh; public profil
  await expect(button).toHaveCSS('min-height','44px');
  await expect(page.locator('#profilePageContent')).toContainText('St01 luffy');
  await expect(page.locator('#profilePageContent')).toContainText('Budget: $100.00');
+ await page.evaluate(()=>{profileWantedDeleteError='Permission denied'});
+ await button.click();
+ await expect(button).toBeEnabled();
+ await expect(button).toBeVisible();
+ await expect(page.locator('#profilePageContent')).toContainText('St01 luffy');
+ expect(await page.evaluate(()=>profileWantedRows.length)).toBe(1);
+ await page.evaluate(()=>{profileWantedDeleteError=null});
  await button.click();
  await expect(page.locator('[data-profile-delete-wanted]')).toHaveCount(0);
  await expect(page.locator('#pageWantedCount')).toHaveText('0 wanted posts');
- expect(await page.evaluate(()=>profileWantedDeletes)).toEqual([[['id','profile-wanted'],['user_id','wanted-owner-a']]]);
+ expect(await page.evaluate(()=>profileWantedDeletes)).toEqual([[['id','profile-wanted'],['user_id','wanted-owner-a']],[['id','profile-wanted'],['user_id','wanted-owner-a']]]);
 });
