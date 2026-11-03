@@ -17,7 +17,7 @@ for(const scenario of scenarios){
   if(scenario.visible)await expect(page.locator('#'+scenario.visible)).toBeVisible();
   expect(await page.locator('#gamePlatformFields').isVisible()).toBe(scenario.category==='video_games');
   expect(await page.locator('#consoleFields').isVisible()).toBe(scenario.category==='consoles');
-  expect(await page.locator('#cardConditionWrap').isVisible()).toBe(scenario.category==='trading_cards');
+  expect(await page.locator('#cardConditionWrap').isVisible()).toBe(scenario.category==='trading_cards'&&scenario.type!=='sealed');
   expect(await page.locator('#collectibleSubcategoryWrap').isVisible()).toBe(scenario.category==='collectibles');
  });
 }
