@@ -1434,3 +1434,55 @@ test('T8: failed private replies can retry in place without losing ticket or dra
  await expect(page.locator('#supportReplies')).toContainText('No replies yet.');
  await expect(page.locator('#supportReplyBody')).toHaveValue('My unsent reply is important');
 });
+
+test('T8.6 private beta access and issue follow-up set honest expectations for guests',async({page})=>{
+ await boot(page);
+ await page.getByRole('button',{name:'Help & support'}).last().click();
+ const access=page.locator('#supportBetaAccessGuide');
+ await expect(access).toBeVisible();
+ await access.locator('summary').click();
+ await expect(access).toContainText('does not guarantee an invitation or a launch date');
+ await expect(access).toContainText('Do not send passwords');
+ const followup=page.locator('#supportBetaIssueGuide');
+ await followup.locator('summary').click();
+ await expect(followup).toContainText('My tickets');
+ await expect(followup).toContainText('not an automatic fix or a promise of a response time');
+ await expect(followup).toContainText('Report action');
+ await expect(page.locator('#supportSignIn')).toBeVisible();
+ await expect(page.locator('#supportPrivate')).toBeHidden();
+});
+
+test('T8.6 ticket next-step guidance explains whose action is needed without promises',async({page})=>{
+ await boot(page);await signIn(page,'buyer');
+ await page.getByRole('button',{name:'Help & support'}).last().click();
+ await page.locator('#supportSubject').fill('Synthetic beta navigation issue');
+ await page.locator('#supportDescription').fill('A test report about finding the marketplace.');
+ await page.getByRole('button',{name:'Create private ticket'}).click();
+ await expect(page.locator('#supportTicketNextStep')).toContainText('no response time is guaranteed');
+ await page.evaluate(()=>{window.__db.tickets[0].status='waiting_on_staff'});
+ await page.locator('#supportRefresh').click();
+ await page.locator('#supportTicketList button').first().click();
+ await expect(page.locator('#supportTicketNextStep')).toContainText('waiting on support');
+ await page.evaluate(()=>{window.__db.tickets[0].status='waiting_on_user'});
+ await page.locator('#supportRefresh').click();
+ await page.locator('#supportTicketList button').first().click();
+ await expect(page.locator('#supportTicketNextStep')).toContainText('Support is waiting for your response');
+ await page.evaluate(()=>{window.__db.tickets[0].status='resolved'});
+ await page.locator('#supportRefresh').click();
+ await page.locator('#supportTicketList button').first().click();
+ await expect(page.locator('#supportTicketNextStep')).toContainText('marked resolved');
+ await expect(page.locator('#supportReplyForm')).toBeHidden();
+});
+
+test('T8.6 release-controlled beta status is honest and does not collect invitations',async({page})=>{
+ await boot(page);
+ await page.getByRole('button',{name:'Help & support'}).last().click();
+ const notice=page.locator('#supportBetaStatusNotice');
+ await expect(notice).toBeVisible();
+ await expect(page.locator('#supportBetaStatusHeading')).toHaveText('Invitations not yet announced');
+ await expect(page.locator('#supportBetaStatusDetail')).toContainText('no public invitation request form');
+ await expect(notice).toContainText('not by support tickets');
+ await expect(notice.locator('form,input,textarea')).toHaveCount(0);
+ await expect(page.locator('#supportPrivate')).toBeHidden();
+});
+
