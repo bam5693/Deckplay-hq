@@ -1,1 +1,3 @@
-T5 post-deploy exact asset parity for isolated private staging, run 41248114335, build afca7aca. No production operation.
+2026-11-03 exact-asset parity verification after isolated private staging deployment [41714335872].
+Staging source: 67737a88400d22658316ce6c89c25a9629aa74a4. Contains privacy PR #61 and Wanted Board PR #62.
+Check every served asset against built staging branch; verify unauthenticated HTTP Basic 401. Read-only checks only. Production/main unchanged.
