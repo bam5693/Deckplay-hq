@@ -127,3 +127,38 @@ test('Tanner: sports card buyer details expose seller-provided six exact identit
  for(const value of ['2025 Prizm','100','Silver','Retail','English','Common'])assert.ok(latest.includes(value));
  for(const stale of ['1983-84 O-Pee-Chee','Canadian printing','Blue back','Short print'])assert.ok(!latest.includes(stale));
 });
+
+test('Jayden: metadata-only edit preserves a legacy complete decklist in buyer search and detail',()=>{
+ const old='[Complete Deck]\nDeck: Red Leader\nCards: 3\n\nFull decklist:\n2x Test Card A\n1x Test Card B\n\n[Card Condition]\nNear Mint';
+ const description=old+'\n\n[Listing classification]\nSet: Current Release\n[End classification]\n\nSeller packed all cards';
+ const readable=runInNewContext('('+source.match(/^function readableListingDescription\(value\)\{[^\n]+\}$/m)[0]+')',{marketplaceCurrentSearchDescription:currentSearch});
+ for(const value of [currentSearch(description),readable(description)]){
+  assert.match(value,/2x Test Card A/);
+  assert.match(value,/1x Test Card B/);
+  assert.match(value,/Seller packed all cards/);
+  assert.match(value,/Current Release/);
+ }
+ const displayed=readable(description);
+ assert.match(displayed,/Complete deck/);
+ assert.doesNotMatch(displayed,/\[Complete Deck\]/);
+ assert.ok(source.includes('escapeHtml(readableListingDescription(item.description||"No description provided."))'),'real buyer details render this path');
+});
+
+test('Jayden: an explicit newer full decklist replaces superseded cards in buyer readback',()=>{
+ const old='[Complete Deck]\nDeck: Red Leader\nCards: 2\n\nFull decklist:\n2x Old Card\n\n[Card Condition]\nNear Mint';
+ const description=old+'\n\n[Listing classification]\nDeck: Blue Leader\nCards: 2\nFull decklist:\n2x New Card\n[End classification]\n\nSleeved by seller';
+ const readable=runInNewContext('('+source.match(/^function readableListingDescription\(value\)\{[^\n]+\}$/m)[0]+')',{marketplaceCurrentSearchDescription:currentSearch});
+ for(const value of [currentSearch(description),readable(description)]){
+  assert.match(value,/2x New Card/);
+  assert.doesNotMatch(value,/2x Old Card/);
+  assert.match(value,/Sleeved by seller/);
+ }
+ // An intentional type change is not a metadata-only edit: old deck contents must disappear.
+ for(const type of ['Single item / card','Card lot / collection','Sealed box / packs / product']){
+  const converted=old+'\n\n[Listing classification]\nListing type: '+type+'\nSet: Current Release\n[End classification]';
+  for(const value of [currentSearch(converted),readable(converted)]){
+   assert.doesNotMatch(value,/2x Old Card/);
+   assert.match(value,/Current Release/);
+  }
+ }
+});
