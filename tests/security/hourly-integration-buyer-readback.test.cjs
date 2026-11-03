@@ -114,6 +114,20 @@ test('Tanner: combined PR25 and PR30 sports brands survive seller selection and 
  assert.ok(options.includes('<option value="Other / Unknown">Other / Unknown</option>'),'unlisted brand fallback stays');
 });
 
+
+test('Tanner: sports card buyer details expose seller-provided six exact identity fields',()=>{
+ const description='Seller note: collector packed.\n[Listing classification]\nSport: Hockey\nSports brand: O-Pee-Chee\nSet: 1983-84 O-Pee-Chee\nCard number: 29\nVariant: Blue back\nEdition / printing: Canadian printing\nLanguage: French\nRarity: Short print\n[End classification]';
+ const rendered=specifics({rawCategory:'trading_cards',game:'sports_cards',description});
+ for(const [name,value] of [['Set','1983-84 O-Pee-Chee'],['Card number','29'],['Variant','Blue back'],['Edition / printing','Canadian printing'],['Language','French'],['Rarity','Short print']]){
+  assert.ok(rendered.includes(name+':</dt>'),name+' label');
+  assert.ok(rendered.includes(value),value+' seller disclosure');
+ }
+ const corrected=description+'\n[Listing classification]\nSport: Football\nSports brand: Panini\nSet: 2025 Prizm\nCard number: 100\nVariant: Silver\nEdition / printing: Retail\nLanguage: English\nRarity: Common\n[End classification]';
+ const latest=specifics({rawCategory:'trading_cards',game:'sports_cards',description:corrected});
+ for(const value of ['2025 Prizm','100','Silver','Retail','English','Common'])assert.ok(latest.includes(value));
+ for(const stale of ['1983-84 O-Pee-Chee','Canadian printing','Blue back','Short print'])assert.ok(!latest.includes(stale));
+});
+
 test('Jayden: metadata-only edit preserves a legacy complete decklist in buyer search and detail',()=>{
  const old='[Complete Deck]\nDeck: Red Leader\nCards: 3\n\nFull decklist:\n2x Test Card A\n1x Test Card B\n\n[Card Condition]\nNear Mint';
  const description=old+'\n\n[Listing classification]\nSet: Current Release\n[End classification]\n\nSeller packed all cards';

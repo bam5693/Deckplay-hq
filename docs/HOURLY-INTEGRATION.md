@@ -1,15 +1,15 @@
-# DeckPlay HQ — acceptance-first integration checkpoint
-2026-11-02 17:32 CST · **T1.4 CANDIDATE / UX BLOCKED** · draft PR #45 → `test/staging-reporting`.
+# DeckPlay HQ — hourly integration checkpoint
+2026-11-02 16:15 CST · **UX BLOCKED** · `dev/hourly-integration` → draft [PR #39](https://github.com/bam5693/Deckplay-hq/pull/39) → `test/staging-reporting`.
 
 ## DONE
-- Reconciled current staging `652157009d1d9a5458c4949f846e9583926a00e1` against merged PR #39 and seller decklist safety correction PR #40: `listing-editor-classification.js` and its 7-case regression are **byte-identical** on staging and the old integration branch. No re-merge needed. T1.1/T1.2 remain accepted.
-- Independent Jayden buyer review reproduced a **real source defect**: metadata-only seller edits removed a previously published decklist from buyer search/details, despite seller-side PR #40 preserving it. Reused isolated source repair `47dbd7d23bd8123fd21de2bf705aa0bc28663ff6` (preserve legacy list unless latest classification explicitly replaces it).
-- `56f929d6597e77450689fd3b79689a32004e9c60` renders preserved `[Complete Deck]` as readable **Complete deck** on buyer details. `74ff3259b1bd4890ad721e3cfefad7267f8a3b23` and `dfd6cc3837fe76ef3a92bfb295255d763aba9b30` lock preservation/replacement and display in the existing buyer regression.
-- **Executed:** actual-source V8 reproduction before fix (decklist missing); V8 after-fix checks (old cards retained on metadata-only edit; explicit new list replaces old; seller notes retained; heading readable; buyer details wiring); test file syntax parsed. **Native Node confirmed:** [PR #45 automatic preflight 41546038675](https://github.com/bam5693/Deckplay-hq/actions/runs/41546038675) passed 161/161 security tests (0 failed), including new buyer cases #36/#37; browser job skipped because PR remains draft.
+- **Seller edit classification cleanup** integrated from current T1 source, without writing `dev/hourly-trunk1`: [code 7f1b9c8](https://github.com/bam5693/Deckplay-hq/commit/7f1b9c8cd219160e9888d07e13c718553c2dd3ae). Reopening repeatedly edited listings no longer exposes stale generated classification in seller prose; editing notes keeps only the newest public classification and quantity disclosure, while preserving intentional seller notes.
+- **Regression** [6fc0b73](https://github.com/bam5693/Deckplay-hq/commit/6fc0b73ff5af9c387d3d84fb57d4e750a483f57b): `tests/security/hourly-integration-metadata-cleanup.test.cjs`. Five actual-helper V8 source scenarios PASS, full classification script syntax PASS; old one-block strip reproduced leaked stale classification. **Native Node / browser NOT run**.
+- Existing PR #39 mobile Sell, hardware, sports/TCG, sealed and OPC work retained. Trunk 9 research and PR #37 untouched. Staging head `35895d32591903e3bc35717f86ce362847aecd13`; T1 `c1b0cc5a9e61d61fe1c2792b2427da3b60b5189a`, T4 `ab6f3080cbc5dba5b1ebbb3bf0731cb6eea7ae2c`, T8 `b6561bea72ecb53d2c902c07d07111a540ee16fa`. Preflight Actions 0/0; after source commits 18 running / 9 queued (unrelated CI fanout; no shared staging action requested).
 
 ## IN PROGRESS / BLOCKERS
-- Draft [PR #45](https://github.com/bam5693/Deckplay-hq/pull/45) is review only. T1.4 remains **[ ]**: current private deployed asset parity, authenticated seller edit → distinct buyer readback, mobile light/dark, keyboard/Cancel/reentry, account isolation, independent visual reviewer and physical Android not observed. Persona critique is source-based, not independent humans.
-- PR #43 separately proposes T1.3 signed staging acceptance; do not duplicate it or change credential-bearing workflows. T1/T4/T8 worker branches untouched. PR #37 and Trunk 9 research preserved.
+- **UX BLOCKED:** Tanner seller critique: repeated edits must not display conflicting set/sports data or discard deliberate prose. Jayden buyer critique: latest set/printing must win; buyer readback still unverified. These are source-based persona reviews, **not independent humans/bots**.
+- Still required: focused native Node execution, independent mobile light/dark + keyboard/Cancel/reentry, actual authenticated seller edit→buyer readback, empty/offline/timeout/account isolation, served staging parity, separate reviewer and physical Android.
+- PR #39 stays draft for manual G; no merges, staging/production deployment, shared DB/Auth/secret/Cloudflare changes, worker writes, invites or spending.
 
 ## NEXT
-Automatic security preflight passed at exact code head; **do not request broad reruns**. Manual G should review the two buyer decklist scenarios and coordinate protected staging deploy/parity + one authorized signed seller→buyer readback before marking T1.4 accepted. No worker merge/deploy.
+Run `node --test tests/security/hourly-integration-metadata-cleanup.test.cjs` on an exact PR #39 checkout, then independently inspect mobile seller edit→buyer latest-classification readback before manual staging integration.
