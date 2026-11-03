@@ -3833,7 +3833,7 @@ async function showCollectorPage(tab="listings"){
     [profileResult,listingsResult,wantedResult]=await Promise.all([
      boundedProfileRead(profileRequest),
      boundedProfileRead(supabaseClient.from("listings").select("id,title,price,status,category,image_urls,created_at").eq("seller_id",userId).order("created_at",{ascending:false}),10000),
-     boundedProfileRead(supabaseClient.from("wanted_posts").select("id,title,details,game,budget,created_at").eq("user_id",userId).order("created_at",{ascending:false}),8000)
+     boundedProfileRead(supabaseClient.from("wanted_posts").select("id,user_id,title,details,game,budget,created_at").eq("user_id",userId).order("created_at",{ascending:false}),8000)
     ]);
    }
   }catch(error){
