@@ -1,12 +1,12 @@
 # DeckPlay HQ — Trunk 4 checkpoint (2026-11-03)
 
 ## DONE
-- Profile > Wanted owner Delete action: `df0bff1027c06b2393f0cef09b9ed05bd4f35103`; missing `user_id` projection fixed `3bf134f7552014f4c3728ccdb15ad6791274a704`.
-- Actual failure-state defect repaired `009a6ff7de6c6421ccd787282f066e326c02b64c`: explicit 403/rejected or offline preflight deletes now remain retryable, while timeouts/5xx and unverified zero-row deletes require server-status reconciliation before another write. Five focused extracted predicate cases executed in JS: 403, offline, timeout, 503, zero-row uncertainty PASS. No Node/Playwright/CI or signed staging run.
-- T4.1 marketplace response guard already staged via PR #49; do not re-extract. Other PR #10 paths held.
+- Profile > Wanted owner Delete: source `df0bff1027c06b2393f0cef09b9ed05bd4f35103`; owner `user_id` projection `3bf134f7552014f4c3728ccdb15ad6791274a704`; definite rejection vs uncertain timeout repair `009a6ff7de6c6421ccd787282f066e326c02b64c`.
+- Focused profile regression `cecae7a22c5f640bae87b1937de0f222dede60fd`; added rejected-delete retains card + retry scenario `3aa1976dd969629f74bd2df2e94365c6725300ab`. JS parse PASS in this run; **Playwright not executed**. Previous five extracted error-predicate checks passed; not full journey.
+- T4.1 response-integrity fix already staged via PR #49; do not duplicate.
 
-- Added focused local Profile > Wanted owner-delete/count regression `cecae7a22c5f640bae87b1937de0f222dede60fd` (source JS syntax parsed only; Playwright **not run**).\n\n## IN PROGRESS — UX BLOCKED
-- ONE Wanted profile deletion slice on PR #10; not deployed, staged or accepted. Owner screenshot image bytes not inspected. Full profile journey, real Android light/dark and independent review outstanding.
+## IN PROGRESS — UX BLOCKED
+- ONE Wanted Profile deletion slice on draft PR #10. 0 new integration-ready, 1 blocked; 16 other paths held. Missing executed profile browser evidence, public-profile/no-cross-account assertion, account-switch profile case, and independent mobile light/dark UX. Original owner screenshot bytes not inspected. No staging or production changes.
 
 ## NEXT
-- Execute focused Profile Wanted browser regression; extend only for failed/uncertain delete, account switch and cross-account denial if still uncovered; independently inspect Android-sized light/dark captures. Manual G extracts only relevant `index.html` hunks from `df0bff1`, `3bf134f`, `009a6ff` via issue #48, not conflicted PR #10 wholesale. No staging writes by hourly worker.
+- Execute only focused `tests/e2e/wanted-delete-recovery.spec.js` locally; correct any demonstrated failure, add public-profile/account-switch profile assertions if needed. Integration lead extracts only relevant `index.html` hunks from `df0bff1`, `3bf134f`, `009a6ff` plus verified focused regression through issue #48. Do not merge conflicted PR #10 wholesale.
