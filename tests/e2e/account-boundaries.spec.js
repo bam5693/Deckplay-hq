@@ -182,7 +182,8 @@ test('a successful older report preserves newer edits and does not close another
  await expect(page.locator('#reportDetails')).toHaveValue('Different collector evidence');
 });
 
-test('account menu exposes its state and restores keyboard focus on dismissal',async({page})=>{
+test('account menu exposes its state and restores keyboard focus on dismissal',async({page},testInfo)=>{
+ test.skip(testInfo.project.name==='local-mobile','The account disclosure is replaced by the mobile dock on narrow screens.');
  const account=page.locator('#accountButton'),menu=page.locator('#accountMenu');
  await page.evaluate(()=>{currentUser={id:'fixture-account-menu'};document.getElementById('accountMenu').hidden=true;document.getElementById('accountButton').setAttribute('aria-expanded','false')});
  await expect(account).toHaveAttribute('aria-controls','accountMenu');
