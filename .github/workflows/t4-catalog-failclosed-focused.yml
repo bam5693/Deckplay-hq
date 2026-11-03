@@ -1,4 +1,5 @@
 name: T4 catalog fail-closed focused verification
+# One isolated buyer recovery regression, no staging credentials or production writes.
 on:
   push:
     branches: [integration/t4-catalog-failclosed-20261102]
