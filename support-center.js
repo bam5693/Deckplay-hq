@@ -58,6 +58,7 @@
         </section>
       </section>
       <div id="supportFeedbackQueueNotice" hidden role="status" style="padding:10px;margin:8px 0;border:1px solid #819c9640;border-radius:10px"><span id="supportFeedbackQueueLabel"></span> <button type="button" class="ghost" id="supportFeedbackQueueClear">Show all staff tickets</button></div>
+      <div id="supportStaffSortWrap" hidden style="gap:8px;align-items:center;flex-wrap:wrap;margin:8px 0"><label for="supportStaffSort">Staff queue order</label><select id="supportStaffSort" aria-label="Sort staff support queue"><option value="newest">Latest activity first</option><option value="oldest">Longest waiting first</option></select></div>
       <p id="supportListStatus" class="status" role="status" aria-live="polite"></p>
       <div id="supportTicketList"></div>
       <button type="button" class="ghost" id="supportLoadMore" hidden>Load older tickets</button>
@@ -71,14 +72,14 @@
         <button type="button" class="ghost" id="supportRepliesLoadMore" hidden>Load earlier replies</button>
         <form id="supportReplyForm">
           <label for="supportReplyBody">Reply privately</label>
-          <textarea id="supportReplyBody" minlength="2" maxlength="3000" rows="3" required></textarea>
+          <textarea id="supportReplyBody" minlength="2" maxlength="3000" rows="3" aria-describedby="supportReplyCount" required></textarea><p id="supportReplyCount" class="muted" aria-live="off">0 / 3000 characters</p>
           <p id="supportReplyStatus" class="status" role="status"></p>
           <button class="primary" type="submit">Send reply</button>
         </form>
         <div id="supportStaffControls" hidden>
           <label for="supportStatusSelect">Staff: update status</label>
           <select id="supportStatusSelect"><option value="open">Open</option><option value="waiting_on_staff">Waiting on support</option><option value="waiting_on_user">Waiting on collector</option><option value="resolved">Resolved</option></select>
-          <button class="ghost" type="button" id="supportSetStatus">Save status</button>
+          <p id="supportStaffStatusHint" class="muted" aria-live="polite"></p><button class="ghost" type="button" id="supportSetStatus">Save status</button>
         </div>
       </section>
       <form id="supportNewForm" style="border-top:1px solid #cbd6e5;margin-top:18px;padding-top:12px">
@@ -145,7 +146,7 @@
   const date = value => new Date(value).toLocaleString();
   const labels = {open:"Open",waiting_on_staff:"Waiting on support",waiting_on_user:"Waiting on collector",resolved:"Resolved"};
   const nextSteps = {open:"Your ticket has been recorded. Check My tickets for updates; no response time is guaranteed.",waiting_on_staff:"Your ticket is waiting on support. You can check this page for replies.",waiting_on_user:"Support is waiting for your response. Read the replies below and respond if more information is needed.",resolved:"This ticket is marked resolved. If the problem continues, open a new support ticket."};
-  let userId = null, generation = 0, isStaff = false, staffView = false, staffSafetyOnly = false, ticketFilter = "all", ticketCategory = "all", feedbackQueueSubject = null, selected = null, tickets = [], ticketOffset = 0, ticketListRequest = 0, loadingTickets = false, moreTickets = false, replyOffset = 0, moreReplies = false, loadingReplies = false, replyRequest = 0, returnToFeedback = false, returnTopic = "feedback", feedbackMode = false, tradeConcernMode = false, listingReportId = null, pendingReportId = null, viewGeneration = 0, createRequest = 0, replySubmitRequest = 0, statusSubmitRequest = 0;
+  let userId = null, generation = 0, isStaff = false, staffView = false, staffSafetyOnly = false, staffSort = "newest", ticketFilter = "all", ticketCategory = "all", feedbackQueueSubject = null, selected = null, tickets = [], ticketOffset = 0, ticketListRequest = 0, loadingTickets = false, moreTickets = false, replyOffset = 0, moreReplies = false, loadingReplies = false, replyRequest = 0, returnToFeedback = false, returnTopic = "feedback", feedbackMode = false, tradeConcernMode = false, listingReportId = null, pendingReportId = null, viewGeneration = 0, createRequest = 0, replySubmitRequest = 0, statusSubmitRequest = 0;
   // Drafts are tab-memory only, keyed by ticket and purged on account/view reset.
   const replyDrafts = new Map();
   // Unsaved beta feedback stays only in this tab and only for the same account.
@@ -295,7 +296,8 @@
     el("supportSetStatus").disabled = false;
     ++ticketListRequest; loadingTickets = false; moreTickets = false; ticketOffset = 0;
     el("supportLoadMore").hidden = true; el("supportLoadMore").disabled = false;
-    selected = null; tickets = []; replyDrafts.clear(); isStaff = false; staffView = false; staffSafetyOnly = false; ticketFilter = "all"; ticketCategory = "all";
+    selected = null; tickets = []; replyDrafts.clear(); isStaff = false; staffView = false; staffSafetyOnly = false; staffSort = "newest"; ticketFilter = "all"; ticketCategory = "all";
+    el("supportStaffSort").value = "newest";el("supportStaffSortWrap").hidden = true;
     el("supportTicketCategory").value = "all"; el("supportTicketCategory").disabled = false;
     feedbackQueueSubject=null;el("supportFeedbackQueueNotice").hidden=true;el("supportFeedbackQueueLabel").textContent="";
     modal.querySelectorAll("[data-support-filter]").forEach(button => button.setAttribute("aria-pressed", String(button.dataset.supportFilter === ticketFilter)));
@@ -305,6 +307,8 @@
     el("supportTicketBody").textContent = "";
     el("supportTicketState").textContent = "";
     el("supportTicketNextStep").textContent = "";
+    el("supportStaffStatusHint").textContent = "";
+    el("supportStatusSelect").value = "open";
     ++replyRequest; replyOffset = 0; moreReplies = false; loadingReplies = false;
     el("supportReplies").replaceChildren();
     el("supportRepliesLoadMore").hidden = true;
@@ -322,6 +326,7 @@
     for(const id of ["supportFeedbackEmptyCount","supportFeedbackDiscoveryCount","supportFeedbackContactCount"])el(id).textContent="—";
     status("supportFeedbackOverviewStatus","");
     el("supportReplyBody").value = "";
+    updateReplyCount();
     ["supportListStatus","supportReplyStatus","supportCreateStatus"].forEach(id=>status(id,""));
   }
   const menu = el("accountMenu");
@@ -549,6 +554,7 @@
     const offset = append ? ticketOffset : 0;
     const loadMore = el("supportLoadMore");
     loadingTickets = true;
+    el("supportStaffSortWrap").hidden = !(staffView && isStaff);
     loadMore.disabled = true;
     // Keep the last successful page visible while Refresh is in flight.
     // A transient network failure must not erase readable ticket history.
@@ -556,7 +562,7 @@
     try {
       let query = supabaseClient.from("support_tickets")
         .select("id,owner_id,category,subject,body,status,created_at,updated_at")
-        .order("updated_at",{ascending:false}).order("id",{ascending:false})
+        .order("updated_at",{ascending:staffView && isStaff && staffSort === "oldest"}).order("id",{ascending:staffView && isStaff && staffSort === "oldest"})
         .range(offset, offset + 40);
       if (!staffView) query = query.eq("owner_id",u);
       if (staffView && isStaff && staffSafetyOnly) query = query.eq("category","safety");
@@ -612,6 +618,9 @@
       }
     }
   }
+  const staffStatusDescriptions={open:"New or active case. Support has not marked who should respond next.",waiting_on_staff:"Support needs to review or reply next.",waiting_on_user:"Collector needs to reply or provide more information.",resolved:"Case is closed. The collector can open a new ticket if needed."};
+  const updateStaffStatusHint=()=>{el("supportStaffStatusHint").textContent=staffStatusDescriptions[el("supportStatusSelect").value]||"";};
+  el("supportStatusSelect").addEventListener("change",updateStaffStatusHint);
   el("supportLoadMore").addEventListener("click", () => { void loadTickets(true); });
   async function showTicket(id){
     const ticket=tickets.find(t=>t.id===id);
@@ -626,6 +635,7 @@
     }
     selected=id;
     el("supportReplyBody").value=replyDrafts.get(id)||"";
+    updateReplyCount();
     const v=++generation,u=userId;
     el("supportTicketDetail").hidden=false;
     el("supportTicketTitle").textContent=ticket.subject;
@@ -635,6 +645,7 @@
     el("supportReplyForm").hidden=ticket.status==="resolved";
     el("supportStaffControls").hidden=!isStaff;
     el("supportStatusSelect").value=ticket.status;
+    updateStaffStatusHint();
     ++replyRequest; replyOffset = 0; moreReplies = false; loadingReplies = false;
     el("supportRepliesLoadMore").hidden = true;
     el("supportRepliesLoadMore").disabled = false;
@@ -755,7 +766,13 @@
   function resetTicketCategory(next="all",locked=false){
     ticketCategory=next;el("supportTicketCategory").value=next;el("supportTicketCategory").disabled=locked;
   }
-  el("supportMine").addEventListener("click",()=>{clearFeedbackQueue();staffView=false;staffSafetyOnly=false;resetTicketCategory();el("supportStaffSafety").setAttribute("aria-pressed","false");selected=null;el("supportTicketDetail").hidden=true;loadTickets()});
+  el("supportStaffSort").addEventListener("change",()=>{
+    if(!isStaff||!staffView){el("supportStaffSort").value="newest";return;}
+    staffSort=el("supportStaffSort").value==="oldest"?"oldest":"newest";
+    ticketOffset=0;moreTickets=false;selected=null;el("supportTicketDetail").hidden=true;
+    void loadTickets();
+  });
+  el("supportMine").addEventListener("click",()=>{clearFeedbackQueue();staffView=false;staffSafetyOnly=false;el("supportStaffSortWrap").hidden=true;resetTicketCategory();el("supportStaffSafety").setAttribute("aria-pressed","false");selected=null;el("supportTicketDetail").hidden=true;loadTickets()});
   el("supportStaff").addEventListener("click",()=>{clearFeedbackQueue();if(!isStaff)return;staffView=true;staffSafetyOnly=false;resetTicketCategory();el("supportStaffSafety").setAttribute("aria-pressed","false");selected=null;el("supportTicketDetail").hidden=true;loadTickets()});
   el("supportStaffSafety").addEventListener("click",()=>{clearFeedbackQueue();if(!isStaff)return;staffView=true;staffSafetyOnly=true;resetTicketCategory("safety",true);el("supportStaffSafety").setAttribute("aria-pressed","true");selected=null;el("supportTicketDetail").hidden=true;loadTickets()});
   el("supportRefresh").addEventListener("click", () => { void loadTickets(); if(isStaff)void refreshStaffOverview(); });
@@ -838,7 +855,10 @@
     }catch(error){if(validWrite(v,u))status("supportCreateStatus",error.message||"Could not create ticket. Try again.")}
     finally{if(request===createRequest)button.disabled=false}
   });
+  const updateReplyCount=()=>{el("supportReplyCount").textContent=el("supportReplyBody").value.length+" / 3000 characters";};
+  updateReplyCount();
   el("supportReplyBody").addEventListener("input",event=>{
+    updateReplyCount();
     if(selected && userId) replyDrafts.set(selected,event.target.value);
   });
   el("supportReplyForm").addEventListener("submit",async e=>{
@@ -868,7 +888,7 @@
       if(!validWrite(v,u))return;
       if(replyDrafts.get(id)===submittedRaw)replyDrafts.delete(id);
       if(selected!==id)return; // Never erase or overwrite the other ticket's draft.
-      if(el("supportReplyBody").value===submittedRaw)el("supportReplyBody").value="";
+      if(el("supportReplyBody").value===submittedRaw){el("supportReplyBody").value="";updateReplyCount();}
       const newerDraftSaved=replyDrafts.has(id);
       await loadTickets(); // Refresh reopens the ticket and clears the previous status line.
       if(validWrite(v,u)&&selected===id)status("supportReplyStatus",newerDraftSaved?"Reply sent. Your newer draft is saved.":"Reply sent.");
