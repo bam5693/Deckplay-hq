@@ -23,6 +23,7 @@ async function setup(page,viewer='buyer'){
     eq(k,v){filters.push({k,v,op:'eq'});return this},
     neq(k,v){filters.push({k,v,op:'neq'});return this},
     in(k,v){filters.push({k,v,op:'in'});return this},
+    maybeSingle(){return Promise.resolve({data:table==='profiles'?{id:'buyer',username:'Buyer'}:null,error:null})},
     delete(){removing=true;return this},
     insert(payload){inserting=payload;return this},
     then(resolve,reject){
