@@ -1,0 +1,27 @@
+name: Focused beta access and support follow-up
+on:
+  pull_request:
+    paths:
+      - support-center.js
+      - tests/e2e/support-center.spec.js
+      - .github/workflows/focused-beta-help.yml
+permissions:
+  contents: read
+concurrency:
+  group: beta-help-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  focused-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: node --check support-center.js && node --check tests/e2e/support-center.spec.js
+      - run: npm ci
+      - run: npx playwright install chromium --only-shell
+      - name: Verify beta guidance and private ticket follow-up locally
+        run: npx playwright test --config=playwright.local.config.js support-center.spec.js --grep 'T8\\.6' --project=local-mobile --project=local-desktop --retries=0
