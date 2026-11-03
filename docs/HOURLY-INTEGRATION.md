@@ -3,7 +3,7 @@
 ## DONE
 - One isolated current-staging-based T1.5 buyer gallery recovery slice; source commit `79814aee7d9d671aedd24a1772d0082308d23921`, focused tests `715e8c3d66147c9353eccbc6634dc896d077c2fa`.
 - Extracted only Trunk 1's failed-image fallback, Retry photo, and next-photo recovery into staged `showDetails()`, retaining staged listing details. Original image URL is reused without changing signed Storage tokens.
-- Focused regression covers failed first image/working next image and temporary single-image failure/retry with zoom restored. Tests committed but NOT executed; prior Trunk 1 V8 evidence is not current-head CI.
+- Focused regression covers failed first image/working next image and temporary single-image failure/retry with zoom restored. Tests committed but NOT executed; prior Trunk 1 V8 evidence is not current-head CI. Current-head Actions browser workflow 41588756951 completed with preflight PASS and browser `test` job SKIPPED, so it is NOT a photo-recovery browser pass. Asset preparation 41588756946 succeeded, not deployed parity.
 - Previously merged PRs #45/#49/#50 not duplicated; immutable hold branches and Trunk 9 PR #37 preserved.
 
 ## IN PROGRESS / BLOCKERS
