@@ -3854,7 +3854,7 @@ async function showCollectorPage(tab="listings"){
  const content=document.getElementById("profilePageContent");
  if(tab==="wanted"){
   if(wantedResult.error){content.innerHTML='<p class="muted" role="alert">Your Wanted posts could not load. Check your connection and <button type="button" class="ghost" data-retry-profile-tab="wanted">retry Wanted posts</button>.</p>';return}
-  content.innerHTML=wanted.length?wanted.map(w=>`<article class="profile-item"><h3>${escapeHtml(w.title)}</h3><p>${escapeHtml(w.details||"")}</p><small>${escapeHtml(w.game||"Collectibles")}${w.budget?" · Budget: $"+Number(w.budget).toFixed(2):""}</small></article>`).join(""):'<p class="muted">No wanted posts yet. Use the Wanted board to post what you are looking for.</p>';return
+  content.innerHTML=wanted.length?wanted.filter(w=>w.user_id===userId).map(w=>`<article class="profile-item"><h3>${escapeHtml(w.title)}</h3><p>${escapeHtml(w.details||"")}</p><small>${escapeHtml(w.game||"Collectibles")}${w.budget?" · Budget: $"+Number(w.budget).toFixed(2):""}</small><div class="profile-item-actions"><button type="button" class="ghost" style="min-height:44px" data-profile-delete-wanted="${escapeHtml(w.id)}">${wantedDeleteUncertain.has(userId+":"+w.id)?"Check removal status":"Delete wanted post"}</button></div></article>`).join(""):'<p class="muted">No wanted posts yet. Use the Wanted board to post what you are looking for.</p>';return
  }
  if(tab==="listings"&&listingsResult.error){content.innerHTML='<p class="muted" role="alert">Your listings could not load. Check your connection and <button type="button" class="ghost" data-retry-profile-tab="listings">retry listings</button>.</p>';return}
  if(tab==="saved"){
@@ -3912,6 +3912,49 @@ function filterProfileInventory(){
 document.getElementById("profilePageContent").addEventListener("input",e=>{if(e.target.id==="inventorySearch")filterProfileInventory()});
 document.getElementById("profilePageContent").addEventListener("change",e=>{if(["inventoryStatus","inventoryCategory"].includes(e.target.id))filterProfileInventory()});
 document.getElementById("profilePageContent").addEventListener("click",async e=>{
+ const deleteWanted=e.target.closest("[data-profile-delete-wanted]");
+ if(deleteWanted){
+  const owner=currentUser?.id,epoch=listingAccountVersion,view=profileLoadVersion,id=deleteWanted.dataset.profileDeleteWanted;
+  if(!owner||!id||deleteWanted.disabled||profileTab!=="wanted")return;
+  const sameView=()=>currentUser?.id===owner&&listingAccountVersion===epoch&&profileLoadVersion===view&&profileTab==="wanted";
+  const key=owner+":"+id;
+  if(wantedDeletePending.has(key))return;
+  const checking=wantedDeleteUncertain.has(key);
+  if(!checking&&!confirm("Delete this wanted post?"))return;
+  wantedDeletePending.add(key);
+  deleteWanted.disabled=true;deleteWanted.setAttribute("aria-busy","true");
+  deleteWanted.textContent=checking?"Checking removal…":"Deleting…";
+  try{
+   if(navigator.onLine===false)throw Object.assign(Error("Offline"),{code:"OFFLINE_PRECHECK"});
+   if(checking){
+    const {data,error}=await readMarketplaceRequest(supabaseClient.from("wanted_posts").select("id").eq("id",id).eq("user_id",owner).maybeSingle(),12000);
+    if(!sameView())return;
+    if(error||data===undefined||data!==null&&String(data.id)!==String(id))throw error||Error("Could not verify removal status");
+    wantedDeleteUncertain.delete(key);
+    if(data){toast("Post is still present. Tap Delete wanted post to retry.");return}
+   }else{
+    const {data,error}=await readMarketplaceRequest(supabaseClient.from("wanted_posts").delete().eq("id",id).eq("user_id",owner).select("id"),12000);
+    if(!sameView())return;
+    if(error)throw error;
+    if(!Array.isArray(data)||data.length!==1||String(data[0]?.id)!==String(id))throw Object.assign(Error("Removal could not be confirmed"),{code:"UNVERIFIED_DELETE"});
+    wantedDeleteUncertain.delete(key);
+   }
+   if(!sameView())return;
+   await showCollectorPage("wanted");
+   if(currentUser?.id===owner&&listingAccountVersion===epoch&&document.getElementById("wantedSection").classList.contains("is-open"))void loadWanted();
+  }catch(error){
+   if(sameView()){
+    if(!checking&&error.code!=="OFFLINE_PRECHECK"&&error.code!=="UNVERIFIED_DELETE")wantedDeleteUncertain.add(key);
+    let status=deleteWanted.nextElementSibling;
+    if(!status||!status.matches("[data-profile-wanted-error]")){status=document.createElement("p");status.dataset.profileWantedError="";status.setAttribute("role","alert");deleteWanted.after(status)}
+    status.textContent=wantedDeleteUncertain.has(key)?"Removal status uncertain. Reconnect and check status before trying again.":"Could not delete this post. Check your connection and retry.";
+   }
+  }finally{
+   wantedDeletePending.delete(key);
+   if(sameView()&&deleteWanted.isConnected){deleteWanted.disabled=false;deleteWanted.removeAttribute("aria-busy");deleteWanted.textContent=wantedDeleteUncertain.has(key)?"Check removal status":"Delete wanted post"}
+  }
+  return;
+ }
  const removeSaved=e.target.closest("[data-remove-profile-saved]");
  if(removeSaved){
   const owner=currentUser?.id,epoch=listingAccountVersion,id=removeSaved.dataset.removeProfileSaved,view=profileLoadVersion;
