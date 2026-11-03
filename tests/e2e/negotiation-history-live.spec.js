@@ -432,3 +432,76 @@ test('T3.3 repeated real signed price-versus-trade acceptance races reserve inve
   if(!primaryFailure&&errors.length)throw errors[0];
  }
 });
+
+
+test('T3.3 trade-versus-trade contention reserves shared collateral exactly once',async({page,browser})=>{
+ test.setTimeout(180000);
+ if(process.env.DECKPLAY_STAGING_URL!=='https://deckplay-hq-staging.cstivers56.workers.dev')throw Error('Staging only');
+ const title=marker(),context=await browser.newContext({
+  baseURL:process.env.DECKPLAY_STAGING_URL,
+  httpCredentials:{username:'deckplay',password:process.env.DECKPLAY_STAGING_ACCESS_PASSWORD},
+  ignoreHTTPSErrors:!!process.env.CODEX_NETWORK_PROXY_ACTIVE
+ });
+ const buyer=await context.newPage();let sellerSignedIn=false,buyerSignedIn=false,primaryFailure=null;
+ try{
+  await signIn(page,'SELLER');sellerSignedIn=true;
+  await signIn(buyer,'BUYER');buyerSignedIn=true;
+  const sellerId=await page.evaluate(()=>currentUser.id);
+  const rounds=6;
+  for(let round=0;round<rounds;round++){
+   // Two different target listings compete for one buyer-owned item. This
+   // exercises trade-vs-trade locking without hitting duplicate-term guards.
+   const firstTarget=await seedListing(page,title,{description:'T3.3 target A round '+round,tcg_game:'sports_cards'});
+   const secondTarget=await seedListing(page,title,{description:'T3.3 target B round '+round,tcg_game:'sports_cards'});
+   const sharedCollateral=await seedListing(buyer,title,{description:'T3.3 shared collateral round '+round,tcg_game:'one_piece'});
+   const offers=await buyer.evaluate(async args=>{
+    const insert=async(listing,note)=>{
+     const {data,error}=await supabaseClient.from('trade_offers').insert({
+      listing_id:listing,offered_listing_id:args.collateral,offered_listing_ids:[args.collateral],
+      sender_id:currentUser.id,recipient_id:args.sellerId,offer_note:note
+     }).select('id').single();
+     if(error)throw Error('Creating competing synthetic trade failed: '+error.message);
+     return data.id;
+    };
+    return [
+     await insert(args.firstTarget,args.marker+' trade A round '+args.round),
+     await insert(args.secondTarget,args.marker+' trade B round '+args.round)
+    ];
+   },{firstTarget,secondTarget,collateral:sharedCollateral,sellerId,marker:title,round});
+
+   // Separate PostgREST calls begin together so both transactions contend for
+   // the same listing row lock. Repeat across fresh fixtures to catch races.
+   const attempts=await page.evaluate(async ids=>{
+    const results=await Promise.all(ids.map(id=>supabaseClient.rpc('respond_trade_offer',{
+     p_offer:id,p_action:'accepted'
+    })));
+    return results.map((r,index)=>({id:ids[index],error:r.error?.message||null}));
+   },offers);
+   expect(attempts.filter(x=>x.error===null),`Exactly one acceptance call wins round ${round}`).toHaveLength(1);
+   expect(attempts.filter(x=>x.error!==null),`The competing acceptance is rejected round ${round}`).toHaveLength(1);
+
+   const result=await buyer.evaluate(async({firstTarget,secondTarget,sharedCollateral,offers})=>{
+    const [listings,trades]=await Promise.all([
+     supabaseClient.from('listings').select('id,status').in('id',[firstTarget,secondTarget,sharedCollateral]),
+     supabaseClient.from('trade_offers').select('id,status').in('id',offers)
+    ]);
+    if(listings.error||trades.error)throw Error('Reading back competing trade state failed: '+(listings.error||trades.error).message);
+    return {listings:listings.data,trades:trades.data};
+   },{firstTarget,secondTarget,sharedCollateral,offers});
+   expect(result.trades.filter(x=>x.status==='accepted'),`One trade accepted round ${round}`).toHaveLength(1);
+   expect(result.trades.filter(x=>x.status==='declined'),`Loser closed after winner reserves round ${round}`).toHaveLength(1);
+   expect(result.listings.filter(x=>x.id!==sharedCollateral&&x.status==='reserved'),`One target reserved round ${round}`).toHaveLength(1);
+   expect(result.listings.filter(x=>x.id!==sharedCollateral&&x.status==='active'),`Losing target remains available round ${round}`).toHaveLength(1);
+   expect(result.listings.find(x=>x.id===sharedCollateral)?.status,`Shared collateral reserved once round ${round}`).toBe('reserved');
+  }
+ }catch(error){primaryFailure=error;throw error}
+ finally{
+  const errors=[];
+  for(const [signedIn,tab,label] of [[buyerSignedIn,buyer,'buyer'],[sellerSignedIn,page,'seller']]){
+   if(!signedIn||tab.isClosed())continue;
+   try{await cleanup(tab,title)}catch(error){errors.push(error);console.error('T3.3 '+label+' shared-collateral fixture cleanup failed: '+error.message)}
+  }
+  await context.close();
+  if(!primaryFailure&&errors.length)throw errors[0];
+ }
+});
