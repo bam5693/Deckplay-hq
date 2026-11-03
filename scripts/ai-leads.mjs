@@ -16,7 +16,7 @@ export function buildReview(lead,evidence){
 }
 export async function reviewWithAI(ai,lead,evidence){
  if(!ai||typeof ai.run!=='function')throw Error('Workers AI binding unavailable; no fake AI reports');
- const result=await ai.run(MODEL,{messages:buildReview(lead,evidence),max_tokens:600,temperature:0.2});
+ const result=await ai.run(MODEL,{messages:buildReview(lead,evidence),max_tokens:450,temperature:0.2});
  if(typeof result?.response!=='string'||!result.response.trim())throw Error('AI review returned no text');
  return {lead,model:MODEL,report:result.response.trim()};
 }
