@@ -1,16 +1,15 @@
-# Hourly integration — 2026-11-03 06:16 CST
+# Hourly integration — 2026-11-03 07:18 CT
 
 ## DONE
-- One isolated current-staging-based T1.5 buyer gallery recovery slice; source commit `79814aee7d9d671aedd24a1772d0082308d23921`, focused tests `715e8c3d66147c9353eccbc6634dc896d077c2fa`.
-- Extracted only Trunk 1's failed-image fallback, Retry photo, and next-photo recovery into staged `showDetails()`, retaining staged listing details. Original image URL is reused without changing signed Storage tokens.
-- Focused regression covers failed first image/working next image and temporary single-image failure/retry with zoom restored. Tests committed but NOT executed; prior Trunk 1 V8 evidence is not current-head CI. Current-head Actions browser workflow 41588756951 completed with preflight PASS and browser `test` job SKIPPED, so it is NOT a photo-recovery browser pass. Asset preparation 41588756946 succeeded, not deployed parity.
-- Previously merged PRs #45/#49/#50 not duplicated; immutable hold branches and Trunk 9 PR #37 preserved.
+- Staging base `8dbfa40ef703e017b49ba37a813ffac429a8265f`. Privacy source commit `a0bd73b7bd85fc6005bcae6d1cc60a8d3efcdf35`; test commit `25f058001ea02e71e93be86bf23d045b2e916a43`.
+- Extracted only PR #25's cold-cache blocked-profile fail-closed guard into staged `showPublicProfile()`; blocked/error lookup now hides identity, listings, collection links and ratings before render; cached block added during request invalidates render.
+- Added 3 focused Node regression scenarios in `tests/security/integration-blocked-profile.test.cjs`. **Not executed** in this run.
+- PR #51 photo recovery already staged/deployed; no repeat. No staging/main/production writes, DB/Auth/secret changes, worker branch changes, invites or spending.
 
-- Corrected focused test harness at `d1b2d966df93f723d5558e4d171215bf143715ed`: Playwright config defaults to HTTPS production; old catch-all route aborted document navigation. Test now fulfills navigation with checked-out local `index.html` while blocking unrelated network calls. This is a test-harness repair, not a browser pass. No public deployment or real account access.
-
-## IN PROGRESS / BLOCKERS
-- T1.5 **CANDIDATE / UX BLOCKED**. Need independent native browser run of two focused tests after navigation-fixture repair, second-person UX review (Jayden buyer, Tanner seller), light/dark mobile, authenticated protected staging and physical Android evidence. No signed customer photo outage demonstrated.
-- Existing `dev/hourly-integration` diverged (87 ahead/18 behind), requiring uniquely isolated staging-based branch instead of overwriting obsolete `index.html`. No worker branch changed.
+## IN PROGRESS
+- T1.5 privacy CANDIDATE / UX BLOCKED. Jayden buyer: blocked seller direct URL must hide details; Tanner seller: unblocked profile must remain visible. Persona critique source-only, not independent review.
+- Missing native Node execution, positive unblocked journey, signed blocked/unblocked staging readback, account switch, mobile light/dark, keyboard, independent reviewer and physical Android.
+- PR #25 remains conflicted and unmerged. PR #37 and four immutable hold branches preserved.
 
 ## NEXT
-- Manual G reviews tiny gallery delta and runs only `tests/e2e/integration-photo-recovery.spec.js` against exact candidate head; if green, approve protected staging integration/deployment and inspect broken/retried real listing photo. Keep T1.5 unchecked until full scoreboard gates pass. Production unchanged.
+Run `node --test tests/security/integration-blocked-profile.test.cjs` at exact PR head; resolve failures and independently review signed blocked/unblocked direct-profile journey before manual G staging integration.
