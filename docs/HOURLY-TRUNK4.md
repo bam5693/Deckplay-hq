@@ -1,11 +1,12 @@
 # DeckPlay HQ — Trunk 4 checkpoint (2026-11-03)
 
 ## DONE
-- Profile > Wanted Delete owner action introduced at `df0bff1027c06b2393f0cef09b9ed05bd4f35103`. Source review found an actual rendering blocker: the Wanted profile query omitted `user_id` while the new owner-only card filter required it. Fixed the query projection in `3bf134f7552014f4c3728ccdb15ad6791274a704`; owner cards can now pass the owner check and show the 44px Delete control. No public-profile destructive action added.
-- T4.1 marketplace response guard already staged via PR #49; do not re-extract. Other PR #10 paths remain held.
+- Profile > Wanted owner Delete action: `df0bff1027c06b2393f0cef09b9ed05bd4f35103`; missing `user_id` projection fixed `3bf134f7552014f4c3728ccdb15ad6791274a704`.
+- Actual failure-state defect repaired `009a6ff7de6c6421ccd787282f066e326c02b64c`: explicit 403/rejected or offline preflight deletes now remain retryable, while timeouts/5xx and unverified zero-row deletes require server-status reconciliation before another write. Five focused extracted predicate cases executed in JS: 403, offline, timeout, 503, zero-row uncertainty PASS. No Node/Playwright/CI or signed staging run.
+- T4.1 marketplace response guard already staged via PR #49; do not re-extract. Other PR #10 paths held.
 
 ## IN PROGRESS — UX BLOCKED
-- One active Wanted profile deletion slice on PR #10. Source inspection and exact one-line projection repair performed; **no automated tests or browser journeys executed**. Physical Android owner screenshot bytes were not inspected. Not deployed, staged or accepted.
+- ONE Wanted profile deletion slice on PR #10; not deployed, staged or accepted. Owner screenshot image bytes not inspected. Full profile journey, real Android light/dark and independent review outstanding.
 
 ## NEXT
-- Focused local mobile/profile regression: render own card; confirm delete success and failure, uncertain response/readback, account switch and other-account denial. Inspect Android-sized light/dark screenshots independently. Hand only relevant `index.html` hunks (profile Wanted query, card and handler) to manual G via issue #48; never merge the conflicted PR wholesale.
+- Run focused local profile browser regression: own-card render, success/failed/uncertain delete, account switch, cross-account denial, board/count refresh; independently inspect Android-sized light/dark captures. Manual G extracts only relevant `index.html` hunks from `df0bff1`, `3bf134f`, `009a6ff` via issue #48, not conflicted PR #10 wholesale. No staging writes by hourly worker.
