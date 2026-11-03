@@ -2078,7 +2078,16 @@ function applyDeckplayAuthSession(event,session){
  if(event!=="INITIAL_SESSION")++authSessionGeneration;
  // A late empty INITIAL_SESSION must not erase a newer, verified UI session.
  if(event==="INITIAL_SESSION"&&!session?.user&&currentUser?.id)return;
+ const previousViewerId=currentUser?.id||null;
  currentUser=session?.user||null;
+ if(previousViewerId!==(currentUser?.id||null)){
+  // The open collector profile may contain data authorized for the previous viewer.
+  // Invalidate unfinished reads and remove cached DOM before another account can see it.
+  ++publicProfileVersion;
+  const publicProfile=document.getElementById("publicProfileModal");
+  document.getElementById("publicProfileContent")?.replaceChildren();
+  if(publicProfile?.classList.contains("open"))closeModal("publicProfileModal");
+ }
  // Clear the previous account's saved state before asynchronous block-list checks.
  resetSavedListingsForAccount(currentUser?.id||null);
  syncInboxDraftUser();updateAccountUI();startMessageUpdates();startNotificationUpdates();
