@@ -7,16 +7,16 @@ const start=html.indexOf('async function showPublicProfile(id){');
 const end=html.indexOf('\n}',start)+2;
 assert.ok(start>=0&&end>start,'profile handler exists');
 const source=html.slice(start,end);
-async function scenario({blocked=false,error=null,preblocked=false,blockDuringRating=false,switchAccountDuringRating=false}={}){
+async function scenario({blocked=false,error=null,preblocked=false,blockDuringRating=false,switchAccountDuringRating=false,stopAtRating=false}={}){
  const content={_text:'',innerHTML:'',set textContent(value){this._text=value;this.innerHTML='';},get textContent(){return this._text;}};
  if(preblocked)content.innerHTML='<h2>SensitiveSeller</h2><p>Old listing</p>';
  const blocks=new Set(preblocked?['seller']:[]);
  let ratings=0;
  const chain=(result)=>new Proxy({}, {get:(_,key)=>key==='maybeSingle'||key==='limit'?async()=>result:()=>chain(result)});
  const db={profiles:{data:{username:'SensitiveSeller',collection_links:[]}},listings:{data:[]},wanted_posts:{data:[]},seller_follows:{data:null},user_blocks:{data:blocked?{blocked_id:'seller'}:null,error}};
- const ctx={publicProfileVersion:0,currentUser:{id:'viewer'},blockedCollectorIds:blocks,document:{getElementById:()=>content},openModal:()=>{},toast:()=>{},supabaseClient:{from:table=>chain(db[table])},sellerRatingHtml:async()=>{ratings++;if(blockDuringRating)blocks.add('seller');if(switchAccountDuringRating)ctx.currentUser={id:'other-viewer'};return ''},safeImageUrl:()=>'',escapeHtml:x=>String(x),publicCollectionHtml:()=>'',console};
+ const ctx={publicProfileVersion:0,currentUser:{id:'viewer'},blockedCollectorIds:blocks,document:{getElementById:()=>content},openModal:()=>{},toast:()=>{},supabaseClient:{from:table=>chain(db[table])},sellerRatingHtml:async()=>{ratings++;if(stopAtRating)throw new Error('unblocked-rating-reached');if(blockDuringRating)blocks.add('seller');if(switchAccountDuringRating)ctx.currentUser={id:'other-viewer'};return ''},safeImageUrl:()=>'',escapeHtml:x=>String(x),publicCollectionHtml:()=>'',console};
  vm.createContext(ctx);vm.runInContext(source+';globalThis.run=showPublicProfile;',ctx);
- const status=await ctx.run('seller');
+ const status=await ctx.run('seller').catch(err=>{if(stopAtRating&&err.message==='unblocked-rating-reached')return 'rating-reached';throw err});
  return {status,content,ratings};
 }
 test('cold-cache authoritative block hides seller identity and listings',async()=>{
@@ -50,4 +50,11 @@ test('account switch while rating loads cannot reveal prior account profile',asy
  assert.equal(x.content.innerHTML,'');
  assert.equal(x.ratings,1);
  assert.equal(x.status,undefined);
+});
+
+test('unblocked collector passes the authoritative privacy gate and reaches rating load',async()=>{
+ const x=await scenario({stopAtRating:true});
+ assert.equal(x.status,'rating-reached');
+ assert.equal(x.ratings,1);
+ assert.doesNotMatch(x.content.textContent,/blocked|could not verify/i);
 });
