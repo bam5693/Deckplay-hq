@@ -86,3 +86,54 @@ for(const theme of ['light','dark'])test('blocked cached seller data stays hidde
  await expect(page.locator('#publicProfileTitle')).toHaveCount(0);
  await expect(page.locator('#publicProfileContent')).not.toContainText('Private inventory');
 });
+
+for(const nextViewer of ['second-buyer',null])test('auth transition immediately closes and clears an already open collector profile for '+(nextViewer||'signout'),async({page})=>{
+ await ready(page);
+ await page.evaluate(()=>{
+  document.getElementById('publicProfileContent').innerHTML='<h2 id="publicProfileTitle">Old seller</h2><p>Previous buyer-only collection</p>';
+  openModal('publicProfileModal');
+  // Keep this check focused on the actual auth callback, not unrelated live network refresh.
+  loadBlockedCollectors=async()=>true;
+  resetSavedListingsForAccount=()=>{};
+  syncInboxDraftUser=()=>{};
+  updateAccountUI=()=>{};
+  startMessageUpdates=()=>{};
+  startNotificationUpdates=()=>{};
+  loadSavedListings=async()=>{};
+  loadListings=async()=>{};
+  loadWanted=async()=>{};
+ },nextViewer);
+ await expect(page.locator('#publicProfileModal')).toHaveClass(/open/);
+ await page.evaluate(nextViewer=>applyDeckplayAuthSession('SIGNED_IN',nextViewer?{user:{id:nextViewer}}:null),nextViewer);
+ await expect(page.locator('#publicProfileModal')).not.toHaveClass(/open/);
+ await expect(page.locator('#publicProfileContent')).toBeEmpty();
+ await expect(page.locator('#publicProfileTitle')).toHaveCount(0);
+ await expect(page.locator('#publicProfileContent')).not.toContainText('Previous buyer-only collection');
+});
+
+test('auth transition invalidates a delayed collector lookup before it can render',async({page})=>{
+ await ready(page);
+ await stubProfile(page,false);
+ await page.evaluate(()=>{
+  loadBlockedCollectors=async()=>true;
+  resetSavedListingsForAccount=()=>{};
+  syncInboxDraftUser=()=>{};
+  updateAccountUI=()=>{};
+  startMessageUpdates=()=>{};
+  startNotificationUpdates=()=>{};
+  loadSavedListings=async()=>{};
+  loadListings=async()=>{};
+  loadWanted=async()=>{};
+  sellerRatingHtml=()=>new Promise(resolve=>{window.resolveLateRating=resolve});
+  window.pendingProfile=showPublicProfile('tanner');
+ });
+ await expect.poll(()=>page.evaluate(()=>typeof window.resolveLateRating)).toBe('function');
+ await page.evaluate(async()=>{
+  applyDeckplayAuthSession('SIGNED_IN',{user:{id:'different-buyer'}});
+  window.resolveLateRating('');
+  await window.pendingProfile;
+ });
+ await expect(page.locator('#publicProfileModal')).not.toHaveClass(/open/);
+ await expect(page.locator('#publicProfileContent')).toBeEmpty();
+ await expect(page.locator('#publicProfileTitle')).toHaveCount(0);
+});
