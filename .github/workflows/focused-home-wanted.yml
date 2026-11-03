@@ -1,0 +1,27 @@
+name: Focused home tiles and Wanted Board browser checks
+on:
+  pull_request:
+    paths:
+      - 'tests/e2e/home-six-tiles-wanted.spec.js'
+      - 'playwright.local.config.js'
+      - 'index.html'
+      - '.github/workflows/focused-home-wanted.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: home-wanted-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  wanted-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npx playwright install chromium --only-shell
+      - name: Run focused mobile and desktop Wanted Board journeys
+        run: npx playwright test --config=playwright.local.config.js tests/e2e/home-six-tiles-wanted.spec.js
