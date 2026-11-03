@@ -128,3 +128,22 @@ test('publishing a wanted item opens My Wanted and exposes owner-scoped deletion
  expect(published).toHaveLength(1);
  expect(published[0]).toEqual(expect.objectContaining({user_id:'buyer',title:'Looking for Lugia',game:'pokemon',budget:20,offer_type:'buy'}));
 });
+
+test('own collector profile Wanted tab includes owner-scoped Delete and refreshes after deletion',async({page})=>{
+ await setup(page);
+ await page.evaluate(()=>{
+  sellerRatingHtml=async()=>''; // isolate unrelated rating API from this owner UI test
+ });
+ await page.evaluate(()=>showCollectorPage('wanted'));
+ const root=page.locator('#profilePageContent');
+ await expect(root).toContainText('My Black Yamato');
+ await expect(root).not.toContainText('Community Charizard');
+ await expect(root.locator('[data-own-wanted-delete="own-1"]')).toHaveCount(1);
+ page.on('dialog',dialog=>dialog.accept());
+ await root.locator('[data-own-wanted-delete="own-1"]').click();
+ await expect(root).toContainText('No wanted posts yet');
+ expect(await page.evaluate(()=>wantedDeletes)).toEqual([{id:'own-1',user_id:'buyer'}]);
+ await page.locator('#homeWantedBoard').evaluate(button=>button.click());
+ await page.locator('#wantedMineTab').click();
+ await expect(page.locator('#wantedGrid')).toContainText('You have no wanted posts yet');
+});
