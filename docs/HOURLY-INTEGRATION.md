@@ -1,13 +1,12 @@
-# Hourly integration — 2026-11-03 08:17 CT
+# Hourly integration — 2026-11-03 10:16 CT
 
 ## DONE
-- Base staging `8dbfa40ef703e017b49ba37a813ffac429a8265f`. Source `a0bd73b7bd85fc6005bcae6d1cc60a8d3efcdf35`; initial test `25f058001ea02e71e93be86bf23d045b2e916a43`; additional in-flight block regression `8dbcfbb3370775802a4645d47280916a4406140f`.
-- Draft PR #52 only. Cold-cache authoritative blocked/error lookup fails closed; a block added while seller ratings load invalidates pending profile render. Four source-extracted Node scenarios committed, **not run** (GitHub DNS unavailable for checkout). Fixed missing `seller_follows` fixture at `28f7555785d2afdeee5e857fab835c2d7c62e697` so the rating-phase race scenario can reach its intended code path; this is a harness repair, not a test pass. No staging/main/production writes, worker branch writes, DB/Auth changes, invites or spending.
-- PR #51 already integrated and deployed; no duplicate checks. Four hold refs and Trunk 9 PR #37 untouched.
+- Single draft PR #52, staging base `8dbfa40ef703e017b49ba37a813ffac429a8265f`. Privacy source `a0bd73b7`; initial tests `25f05800`; mid-load block `8dbcfbb`; missing follow fixture `28f7555`; account-switch-in-flight regression `5a00d2c5e2859f2153297d0c9fb5f49a971310b4`.
+- Five focused source-extracted Node scenarios now committed: cold blocked lookup, lookup error, cached block, block during rating, and viewer account switch during rating. No test run claimed. Current staging comparison at inspection: 7 ahead/0 behind before this increment; check fresh parity before review.
+- Prior #45/#49/#50/#51 staged; no duplicates. Trunk 9 #37 and four immutable hold branches untouched.
 
 ## IN PROGRESS
-- T1.5 **CANDIDATE / UX BLOCKED**. Jayden: blocked seller direct profile must not expose identity or links. Tanner: normal unblocked collector must remain reachable. Current tests cover blocked, failed lookup, cached block and mid-flight block, but **do not prove unblocked positive path or actual browser behavior**.
-- Still missing native Node execution, independent signed blocked/unblocked account-switch journeys, mobile light/dark/keyboard, physical Android and protected staging parity. No whole-trunk acceptance.
+- **T1.5 CANDIDATE / UX BLOCKED.** Jayden must never see blocked collector identity or previous account's profile after switching. Tanner's unblocked public profile must remain visible; positive signed path unverified. GitHub checkout DNS fails in this runtime; no native Node/CI, signed staging, independent mobile light/dark/keyboard, physical Android or served-asset parity evidence for this PR.
 
 ## NEXT
-- Run `node --test tests/security/integration-blocked-profile.test.cjs` at PR #52 head (including fixture correction `28f7555`), fix only demonstrated failures; manual G independently reviews signed blocked/unblocked direct profile before any staging merge.
+- Run `node --test tests/security/integration-blocked-profile.test.cjs` at PR #52 exact head. Repair only observed failures; manual G independently verifies signed blocked/unblocked and account-switch journeys before any protected staging merge/deployment.
