@@ -10,7 +10,7 @@ function register(env){
  const cases=[],skips=[];
  const testFn=(name,fn)=>cases.push({name,fn});
  testFn.skip=(condition,message)=>{if(condition){skips.push(message);throw Object.assign(Error('LOCAL SKIPPED'),{skip:true})}};
- const context={require:id=>{assert.equal(id,'@playwright/test');return {test:testFn,expect:()=>({toBe(){},not:{toHaveClass(){}}})}},process:{env},URL,Error,Boolean};
+ const context={require:id=>{assert.equal(id,'@playwright/test');return {test:testFn,expect:()=>({toBe(){},toBeVisible(){},not:{toHaveClass(){}}})}},process:{env},URL,Error,Boolean};
  vm.runInNewContext(source,context,{filename:'accounts.spec.js',timeout:1000});
  assert.equal(cases.length,2);
  return {cases,skips};
