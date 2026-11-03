@@ -1,15 +1,13 @@
-# Hourly integration — 2026-11-03 07:18 CT
+# Hourly integration — 2026-11-03 08:17 CT
 
 ## DONE
-- Staging base `8dbfa40ef703e017b49ba37a813ffac429a8265f`. Privacy source commit `a0bd73b7bd85fc6005bcae6d1cc60a8d3efcdf35`; test commit `25f058001ea02e71e93be86bf23d045b2e916a43`.
-- Extracted only PR #25's cold-cache blocked-profile fail-closed guard into staged `showPublicProfile()`; blocked/error lookup now hides identity, listings, collection links and ratings before render; cached block added during request invalidates render.
-- Added 3 focused Node regression scenarios in `tests/security/integration-blocked-profile.test.cjs`. **Not executed** in this run.
-- PR #51 photo recovery already staged/deployed; no repeat. No staging/main/production writes, DB/Auth/secret changes, worker branch changes, invites or spending.
+- Base staging `8dbfa40ef703e017b49ba37a813ffac429a8265f`. Source `a0bd73b7bd85fc6005bcae6d1cc60a8d3efcdf35`; initial test `25f058001ea02e71e93be86bf23d045b2e916a43`; additional in-flight block regression `8dbcfbb3370775802a4645d47280916a4406140f`.
+- Draft PR #52 only. Cold-cache authoritative blocked/error lookup fails closed; a block added while seller ratings load invalidates pending profile render. Four source-executed Node scenarios committed, **not run** (GitHub DNS unavailable for checkout). No staging/main/production writes, worker branch writes, DB/Auth changes, invites or spending.
+- PR #51 already integrated and deployed; no duplicate checks. Four hold refs and Trunk 9 PR #37 untouched.
 
 ## IN PROGRESS
-- T1.5 privacy CANDIDATE / UX BLOCKED. Jayden buyer: blocked seller direct URL must hide details; Tanner seller: unblocked profile must remain visible. Persona critique source-only, not independent review.
-- Missing native Node execution, positive unblocked journey, signed blocked/unblocked staging readback, account switch, mobile light/dark, keyboard, independent reviewer and physical Android.
-- PR #25 remains conflicted and unmerged. PR #37 and four immutable hold branches preserved.
+- T1.5 **CANDIDATE / UX BLOCKED**. Jayden: blocked seller direct profile must not expose identity or links. Tanner: normal unblocked collector must remain reachable. Current tests cover blocked, failed lookup, cached block and mid-flight block, but **do not prove unblocked positive path or actual browser behavior**.
+- Still missing native Node execution, independent signed blocked/unblocked account-switch journeys, mobile light/dark/keyboard, physical Android and protected staging parity. No whole-trunk acceptance.
 
 ## NEXT
-Run `node --test tests/security/integration-blocked-profile.test.cjs` at exact PR head; resolve failures and independently review signed blocked/unblocked direct-profile journey before manual G staging integration.
+- Run `node --test tests/security/integration-blocked-profile.test.cjs` at PR #52 head, fix only demonstrated failures; manual G independently reviews signed blocked/unblocked direct profile before any staging merge.
