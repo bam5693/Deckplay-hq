@@ -181,3 +181,16 @@ test('a successful older report preserves newer edits and does not close another
  await expect(page.locator('#reportModal')).toHaveClass(/open/);
  await expect(page.locator('#reportDetails')).toHaveValue('Different collector evidence');
 });
+
+test('account menu exposes its state and restores keyboard focus on dismissal',async({page})=>{
+ const account=page.locator('#accountButton'),menu=page.locator('#accountMenu');
+ await page.evaluate(()=>{currentUser={id:'fixture-account-menu'};document.getElementById('accountMenu').hidden=true;document.getElementById('accountButton').setAttribute('aria-expanded','false')});
+ await expect(account).toHaveAttribute('aria-controls','accountMenu');
+ await account.focus();await page.keyboard.press('Enter');
+ await expect(menu).toBeVisible();await expect(account).toHaveAttribute('aria-expanded','true');
+ await page.locator('#menuMarketplace').focus();await page.keyboard.press('Escape');
+ await expect(menu).toBeHidden();await expect(account).toHaveAttribute('aria-expanded','false');await expect(account).toBeFocused();
+ await account.click();await expect(menu).toBeVisible();await expect(account).toHaveAttribute('aria-expanded','true');
+ await page.locator('#search').click();
+ await expect(menu).toBeHidden();await expect(account).toHaveAttribute('aria-expanded','false');
+});
