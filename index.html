@@ -3680,7 +3680,7 @@ async function showCollectorPage(tab="listings"){
  const userId=currentUser.id,request=++profileLoadVersion,current=()=>request===profileLoadVersion&&currentUser?.id===userId;
  profileTab=tab;document.body.classList.remove("inbox-focus","deckplay-home","deckplay-market");document.body.classList.add("profile-focus");document.getElementById("inboxPage").hidden=true;document.querySelectorAll("main > section,main > aside").forEach(el=>{if(el.id!=="collectorPage")el.hidden=true});document.getElementById("collectorPage").hidden=false;
  window.scrollTo({top:0,behavior:window.matchMedia?.("(prefers-reduced-motion: reduce)").matches?"auto":"smooth"});document.getElementById("profilePageContent").innerHTML='<p class="muted">Loading your collection…</p>';
- const [profileResult,listingsResult,wantedResult]=await Promise.all([supabaseClient.from("profiles").select("username,bio,favorite_tcg,location_label,avatar_url").eq("id",userId).maybeSingle(),supabaseClient.from("listings").select("id,title,price,status,category,image_urls,created_at").eq("seller_id",userId).order("created_at",{ascending:false}),supabaseClient.from("wanted_posts").select("id,title,details,game,budget,created_at").eq("user_id",userId).order("created_at",{ascending:false})]);
+ const [profileResult,listingsResult,wantedResult]=await Promise.all([supabaseClient.from("profiles").select("username,bio,favorite_tcg,location_label,avatar_url").eq("id",userId).maybeSingle(),supabaseClient.from("listings").select("id,title,price,status,category,image_urls,created_at").eq("seller_id",userId).order("created_at",{ascending:false}),supabaseClient.from("wanted_posts").select("id,user_id,title,details,game,budget,created_at").eq("user_id",userId).order("created_at",{ascending:false})]);
  if(!current())return;
  const profile=profileResult.data||{},listings=listingsResult.data||[],wanted=wantedResult.data||[],avatar=safeImageUrl(profile.avatar_url),username=profile.username||currentUser.user_metadata?.username||"collector";
  document.getElementById("pageAvatar").innerHTML=avatar?`<img src="${escapeHtml(avatar)}" alt="Your profile picture">`:escapeHtml(username[0].toUpperCase());
@@ -3690,7 +3690,7 @@ async function showCollectorPage(tab="listings"){
  const ownRating=await sellerRatingHtml(userId);if(!current())return;document.getElementById("ownSellerRatings").innerHTML=ownRating;
  document.querySelectorAll("[data-profile-tab]").forEach(b=>b.classList.toggle("active",b.dataset.profileTab===tab));
  const content=document.getElementById("profilePageContent");
- if(tab==="wanted"){content.innerHTML=wanted.length?wanted.map(w=>`<article class="profile-item"><h3>${escapeHtml(w.title)}</h3><p>${escapeHtml(w.details||"")}</p><small>${escapeHtml(w.game||"Collectibles")}${w.budget?" · Budget: $"+Number(w.budget).toFixed(2):""}</small></article>`).join(""):'<p class="muted">No wanted posts yet. Use the Wanted board to post what you are looking for.</p>';return}
+ if(tab==="wanted"){content.innerHTML=wanted.length?wanted.map(w=>`<article class="profile-item"><h3>${escapeHtml(w.title)}</h3><p>${escapeHtml(w.details||"")}</p><small>${escapeHtml(w.game||"Collectibles")}${w.budget?" · Budget: $"+Number(w.budget).toFixed(2):""}</small>${w.user_id===userId?`<div class="profile-item-actions"><button type="button" class="ghost" data-own-wanted-delete="${escapeHtml(w.id)}">Delete wanted post</button></div>`:""}</article>`).join(""):'<p class="muted">No wanted posts yet. Use the Wanted board to post what you are looking for.</p>';return}
  if(tab==="saved"){const {data:rows,error}=await supabaseClient.from("saved_listings").select("listing_id").eq("user_id",userId);if(!current())return;if(error){content.textContent=error.message;return}const ids=(rows||[]).map(r=>r.listing_id);if(!ids.length){content.innerHTML='<p class="muted">No saved items yet.</p>';return}const {data:matches,error:listingError}=await supabaseClient.from("listings").select("id,title,price,status,image_urls,seller_id").in("id",ids).eq("status","active");if(!current())return;if(listingError){content.textContent=listingError.message;return}content.innerHTML=renderProfileCards((matches||[]).filter(row=>!blockedCollectorIds.has(row.seller_id)),false);return}
  if(listingsResult.error){content.textContent=listingsResult.error.message;return}
  content.innerHTML=listings.length?renderProfileInventory(listings):'<p class="muted">You haven’t posted any listings yet. Tap Sell an item to get started.</p>';
@@ -3713,6 +3713,24 @@ function filterProfileInventory(){
 }
 document.getElementById("profilePageContent").addEventListener("input",e=>{if(e.target.id==="inventorySearch")filterProfileInventory()});
 document.getElementById("profilePageContent").addEventListener("change",e=>{if(["inventoryStatus","inventoryCategory"].includes(e.target.id))filterProfileInventory()});
+document.getElementById("profilePageContent").addEventListener("click",async event=>{
+ const button=event.target.closest("[data-own-wanted-delete]");
+ if(!button||button.disabled||!currentUser)return;
+ const owner=currentUser.id,postId=button.dataset.ownWantedDelete;
+ if(!postId||!confirm("Delete this wanted post?"))return;
+ button.disabled=true;
+ try{
+  const {error}=await supabaseClient.from("wanted_posts").delete().eq("id",postId).eq("user_id",owner);
+  if(currentUser?.id!==owner)return;
+  if(error)throw error;
+  await showCollectorPage("wanted");
+  toast("Wanted post deleted.");
+ }catch(error){
+  if(currentUser?.id!==owner)return;
+  button.disabled=false;
+  toast(error?.message||"Couldn't delete wanted post. Please retry.");
+ }
+});
 document.getElementById("profilePageContent").addEventListener("click",e=>{
  if(e.target.closest("[data-inventory-clear]")){const root=document.getElementById("profilePageContent");root.querySelector("#inventorySearch").value="";root.querySelector("#inventoryStatus").value="all";root.querySelector("#inventoryCategory").value="all";filterProfileInventory();root.querySelector("#inventorySearch").focus();return}
  const edit=e.target.closest("[data-profile-edit]");if(edit&&currentUser){void window.listingEditor?.open(edit.dataset.profileEdit);return}
