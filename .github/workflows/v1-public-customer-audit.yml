@@ -1,0 +1,38 @@
+name: Focused local guest customer navigation audit
+on:
+  pull_request:
+    paths:
+      - 'tests/e2e/v1-public-customer-audit.spec.js'
+      - 'playwright.v1-public-customer.config.cjs'
+      - '.github/workflows/v1-public-customer-audit.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: local-guest-audit-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  guest-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: node --check tests/e2e/v1-public-customer-audit.spec.js
+      - run: npm ci
+      - run: npx playwright install chromium --only-shell
+      - name: Run anonymous local mobile and desktop audit
+        env:
+          DECKPLAY_QA_BASE_URL: http://127.0.0.1:8765/
+        run: npx playwright test --config=playwright.v1-public-customer.config.cjs --retries=0 --max-failures=1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: guest-audit-evidence
+          path: |
+            test-results/
+          retention-days: 3
+          if-no-files-found: ignore
