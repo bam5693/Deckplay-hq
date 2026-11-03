@@ -1,0 +1,1 @@
+T3.3 only: run the existing protected private-staging workflow for the new trade-versus-trade shared-collateral acceptance case. Test-only commit prefix: [t3-race]. No app deploy, no read-only suite, no production. Every created listing and trade must be removed by the exact TEST ONLY fixture cleanup routine.
