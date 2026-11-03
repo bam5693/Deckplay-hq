@@ -7,13 +7,13 @@ const start=html.indexOf('async function showPublicProfile(id){');
 const end=html.indexOf('\n}',start)+2;
 assert.ok(start>=0&&end>start,'profile handler exists');
 const source=html.slice(start,end);
-async function scenario({blocked=false,error=null,preblocked=false}={}){
+async function scenario({blocked=false,error=null,preblocked=false,blockDuringRating=false}={}){
  const content={textContent:'',innerHTML:''};
  const blocks=new Set(preblocked?['seller']:[]);
  let ratings=0;
  const chain=(result)=>new Proxy({}, {get:(_,key)=>key==='maybeSingle'||key==='limit'?async()=>result:()=>chain(result)});
  const db={profiles:{data:{username:'SensitiveSeller',collection_links:[]}},listings:{data:[]},wanted_posts:{data:[]},user_blocks:{data:blocked?{blocked_id:'seller'}:null,error}};
- const ctx={publicProfileVersion:0,currentUser:{id:'viewer'},blockedCollectorIds:blocks,document:{getElementById:()=>content},openModal:()=>{},toast:()=>{},supabaseClient:{from:table=>chain(db[table])},sellerRatingHtml:async()=>{ratings++;return ''},safeImageUrl:()=>'',escapeHtml:x=>String(x),publicCollectionHtml:()=>'',console};
+ const ctx={publicProfileVersion:0,currentUser:{id:'viewer'},blockedCollectorIds:blocks,document:{getElementById:()=>content},openModal:()=>{},toast:()=>{},supabaseClient:{from:table=>chain(db[table])},sellerRatingHtml:async()=>{ratings++;if(blockDuringRating)blocks.add('seller');return ''},safeImageUrl:()=>'',escapeHtml:x=>String(x),publicCollectionHtml:()=>'',console};
  vm.createContext(ctx);vm.runInContext(source+';globalThis.run=showPublicProfile;',ctx);
  const status=await ctx.run('seller');
  return {status,content,ratings};
@@ -31,4 +31,11 @@ test('block lookup error fails closed without showing a seller',async()=>{
 test('cached block prevents even fetching the profile',async()=>{
  const x=await scenario({preblocked:true});
  assert.equal(x.content.innerHTML,'');assert.equal(x.ratings,0);
+});
+
+test('block applied while rating loads prevents late profile render',async()=>{
+ const x=await scenario({blockDuringRating:true});
+ assert.equal(x.content.innerHTML,'');
+ assert.equal(x.ratings,1);
+ assert.equal(x.status,undefined);
 });
