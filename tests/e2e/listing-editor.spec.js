@@ -143,3 +143,18 @@ test('Android Back does not destroy a seller draft during an in-flight save',asy
  await expect(page.locator('#editListingModal')).not.toHaveClass(/open/);
  expect(prompts).toHaveLength(1);
 });
+
+test('T1.4 seller editor labels the whole-lot total price and updates quantity help',async({page})=>{
+ await fixture(page);
+ await expect(page.locator('label[for="editListingPrice"]')).toContainText('for everything included');
+ await expect(page.locator('#editListingPrice')).toHaveAttribute('aria-describedby','editListingPriceScopeHelp');
+ await expect(page.locator('#editListingPriceScopeHelp')).toContainText('not per item');
+ await page.locator('#editListingClassification summary').click();
+ await page.locator('#editClassificationEnabled').check();
+ await page.locator('#editAttribute_listingIncludedQuantity').fill('3');
+ await page.locator('#editAttribute_listingQuantityUnit').fill('games');
+ await expect(page.locator('#editListingPriceScopeHelp')).toContainText('3 games included');
+ await page.locator('#editAttribute_listingIncludedQuantity').fill('0');
+ await expect(page.locator('#editListingPriceScopeHelp')).toContainText('Review the included quantity');
+ await expect(page.locator('#editListingPriceScopeHelp')).not.toContainText('3 games included');
+});
