@@ -33,6 +33,22 @@ test('photo previews survive navigation, cap at three, and are cleared on accoun
  await page.locator('[data-photo-remove]').first().click();await expect(page.locator('.chat-photo-drafts img')).toHaveCount(2);
  await page.evaluate(()=>{currentUser={id:'another'};syncInboxDraftUser()});await expect(page.locator('.chat-photo-drafts img')).toHaveCount(0);
 });
+test('account switch during photo decoding discards the stale selection',async({page})=>{
+ await inbox(page);
+ await page.evaluate(()=>{
+  const decode=window.createImageBitmap;
+  window.createImageBitmap=async(...args)=>{
+   await new Promise(resolve=>{window.releasePhotoDecode=resolve});
+   return decode(...args);
+  };
+ });
+ await page.locator('[data-photo-input="library"]').setInputFiles(photo);
+ await expect(page.locator('.chat-send-status')).toContainText('Preparing photos');
+ await page.evaluate(()=>{currentUser={id:'another'};syncInboxDraftUser()});
+ await page.evaluate(()=>window.releasePhotoDecode());
+ await expect(page.locator('.chat-photo-drafts img')).toHaveCount(0);
+ expect(await page.evaluate(()=>photoWrites.length)).toBe(0);
+});
 test('failed upload freezes the exact photo draft and retry sends once without losing caption',async({page})=>{
  await inbox(page);let calls=0,ids=[];
  await page.route('**/functions/v1/message-photos',async r=>{if(r.request().method()==='DELETE')return r.fulfill({json:{canceled:true}});calls++;ids.push(r.request().headers()['x-attachment-id']);return r.fulfill({status:calls===1?400:200,json:calls===1?{error:'Photo upload could not be confirmed. Retry the same photo'}:{id:ids.at(-1),status:'uploaded'}})});
