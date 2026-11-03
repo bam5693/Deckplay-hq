@@ -16,6 +16,13 @@
     <details><summary><strong>How do I report a suspicious listing?</strong></summary><p>Use the Report action on the listing or collector. For account access, bugs or other help, open a private support ticket below.</p></details>
     <details><summary><strong>What if my listing or account was restricted?</strong></summary><p>You can ask support to review a moderation decision. Explain which listing or action you want reviewed and why, without including passwords, payment information or private addresses. Sending a request does not automatically reverse a restriction.</p><button type="button" class="ghost" id="supportModerationReview">Request a moderation review</button></details>
     <details><summary><strong>What if a trade or shipping arrangement goes wrong?</strong></summary><p>DeckPlay beta does not process payments, purchases or shipping. If a collector pressures you to pay off-platform, report the listing or collector. For a proposed trade, delivery concern or confusing shipping preview, send a private support ticket. Do not include addresses, tracking numbers or payment details.</p><button type="button" class="ghost" id="supportTradeConcern">Get help with a trade or shipping concern</button></details>
+    <section id="supportBetaStatusNotice" aria-label="DeckPlay beta access status" style="border:1px solid #819c9655;border-radius:12px;padding:12px;margin:14px 0">
+      <strong id="supportBetaStatusHeading">Invitations not yet announced</strong>
+      <p id="supportBetaStatusDetail" class="muted" role="status" aria-live="polite">DeckPlay is still being built and tested. There is no public invitation request form or confirmed beta opening date.</p>
+      <p class="muted">Invitations and beta status are announced by DeckPlay, not issued through support tickets. Do not send passwords, payment information, addresses or identity documents to request access.</p>
+    </section>
+    <details id="supportBetaAccessGuide"><summary><strong>How does the private beta work, and can I request access?</strong></summary><p>DeckPlay is preparing a limited collector beta. An account or support request does not guarantee an invitation or a launch date. Do not send passwords, payment information or private addresses to request access. If invitations open, DeckPlay will communicate the process through its own website.</p></details>
+    <details id="supportBetaIssueGuide"><summary><strong>I found a problem. How will I know what happens next?</strong></summary><p>Sign in and open a private support ticket describing what you were trying to do, what happened and which device you used. Return to Help &amp; support → My tickets to check replies and whether the report is open, waiting or resolved. A report is not an automatic fix or a promise of a response time. For urgent safety concerns, use the listing or collector Report action. Never share passwords, payment details or private addresses.</p></details>
     <div id="supportSignIn"><p class="muted">Sign in to send feedback or open and follow private support tickets.</p><button type="button" class="primary" id="supportSignInButton">Sign in to send feedback</button></div>
     <section id="supportPrivate" hidden>
       <h3>Your support tickets</h3>
@@ -57,7 +64,7 @@
       <section id="supportTicketDetail" hidden style="border-top:1px solid #cbd6e5;margin-top:15px;padding-top:12px">
         <h3 id="supportTicketTitle"></h3>
         <p id="supportTicketBody" style="white-space:pre-wrap;overflow-wrap:anywhere"></p>
-        <p id="supportTicketState" class="muted"></p>
+        <p id="supportTicketState" class="muted"></p><p id="supportTicketNextStep" class="muted" role="status" aria-live="polite"></p>
         <div id="supportReplies" aria-live="polite"></div>
         <p id="supportRepliesStatus" class="status" role="status" aria-live="polite"></p>
         <button type="button" class="ghost" id="supportRepliesRetry" hidden>Retry loading replies</button>
@@ -137,6 +144,7 @@
   const status = (id, message) => { el(id).textContent = message || ""; };
   const date = value => new Date(value).toLocaleString();
   const labels = {open:"Open",waiting_on_staff:"Waiting on support",waiting_on_user:"Waiting on collector",resolved:"Resolved"};
+  const nextSteps = {open:"Your ticket has been recorded. Check My tickets for updates; no response time is guaranteed.",waiting_on_staff:"Your ticket is waiting on support. You can check this page for replies.",waiting_on_user:"Support is waiting for your response. Read the replies below and respond if more information is needed.",resolved:"This ticket is marked resolved. If the problem continues, open a new support ticket."};
   let userId = null, generation = 0, isStaff = false, staffView = false, staffSafetyOnly = false, ticketFilter = "all", ticketCategory = "all", feedbackQueueSubject = null, selected = null, tickets = [], ticketOffset = 0, ticketListRequest = 0, loadingTickets = false, moreTickets = false, replyOffset = 0, moreReplies = false, loadingReplies = false, replyRequest = 0, returnToFeedback = false, returnTopic = "feedback", feedbackMode = false, tradeConcernMode = false, listingReportId = null, pendingReportId = null, viewGeneration = 0, createRequest = 0, replySubmitRequest = 0, statusSubmitRequest = 0;
   // Drafts are tab-memory only, keyed by ticket and purged on account/view reset.
   const replyDrafts = new Map();
@@ -296,6 +304,7 @@
     el("supportTicketTitle").textContent = "";
     el("supportTicketBody").textContent = "";
     el("supportTicketState").textContent = "";
+    el("supportTicketNextStep").textContent = "";
     ++replyRequest; replyOffset = 0; moreReplies = false; loadingReplies = false;
     el("supportReplies").replaceChildren();
     el("supportRepliesLoadMore").hidden = true;
@@ -622,6 +631,7 @@
     el("supportTicketTitle").textContent=ticket.subject;
     el("supportTicketBody").textContent=ticket.body;
     el("supportTicketState").textContent=(labels[ticket.status]||ticket.status)+" · "+date(ticket.created_at);
+    el("supportTicketNextStep").textContent=nextSteps[ticket.status]||"Check this ticket for updates.";
     el("supportReplyForm").hidden=ticket.status==="resolved";
     el("supportStaffControls").hidden=!isStaff;
     el("supportStatusSelect").value=ticket.status;
