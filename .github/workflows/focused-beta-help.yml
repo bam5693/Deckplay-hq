@@ -24,4 +24,4 @@ jobs:
       - run: npm ci
       - run: npx playwright install chromium --only-shell
       - name: Verify beta guidance and private ticket follow-up locally
-        run: npx playwright test --config=playwright.local.config.js support-center.spec.js --grep 'T8\\.6' --project=local-mobile --project=local-desktop --retries=0
+        run: npx playwright test --config=playwright.local.config.js support-center.spec.js --grep 'T8[.]6' --project=local-mobile --project=local-desktop --retries=0
