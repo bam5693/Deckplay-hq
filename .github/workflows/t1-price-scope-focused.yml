@@ -1,0 +1,34 @@
+name: T1 seller whole-lot price focused verification
+on:
+  push:
+    branches: [integration/t1-whole-lot-edit-price-20261102]
+    paths:
+      - '.github/workflows/t1-price-scope-focused.yml'
+      - 'listing-editor.js'
+      - 'tests/security/trunk1-edit-whole-lot-price-scope.test.cjs'
+      - 'tests/e2e/listing-editor.spec.js'
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Verify source and scoped price regression
+        run: |
+          node --check listing-editor.js
+          node --check tests/e2e/listing-editor.spec.js
+          node --test tests/security/trunk1-edit-whole-lot-price-scope.test.cjs
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: focused-t1-price-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install chromium --only-shell
+      - name: Verify whole-lot price in one focused mobile and desktop seller test
+        run: npx playwright test --config=playwright.local.config.js listing-editor.spec.js --grep 'T1.4 seller editor labels the whole-lot total price and updates quantity help' --retries=0 --max-failures=1
