@@ -1,0 +1,33 @@
+name: T1 buyer photo recovery focused verification
+on:
+  push:
+    branches: [dev/integration-photo-recovery-20261103]
+    paths:
+      - '.github/workflows/t1-photo-recovery-focused.yml'
+      - 'index.html'
+      - 'tests/e2e/integration-photo-recovery.spec.js'
+      - 'playwright.local.config.js'
+permissions:
+  contents: read
+jobs:
+  photo-recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Verify isolated buyer photo test syntax and source
+        run: |
+          node scripts/check-inline-js.cjs
+          node --check tests/e2e/integration-photo-recovery.spec.js
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: t1-photo-recovery-shell-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install chromium --only-shell
+      - name: Photo fail and retry on mobile and desktop only
+        run: npx playwright test --config=playwright.local.config.js integration-photo-recovery.spec.js --retries=0 --max-failures=1 --timeout=20000
