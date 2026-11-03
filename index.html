@@ -3944,7 +3944,7 @@ document.getElementById("profilePageContent").addEventListener("click",async e=>
    if(currentUser?.id===owner&&listingAccountVersion===epoch&&document.getElementById("wantedSection").classList.contains("is-open"))void loadWanted();
   }catch(error){
    if(sameView()){
-    if(!checking&&error.code!=="OFFLINE_PRECHECK"&&error.code!=="UNVERIFIED_DELETE")wantedDeleteUncertain.add(key);
+    if(!checking&&(error.code==="UNVERIFIED_DELETE"||uncertainProfileSavedRemoval(error)))wantedDeleteUncertain.add(key);
     let status=deleteWanted.nextElementSibling;
     if(!status||!status.matches("[data-profile-wanted-error]")){status=document.createElement("p");status.dataset.profileWantedError="";status.setAttribute("role","alert");deleteWanted.after(status)}
     status.textContent=wantedDeleteUncertain.has(key)?"Removal status uncertain. Reconnect and check status before trying again.":"Could not delete this post. Check your connection and retry.";
