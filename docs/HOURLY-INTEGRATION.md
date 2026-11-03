@@ -1,12 +1,13 @@
-# Hourly integration — 2026-11-03 10:16 CT
+# Hourly integration — 2026-11-03 11:10 CT
 
 ## DONE
-- Single draft PR #52, staging base `8dbfa40ef703e017b49ba37a813ffac429a8265f`. Privacy source `a0bd73b7`; initial tests `25f05800`; mid-load block `8dbcfbb`; missing follow fixture `28f7555`; account-switch-in-flight regression `5a00d2c5e2859f2153297d0c9fb5f49a971310b4`.
-- Five focused source-extracted Node scenarios now committed: cold blocked lookup, lookup error, cached block, block during rating, and viewer account switch during rating. No test run claimed. Current staging comparison at inspection: 7 ahead/0 behind before this increment; check fresh parity before review.
-- Prior #45/#49/#50/#51 staged; no duplicates. Trunk 9 #37 and four immutable hold branches untouched.
+- One draft candidate: PR #52, `dev/integration-blocked-profile-20261103` against staging `8dbfa40ef703e017b49ba37a813ffac429a8265f`; current comparison **12 ahead / 0 behind**, only `index.html`, one focused Node test and this checkpoint changed. Privacy source `a0bd73b7`; account-switch regression `5a00d2c5`; follow-fixture repair `28f7555`.
+- Read staging coordination, V1 scoreboard and active checkpoint; inspected actual profile handler and current test file. **Six** committed Node cases (not five): cold blocked lookup, failed lookup, cached block, block during rating, account switch during rating, and **unblocked positive path reaches rating load**. Positive case is a partial-path fixture, **not successful buyer render**.
+- No PR reviews recorded. Existing #45/#49/#50/#51 staged fixes, Trunk 9 #37 and four immutable hold refs untouched.
 
 ## IN PROGRESS
-- **T1.5 CANDIDATE / UX BLOCKED.** Jayden must never see blocked collector identity or previous account's profile after switching. Tanner's unblocked public profile must remain visible; positive signed path unverified. GitHub checkout DNS fails in this runtime; no native Node/CI, signed staging, independent mobile light/dark/keyboard, physical Android or served-asset parity evidence for this PR.
+- **T1.5 CANDIDATE / UX BLOCKED** (privacy subflow only). No native Node execution or signed browser proof; no CI run returned for previously recorded head `577c0314`. Repository checkout failed DNS resolution (`github.com`) this run. Manual G's six V8 mocks are separate evidence, not native or signed.
+- Jayden: blocked seller identity and prior-account profile must not leak during cold cache, offline or account change. Tanner: legitimate unblocked collector profile and listings must still render. Source-level review is not independent UX approval.
 
 ## NEXT
-- Run `node --test tests/security/integration-blocked-profile.test.cjs` at PR #52 exact head. Repair only observed failures; manual G independently verifies signed blocked/unblocked and account-switch journeys before any protected staging merge/deployment.
+- Execute `node --test tests/security/integration-blocked-profile.test.cjs` against PR #52 exact current head in an authorized Node runner. If green, obtain independent reviewer plus signed blocked/unblocked/account-switch buyer readback on protected staging **after manual G merge/deploy only**; check mobile light/dark, keyboard and physical Android separately. No further integration PR until this one is resolved.
