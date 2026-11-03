@@ -170,6 +170,8 @@ test('wanted board tab controls are accessible and community is the default on o
 
 test('posting a wanted item opens My Wanted and account switches reset to Community', () => {
   assert.match(html,/toast\("Wanted post published!"\);setWantedView\("mine"\)/);
-  assert.match(html,/previousWantedViewer!==\(currentUser\?\.id\|\|null\)/);
+  assert.match(html,/previousViewerId!==\(currentUser\?\.id\|\|null\)/);
+  // Privacy and Wanted invalidation share one account boundary on merged staging.
+  assert.match(html,/\+\+publicProfileVersion;[\s\S]{0,400}\+\+wantedLoadVersion;\s*wantedView="community"/);
   assert.match(html,/\+\+wantedLoadVersion;\s*wantedView="community"/);
 });
