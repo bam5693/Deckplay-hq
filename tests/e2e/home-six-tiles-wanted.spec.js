@@ -13,9 +13,9 @@ async function setup(page,viewer='buyer'){
    {id:'own-1',user_id:'buyer',title:'My Black Yamato',game:'one_piece',details:'ST-31',offer_type:'buy',budget:30},
    {id:'other-1',user_id:'seller',title:'Community Charizard',game:'pokemon',details:'Looking for holo',offer_type:'either',budget:45}
   ];
-  window.wantedDeletes=[];
+  window.wantedDeletes=[];window.wantedPublishes=[];
   supabaseClient.from=table=>{
-   const filters=[];let removing=false;
+   const filters=[];let removing=false,inserting=null;
    const query={
     select(){return this},
     order(){return this},
@@ -24,7 +24,13 @@ async function setup(page,viewer='buyer'){
     neq(k,v){filters.push({k,v,op:'neq'});return this},
     in(k,v){filters.push({k,v,op:'in'});return this},
     delete(){removing=true;return this},
+    insert(payload){inserting=payload;return this},
     then(resolve,reject){
+     if(inserting){
+      window.wantedPublishes.push(inserting);
+      window.wantedFixture.push({id:'new-2',...inserting});
+      return Promise.resolve({data:null,error:null}).then(resolve,reject);
+     }
      if(removing){
       wantedDeletes.push(Object.fromEntries(filters.map(f=>[f.k,f.v])));
       window.wantedFixture=window.wantedFixture.filter(p=>!filters.every(f=>p[f.k]===f.v));
@@ -101,4 +107,24 @@ test('reopening Wanted Board resets to Community without exposing another accoun
  await page.locator('#wantedMineTab').click();
  await expect(page.locator('#wantedGrid')).toContainText('Community Charizard');
  await expect(page.locator('#wantedGrid')).not.toContainText('My Black Yamato');
+});
+
+test('publishing a wanted item opens My Wanted and exposes owner-scoped deletion',async({page})=>{
+ await setup(page);
+ await page.locator('#homeWantedBoard').click();
+ await page.locator('#postWanted').click();
+ await expect(page.locator('#wantedModal')).toHaveClass(/open/);
+ await page.locator('#wantedItem').fill('Looking for Lugia');
+ await page.locator('#wantedGame').selectOption('pokemon');
+ await page.locator('#wantedOffer').selectOption('buy');
+ await page.locator('#wantedBudget').fill('20');
+ await page.locator('#wantedDetails').fill('English holo');
+ await page.locator('#wantedForm button[type="submit"]').click();
+ await expect(page.locator('#wantedModal')).not.toHaveClass(/open/);
+ await expect(page.locator('#wantedMineTab')).toHaveAttribute('aria-pressed','true');
+ await expect(page.locator('#wantedGrid')).toContainText('Looking for Lugia');
+ await expect(page.locator('#wantedGrid [data-delete-wanted="new-2"]')).toHaveCount(1);
+ const published=await page.evaluate(()=>window.wantedPublishes);
+ expect(published).toHaveLength(1);
+ expect(published[0]).toEqual(expect.objectContaining({user_id:'buyer',title:'Looking for Lugia',game:'pokemon',budget:20,offer_type:'buy'}));
 });
