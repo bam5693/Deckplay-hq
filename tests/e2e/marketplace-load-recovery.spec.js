@@ -28,6 +28,33 @@ test('buyer sees fresh active listings before slow profile-name lookup completes
  await page.evaluate(()=>completeProfileLookup({data:[{id:'synthetic-seller',username:'Example Collector'}],error:null}));
  await expect(page.locator('#grid')).toContainText('@Example Collector');
 });
+test('malformed catalog fails closed with retry but real empty catalog remains empty',async({page})=>{
+ const observations=await page.evaluate(async()=>{
+  let response=null;
+  const builder=()=>{const q={then:(resolve,reject)=>Promise.resolve({data:response,error:null}).then(resolve,reject)};
+   for(const method of ['select','eq','order','in','abortSignal'])q[method]=()=>q;return q};
+  const originalFrom=supabaseClient.from;
+  supabaseClient.from=()=>builder();
+  const card={id:'synthetic-card',seller_id:'synthetic-seller',title:'Synthetic One Piece card',
+   category:'trading_cards',price:20,condition:'like_new',image_urls:[]};
+  try{
+   const checks=[];
+   for(const [name,data] of [['null response',null],['missing seller',[{...card,seller_id:undefined}]],['missing price',[{...card,price:undefined}]],['valid empty',[]]]){
+    response=data;await loadListings();
+    checks.push({name,source:listingSource,count:items.length,
+     retry:!!document.querySelector('#grid [data-retry-marketplace]')});
+   }
+   return checks;
+  }finally{supabaseClient.from=originalFrom}
+ });
+ expect(observations).toEqual([
+  {name:'null response',source:'error',count:0,retry:true},
+  {name:'missing seller',source:'error',count:0,retry:true},
+  {name:'missing price',source:'error',count:0,retry:true},
+  {name:'valid empty',source:'live',count:0,retry:false}
+ ]);
+});
+
 test('buyer can refresh an empty search without losing typed filters',async({page})=>{
  await page.evaluate(()=>{
   window.marketTestRefreshes=0;
