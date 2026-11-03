@@ -1,1 +1,5 @@
-T5 private staging integration request — 2026-10-31. Deploy current staging branch including narrow listing preview and PWA improvements. Preserve private HTTP Basic Auth and isolated staging Supabase. Production untouched.
+2026-11-03 DeckPlay private staging-only deploy request.
+Release source: 06ae319997a718eee9180f2b67aca741306a4e5a.
+Verified focused regressions: Wanted 12/12, blocked collector privacy 18/18, security/unit 191/191.
+Deploy ONLY Worker deckplay-hq-staging using isolated Supabase prrrzeelltmyugssqnzk; retain Basic Auth, anonymous denial and noindex.
+Do not deploy to deckplayhq.com, alter production data/auth/storage, send invitations, enable payments, or certify signed acceptance without real tests.
