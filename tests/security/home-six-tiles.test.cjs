@@ -77,3 +77,93 @@ test('the new home tile opens and closes the existing wanted drawer', () => {
   assert.equal(attributes['homeWantedBoard:aria-expanded'], 'false');
   assert.equal(elements.wantedBackdrop.hidden, true);
 });
+
+
+function makeWantedViewHarness(ownerId = 'me') {
+  const begin = html.indexOf('let wantedView="community"');
+  const end = html.indexOf('function toggleWanted(open)', begin);
+  assert.ok(begin >= 0 && end > begin, 'Wanted view logic is available');
+  const source = html.slice(begin, end);
+  const rows = [
+    {id:'p1',user_id:'me',title:'My Luffy',details:'ST01',game:'one_piece',offer_type:'buy',budget:100},
+    {id:'p2',user_id:'someone',title:'Other Charizard',details:'Pokémon',game:'pokemon',offer_type:'either',budget:60}
+  ];
+  const grid = {innerHTML:'',textContent:'',attrs:{},setAttribute(k,v){this.attrs[k]=v}};
+  const calls = [];
+  const tabs = ['community','mine'].map(view => ({
+    dataset:{wantedView:view},attrs:{},
+    addEventListener() {},
+    setAttribute(k,v){this.attrs[k]=v}
+  }));
+  function query(table) {
+    const filters = [];
+    return {
+      select(){return this},
+      order(){return this},
+      limit(){return this},
+      eq(k,v){filters.push({k,v,op:'eq'});return this},
+      neq(k,v){filters.push({k,v,op:'neq'});return this},
+      in(k,v){filters.push({k,v,op:'in'});return this},
+      then(resolve,reject) {
+        calls.push({table,filters:[...filters]});
+        let data = table==='wanted_posts'?rows:[{id:'me',username:'Me'},{id:'someone',username:'Someone'}];
+        for(const f of filters)
+          data=data.filter(row => f.op==='eq'?row[f.k]===f.v:f.op==='neq'?row[f.k]!==f.v:f.v.includes(row[f.k]));
+        return Promise.resolve({data,error:null}).then(resolve,reject);
+      }
+    };
+  }
+  const context = {
+    currentUser:ownerId?{id:ownerId}:null,
+    document:{
+      getElementById:id=>id==='wantedGrid'?grid:id==='wantedGame'?{options:[]}:null,
+      querySelectorAll:selector=>selector==='[data-wanted-view]'?tabs:[]
+    },
+    supabaseClient:{from:query},
+    blockedCollectorIds:new Set(),
+    tcgNames:{one_piece:'One Piece',pokemon:'Pokémon'},
+    escapeHtml:x=>String(x),
+    exactWantedMatches:()=>[]
+  };
+  vm.createContext(context);
+  vm.runInContext(source + '\nthis.loadWantedForTest=loadWanted;this.setWantedViewForTest=setWantedView;', context);
+  return {context,grid,tabs,calls};
+}
+
+test('community wanted view shows other collectors and excludes own posts', async () => {
+  const h = makeWantedViewHarness();
+  await h.context.loadWantedForTest();
+  assert.match(h.grid.innerHTML,/Other Charizard/);
+  assert.doesNotMatch(h.grid.innerHTML,/My Luffy|data-delete-wanted/);
+  assert.equal(h.grid.attrs['aria-label'],'Community wanted posts');
+  assert.equal(h.tabs[0].attrs['aria-pressed'],'true');
+  assert.ok(h.calls.some(c=>c.table==='wanted_posts'&&c.filters.some(f=>f.op==='neq'&&f.k==='user_id'&&f.v==='me')));
+});
+
+test('my wanted view shows only own posts with a Delete button', async () => {
+  const h = makeWantedViewHarness();
+  h.context.setWantedViewForTest('mine');
+  await h.context.loadWantedForTest();
+  assert.match(h.grid.innerHTML,/My Luffy/);
+  assert.match(h.grid.innerHTML,/data-delete-wanted="p1"/);
+  assert.doesNotMatch(h.grid.innerHTML,/Other Charizard/);
+  assert.equal(h.grid.attrs['aria-label'],'My wanted posts');
+  assert.equal(h.tabs[1].attrs['aria-pressed'],'true');
+  assert.ok(h.calls.some(c=>c.table==='wanted_posts'&&c.filters.some(f=>f.op==='eq'&&f.k==='user_id'&&f.v==='me')));
+});
+
+test('signed-out My Wanted view prompts sign-in without showing account posts', async () => {
+  const h = makeWantedViewHarness(null);
+  h.context.setWantedViewForTest('mine');
+  await h.context.loadWantedForTest();
+  assert.match(h.grid.innerHTML,/Sign in to view and manage/);
+  assert.match(h.grid.innerHTML,/data-wanted-signin/);
+  assert.doesNotMatch(h.grid.innerHTML,/My Luffy|Other Charizard/);
+});
+
+test('wanted board tab controls are accessible and community is the default on open', () => {
+  assert.match(html,/id="wantedCommunityTab"[^>]*data-wanted-view="community"[^>]*aria-pressed="true"/);
+  assert.match(html,/id="wantedMineTab"[^>]*data-wanted-view="mine"[^>]*aria-pressed="false"/);
+  assert.match(html,/if\(open\)\{wantedView="community";loadWanted\(\)\}/);
+  assert.match(html,/\.wanted-view-tabs button\{[^}]*min-height:48px/);
+});
