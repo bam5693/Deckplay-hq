@@ -153,4 +153,12 @@ test('Jayden: an explicit newer full decklist replaces superseded cards in buyer
   assert.doesNotMatch(value,/2x Old Card/);
   assert.match(value,/Sleeved by seller/);
  }
+ // An intentional type change is not a metadata-only edit: old deck contents must disappear.
+ for(const type of ['Single item / card','Card lot / collection','Sealed box / packs / product']){
+  const converted=old+'\n\n[Listing classification]\nListing type: '+type+'\nSet: Current Release\n[End classification]';
+  for(const value of [currentSearch(converted),readable(converted)]){
+   assert.doesNotMatch(value,/2x Old Card/);
+   assert.match(value,/Current Release/);
+  }
+ }
 });
