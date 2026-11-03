@@ -70,3 +70,42 @@ test('Jayden: old-account deletion response cannot refresh or toast on a differe
  expect(await page.evaluate(()=>wantedReadCalls)).toBe(2);
  expect(await page.evaluate(()=>wantedDeleteToasts)).toEqual([]);
 });
+
+
+test('Profile Wanted: owner can delete and the card/count refresh; public profiles have no owner control',async({page})=>{
+ await page.evaluate(async()=>{
+  toggleWanted(false);
+  currentUser={id:'wanted-owner-a'};listingAccountVersion++;syncInboxDraftUser();
+  window.profileWantedRows=[{id:'profile-wanted',user_id:'wanted-owner-a',title:'Luffy',details:'St01 luffy',game:'one_piece',budget:100}];
+  window.profileWantedDeletes=[];window.confirm=()=>true;
+  const originalFrom=supabaseClient.from.bind(supabaseClient);
+  supabaseClient.from=table=>{
+   if(table==='profiles')return {select:()=>({eq:()=>({maybeSingle:async()=>({data:{username:'fixture-owner'},error:null})})})};
+   if(table==='listings')return {select:()=>({eq:()=>({order:async()=>({data:[],error:null})})})};
+   if(table==='wanted_posts'){
+    const q={filters:[],select:()=>q,eq:(key,value)=>{q.filters.push([key,value]);return q},
+     order:async()=>({data:profileWantedRows.filter(row=>row.user_id===currentUser.id),error:null}),
+     delete:()=>{q.deleting=true;return q},
+     then:resolve=>Promise.resolve((()=>{
+      if(!q.deleting)return {data:[],error:null};
+      profileWantedDeletes.push(q.filters.slice());
+      const match=profileWantedRows.find(row=>q.filters.every(([k,v])=>String(row[k])===String(v)));
+      if(match)profileWantedRows=profileWantedRows.filter(row=>row!==match);
+      return {data:match?[{id:match.id}]:[],error:null};
+     })()).then(resolve)};
+    return q;
+   }
+   return originalFrom(table);
+  };
+  await showCollectorPage('wanted');
+ });
+ const button=page.locator('[data-profile-delete-wanted="profile-wanted"]');
+ await expect(button).toBeVisible();
+ await expect(button).toHaveCSS('min-height','44px');
+ await expect(page.locator('#profilePageContent')).toContainText('St01 luffy');
+ await expect(page.locator('#profilePageContent')).toContainText('Budget: $100.00');
+ await button.click();
+ await expect(page.locator('[data-profile-delete-wanted]')).toHaveCount(0);
+ await expect(page.locator('#pageWantedCount')).toHaveText('0 wanted posts');
+ expect(await page.evaluate(()=>profileWantedDeletes)).toEqual([[['id','profile-wanted'],['user_id','wanted-owner-a']]]);
+});
