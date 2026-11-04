@@ -63,7 +63,7 @@ test('refresh failure retains previous saves and does not claim confirmation',as
 });
 test('a pre-toggle refresh invalidated by a new optimistic write cannot repaint',async()=>{
  const h=harness();const load=h.context.loadSavedListings();
- h.context.saved.add('listing-1');h.context.savedListingsLoadVersion++;
+ h.context.saved.add('listing-1');vm.runInContext('++savedListingsLoadVersion',h.context);
  h.calls[0].request.resolve({data:[],error:null});await load;
  assert.equal(h.saved.has('listing-1'),true);
  assert.equal(h.views.length,0);
