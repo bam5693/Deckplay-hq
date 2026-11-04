@@ -3416,7 +3416,7 @@ document.getElementById("messageInbox").addEventListener("click",async e=>{
    if(accept)await loadListings();
     if(!sameCollector())return;
    await loadInbox();refreshTradeAlerts();
-  }catch(error){if(sameCollector()){toast(committed?"Counteroffer updated, but Inbox could not refresh. Refresh before responding again.":(error.message||"Counteroffer response could not be confirmed.")+" Refresh before retrying.","error");if(!committed)await loadInbox().catch(()=>{})}}
+  }catch(error){if(sameCollector()){toast(committed?"Counteroffer updated, but Inbox could not refresh. Refresh before responding again.":tradeResponseErrorMessage(error),"error");if(!committed)await loadInbox().catch(()=>{})}}
   finally{pendingInboxDealActions.delete(key);if(sameCollector())buttons.forEach(b=>{if(b.isConnected){b.disabled=false;b.removeAttribute("aria-busy")}})}
   return;
  }
@@ -3437,7 +3437,7 @@ document.getElementById("messageInbox").addEventListener("click",async e=>{
   try{
    const {error}=await supabaseClient.rpc("respond_trade_offer",{p_offer:id,p_action:action});
    if(!sameCollector())return;
-   if(error){toast(error.message||"This trade has already changed. Refreshing the conversation.","error");await loadInbox()}
+   if(error){toast(tradeResponseErrorMessage(error),"error");await loadInbox()}
    else{
     committed=true;
     toast(action==="accepted"?"Trade accepted — item reserved. No payment has been taken.":"Trade "+action);
@@ -3445,7 +3445,7 @@ document.getElementById("messageInbox").addEventListener("click",async e=>{
     if(!sameCollector())return;
     await loadInbox();refreshTradeAlerts();
    }
-  }catch(error){if(sameCollector()){toast(committed?"Trade updated, but Inbox could not refresh. Refresh before responding again.":(error.message||"Trade response could not be confirmed.")+" Refresh before retrying.","error");if(!committed)await loadInbox().catch(()=>{})}}
+  }catch(error){if(sameCollector()){toast(committed?"Trade updated, but Inbox could not refresh. Refresh before responding again.":tradeResponseErrorMessage(error),"error");if(!committed)await loadInbox().catch(()=>{})}}
   finally{pendingInboxDealActions.delete(key);if(sameCollector())buttons.forEach(button=>{if(button.isConnected){button.disabled=false;button.removeAttribute("aria-busy")}})}
   return;
  }
@@ -3620,6 +3620,12 @@ async function loadTradeOffers(focusOfferId=null){
   else toast("That trade is no longer available in your account.");
  }
 }
+function tradeResponseErrorMessage(error){
+ const message=String(error?.message||"");
+ if(/trade is closed|counteroffer is closed|listing is not available|offered item unavailable|an item changed since this proposal/i.test(message))return "This trade or one of its items changed before your response went through. Refresh to see its latest status.";
+ if(/respond to the pending counteroffer first|counteroffer is already pending/i.test(message))return "A counteroffer is waiting. Review it before accepting the original trade.";
+ return "We couldn't confirm your trade response. Refresh your trades to check its status before retrying.";
+}
 document.getElementById("tradeOffersList").addEventListener("click",async e=>{
  const userId=currentUser?.id,accountVersion=messageAccountVersion;if(!userId)return;
  const sameCollector=()=>currentUser?.id===userId&&messageAccountVersion===accountVersion;
@@ -3652,7 +3658,7 @@ document.getElementById("tradeOffersList").addEventListener("click",async e=>{
    if(!sameCollector())return;
    await loadTradeOffers();if(!document.getElementById("inboxPage").hidden)await loadInbox();void refreshTradeAlerts();
   }catch(refreshError){if(sameCollector())toast("Trade updated, but the screen could not refresh. Refresh to see its latest status.","error")}
- }catch(error){if(sameCollector()){toast(error.message||"Could not confirm trade response. Refresh to check its status before retrying.","error");await loadTradeOffers().catch(()=>{})}}
+ }catch(error){if(sameCollector()){toast(tradeResponseErrorMessage(error),"error");await loadTradeOffers().catch(()=>{})}}
  finally{pendingInboxDealActions.delete(key);if(sameCollector())buttons.forEach(b=>{if(b.isConnected){b.disabled=false;b.removeAttribute("aria-busy")}})}
 });
 document.getElementById("counterForm").addEventListener("submit",async e=>{
