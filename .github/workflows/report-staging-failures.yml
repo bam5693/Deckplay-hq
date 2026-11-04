@@ -31,7 +31,7 @@ jobs:
         run: node --test tests/ci/staging-failure-report.test.cjs
 
   report:
-    if: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.head_branch == 'test/staging-reporting' }}
+    if: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'failure' && github.event.workflow_run.head_branch == 'test/staging-reporting' && github.event.workflow_run.head_repository.full_name == github.repository }}
     runs-on: ubuntu-latest
     timeout-minutes: 3
     permissions:
@@ -59,7 +59,7 @@ jobs:
             } catch (error) {
               core.warning('Could not inspect failed steps; issue remains visibly unclassified: ' + error.message);
             }
-            const report = prepareFailureReport({ run, jobs, existing });
+            const report = prepareFailureReport({ run, jobs, existing, trustedRepository: `${context.repo.owner}/${context.repo.repo}` });
             if (report.action === 'ignore') {
               core.info('No new staging failure report needed: ' + report.reason);
             } else if (report.action === 'update') {
