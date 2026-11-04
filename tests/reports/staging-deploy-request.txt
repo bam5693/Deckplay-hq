@@ -3,3 +3,5 @@ Release source: 06ae319997a718eee9180f2b67aca741306a4e5a.
 Verified focused regressions: Wanted 12/12, blocked collector privacy 18/18, security/unit 191/191.
 Deploy ONLY Worker deckplay-hq-staging using isolated Supabase prrrzeelltmyugssqnzk; retain Basic Auth, anonymous denial and noindex.
 Do not deploy to deckplayhq.com, alter production data/auth/storage, send invitations, enable payments, or certify signed acceptance without real tests.
+
+2026-11-04 Manual G staging-only deploy after PR #82 merge 456346a0a2e59f2d13a205e3c6d9b315d9932413; parity check run 41775981907 confirmed deployed staging assets stale. Use existing protected deckplay-staging environment and wrangler.staging.jsonc; verify private auth gate. NEVER deploy production, never mutate main/production Supabase.
