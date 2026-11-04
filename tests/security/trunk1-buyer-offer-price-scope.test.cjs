@@ -15,8 +15,9 @@ function openOffer(disclosedQuantity) {
   const opened = [];
   const nodes = {
     priceOfferContext: { textContent: '' },
-    priceOfferAmount: { value: '' },
+    priceOfferAmount: { value: '', addEventListener: () => {} },
     priceOfferStatus: { textContent: '' },
+    detailContent: { addEventListener: (_event, handler) => { onClick = handler; } },
   };
   const items = [{
     databaseId: 'fixture-lot',
