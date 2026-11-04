@@ -21,3 +21,8 @@ Deploy succeeded in 41892211512 at source SHA 9c3acc839baad0de2db594034b886ade11
 
 
 2026-11-04 post-T1.4 deployment run 41895159079, deploy source SHA 720c9dc73bb029ab5550a2a1e03237424c6219b2. Verify served staging assets exactly match that current branch source, Basic Auth remains private (anonymous HTTP 401), and isolated Supabase target remains prrrzeelltmyugssqnzk. Read-only; no production changes.
+
+
+2026-11-04 T4 Wanted publish-recovery staging verification.
+Deployed app source: f1a3ae8b128b6df03c330f7ae44591bf421e1f54; current staging request HEAD: f210d722ba42cf412cd2999e227e1a282903e211.
+Read-only exact asset parity and anonymous HTTP Basic 401 only. No deployment, database writes, production, or main.
