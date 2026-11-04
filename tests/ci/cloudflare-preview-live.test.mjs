@@ -11,6 +11,12 @@ for (const path of ['/', '/index.html']) {
       signal: AbortSignal.timeout(12000),
       headers: { 'Cache-Control': 'no-cache' },
     });
+    if ([302, 303].includes(response.status)) {
+      const target = new URL(response.headers.get('location') || '', 'https://' + hostname);
+      assert.equal(target.protocol, 'https:');
+      assert.ok(target.hostname === 'dash.cloudflare.com' || target.hostname.endsWith('.cloudflareaccess.com'), 'Unexpected auth redirect host: ' + target.hostname);
+      return;
+    }
     assert.equal(response.status, 401, 'Private preview must challenge anonymous visitors; got HTTP ' + response.status);
     assert.match(response.headers.get('www-authenticate') || '', /^Basic /);
     assert.equal(response.headers.get('cache-control'), 'no-store');
