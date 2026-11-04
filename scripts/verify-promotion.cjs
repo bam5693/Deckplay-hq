@@ -48,6 +48,7 @@ async function main() {
   const reviews = gh('repos/'+repo+'/pulls/'+prNumber+'/reviews?per_page=100');
   const data = gh('repos/'+repo+'/commits/'+requestedSha+'/check-runs?per_page=100');
   const status = gh('repos/'+repo+'/commits/'+requestedSha+'/status');
+  requireTrue(data.total_count === (data.check_runs||[]).length, 'Truncated CI check list: not all reported checks were verified');
   validate({pr,files,reviews,checks:data.check_runs||[],commitStatus:status});
   fs.appendFileSync(process.env.GITHUB_OUTPUT, 'head='+requestedSha+'\nbase='+(lane==='hotfix'?'main':'test/staging-reporting')+'\n');
   console.log('PASS: exact-head PR, distinct reviewer, all reported CI, UX evidence, and safe target verified');
