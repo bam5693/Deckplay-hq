@@ -55,3 +55,8 @@ Read-only verify every served asset matches the staging build and anonymous acce
 2026-11-04 SERIAL-18 T4.3 discovery-alert privacy deployment verification.
 Staging deploy succeeded at run 41920380072 with request/source SHA 24bb74dfcc3005f64056f635c7e5634dc12495c8; app fix at 4929741337d1fc59dc2550b4b51a6624b19797b9. Focused discovery-alert privacy tests pass 6/6, covering blocked actor/seller filtering, malformed/offline block retry, and live seller recheck before navigation.
 Read-only verify every served asset against this exact staging build and confirm anonymous Basic Auth 401. No production, main or data changes.
+
+
+2026-11-04 SERIAL-18 PR #10 profile-load fail-closed recovery parity.
+Staging-only deployment succeeded at run 41920882765 for request/source SHA 627e67c8c4094588dc6cfa90cd73b85f231b835e. Exact app source is cdd248e65e6b981264a148693a08335823f06b73; combined profile/follow/alert regressions pass 18/18 and inline scripts pass node --check.
+Read-only compare all served assets with this deployed staging build and confirm anonymous Basic Auth returns 401. No production, main, DB, credentials or customer data changes.
