@@ -147,7 +147,7 @@ async function main(){
  if(mode==='rehearse'){const result=await rehearseStorageRestore(args[0],args[1]);process.stdout.write('PASS: '+result.count+' Storage files restored offline and reverified\n');return}
  if(mode!=='backup'||args.length!==1)throw Error('Usage: node script.cjs backup <private-dir> | verify <archive-dir> | rehearse <archive-dir> <new-empty-dir>');
  if(!process.env.DATABASE_URL)throw Error('DATABASE_URL must be provided privately for inventory comparison');
- const count=Number(execFileSync('psql',[process.env.DATABASE_URL,'-X','-tA','-v','ON_ERROR_STOP=1','-c','select count(*) from storage.objects where id is not null'],{encoding:'utf8',timeout:15000}).trim());
+ const count=Number(execFileSync('psql',['-X','-tA','-v','ON_ERROR_STOP=1','-c','select count(*) from storage.objects where id is not null'],{encoding:'utf8',timeout:15000,env:{...process.env,PGDATABASE:process.env.DATABASE_URL}}).trim());
  const result=await createStorageBackup({key:process.env.SUPABASE_SERVICE_ROLE_KEY,root:args[0],expectedCount:count});
  process.stdout.write('PASS: '+result.count+' actual Storage file bytes backed up and verified at '+result.dir+'\n');
  process.stdout.write('OFFLINE REHEARSAL REQUIRED: run rehearse to an empty local directory; protect this private backup.\n');
