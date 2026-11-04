@@ -15,7 +15,9 @@ function harness(error = null) {
     render: () => { renders++; },
     toast: message => notices.push(message),
     openModal: () => { throw Error('unexpected login prompt'); },
-    AbortSignal,
+    // The browser supplies timer globals; include them in the isolated VM so
+    // bounded-write tests exercise real request outcomes instead of ReferenceError.
+    AbortSignal, setTimeout, clearTimeout,
     supabaseClient: {from: () => ({
       insert: async () => ({error}),
       delete: () => ({eq: () => ({eq: async () => ({error})})})
