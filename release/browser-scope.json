@@ -1,12 +1,9 @@
 {
-  "purpose": "Focused non-production browser verification of missing V1 account controls",
+  "purpose": "Focused non-production browser verification of marketplace newest/oldest ordering and stale listing response recovery",
   "baseIndexBlob": "f5b75dace31f36be2271b9ad822b6844f467801d",
   "indexBlob": "c104ea19f84faa4578ad74843b1912f1183e1bf5",
   "specs": [
-    "tests/e2e/auth-recovery.spec.js",
-    "tests/e2e/account-boundaries.spec.js",
-    "tests/e2e/regressions.spec.js",
-    "tests/e2e/smoke.spec.js"
+    "tests/e2e/marketplace-ordering-recovery.spec.js"
   ],
-  "note": "Scoped checks do not authorize V1 release; full release/UX/API acceptance remains required"
+  "note": "This scope runs only the two requested marketplace ordering/recovery cases on desktop and mobile; it does not authorize V1 release"
 }
