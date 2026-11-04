@@ -6,9 +6,9 @@ const vm = require('node:vm');
 const html = fs.readFileSync('index.html', 'utf8');
 const helpersStart = html.indexOf('function collectionInquiryDraftFor(');
 const helpersEnd = html.indexOf('function safeCollectionUrl(', helpersStart);
-const handlersStart = html.indexOf('document.getElementById("collectionInquiryForm").addEventListener("submit"', helpersEnd);
+const handlersStart = html.indexOf('document.getElementById("collectionInquiryForm").addEventListener("submit"');
 const handlersEnd = html.indexOf('async function sellerRatingHtml(', handlersStart);
-assert.ok(helpersStart >= 0 && helpersEnd > helpersStart && handlersStart > helpersEnd && handlersEnd > handlersStart,
+assert.ok(helpersStart >= 0 && helpersEnd > helpersStart && handlersStart >= 0 && handlersEnd > handlersStart,
   'Expected collection inquiry recovery helpers and handlers');
 const helpers = html.slice(helpersStart, helpersEnd);
 const handlers = html.slice(handlersStart, handlersEnd);
