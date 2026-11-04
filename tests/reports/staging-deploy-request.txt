@@ -102,3 +102,8 @@ Deploy ONLY the latest test/staging-reporting build to isolated Worker deckplay-
 2026-11-04 SERIAL-18 PR #10 T4.4 malformed public collection links.
 Exact app source: fa50c043211aa0db290396fc0aa6574bdc47fa73. Malformed legacy entries are skipped before the three-link cap, so null/invalid values no longer crash profile rendering or hide later valid links; ordinary contact visibility uses the valid-link count and inquiry consent/block restrictions remain enforced. Eight actual-helper assertions pass; public-profile timeout checks 3/3, all five inline scripts and the new collection regression spec syntax-check clean; staging browser workflow passed at 41921547134.
 Deploy ONLY isolated Worker deckplay-hq-staging with Supabase prrrzeelltmyugssqnzk; retain Basic Auth, noindex and anonymous denial. Afterward verify exact served asset parity. No production/main/DB/credentials/payments/customer-data changes.
+
+
+2026-11-04 SERIAL-18 PR #10 T4.6 ambiguous collection-inquiry recovery.
+Exact app source: 50f2f1e1b66fe0bf0cb7b60a3a50020b38884f06. A timed-out or lost network/5xx response preserves the draft and blocks another send until the user opens Inbox and separately confirms the earlier inquiry is absent; failed Inbox navigation keeps the lock. Definite permission rejection remains retryable. Exact-source mocked actual-handler suite passes 4/4; collection helper suite passed 8/8; five inline scripts and both focused regression files syntax-check clean.
+Deploy ONLY private Worker deckplay-hq-staging with isolated Supabase prrrzeelltmyugssqnzk; preserve Basic Auth, noindex and anonymous denial. Verify exact served asset parity after deploy. No production/main/DB/credentials/payments/customer-data changes.
