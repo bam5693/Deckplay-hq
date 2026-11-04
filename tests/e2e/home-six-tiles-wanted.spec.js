@@ -86,7 +86,7 @@ test('buyer switches between community and own posts, then deletes only their ow
 
 test('Wanted hides community posts until block response is validated',async({page})=>{
  await setup(page);
- await page.evaluate(()=>{wantedBlockRows=[{}]});
+ await page.evaluate(()=>{wantedBlockRows=[{blocker_id:'buyer'}]});
  await page.locator('#homeWantedBoard').click();
  await expect(page.locator('#wantedGrid')).toContainText('Could not verify blocked collectors.');
  await expect(page.locator('#wantedGrid')).not.toContainText('Community Charizard');
