@@ -70,3 +70,8 @@ Read-only compare served assets to this staging build and confirm anonymous Basi
 2026-11-04 SERIAL-18 PR #10 malformed public collection-link parity.
 Staging deploy succeeded at run 41922597765. App fix fa50c043211aa0db290396fc0aa6574bdc47fa73; eight actual-helper assertions passed, and all five inline scripts plus the focused regression syntax-check passed.
 Read-only exact served-asset comparison and anonymous Basic Auth 401 only. No production/main/DB changes.
+
+
+2026-11-04 SERIAL-18 PR #10 T4.6 uncertain collection inquiry parity.
+Staging deploy succeeded at run 41923585266. Exact app source 50f2f1e1b66fe0bf0cb7b60a3a50020b38884f06; mocked actual-handler cases pass 4/4 for timeout, network loss, failed Inbox navigation, explicit check-before-retry and definite rejection. No production/main/DB changes.
+Read-only exact served asset comparison and anonymous Basic Auth 401 only.
