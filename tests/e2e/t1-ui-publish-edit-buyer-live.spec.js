@@ -1,7 +1,7 @@
 'use strict';
 const {test,expect,devices}=require('@playwright/test');
 const jpeg=require('jpeg-js');
-const {signIn,cleanup,marker}=require('../helpers/staging.cjs');
+const {signIn,cleanup,marker,seedListing}=require('../helpers/staging.cjs');
 
 // Exactly one staging-only, disposable REAL UI publish/edit/buyer readback.
 // The protected private-staging runner supplies staging-only credentials.
@@ -97,6 +97,42 @@ test('T1 signed UI publish and edit reaches a separate mobile buyer',async({page
  }finally{
   if(buyerContext)await buyerContext.close();
   await page.evaluate(()=>listingEditor.reset());
+  await cleanup(page,title);
+ }
+});
+
+
+test('T1 malformed itemized lot is not presented as a confident quantity',async({page,browser})=>{
+ test.setTimeout(90000);
+ const title=marker();let buyerContext=null;
+ const expectedOrigin='https://deckplay-hq-staging.cstivers56.workers.dev';
+ const project='https://prrrzeelltmyugssqnzk.supabase.co';
+ try{
+  await signIn(page,'SELLER');
+  expect(await page.evaluate(()=>({origin:location.origin,project:SUPABASE_URL,email:currentUser?.email})))
+   .toEqual({origin:expectedOrigin,project,email:'deckplay-seller@deckplay.test'});
+  const malformed='TEST ONLY lot disclosure check.\\n[Listing contents]\\nQuantity included: 4\\nUnit: cards\\nSold together for the listing price.\\nContents:\\n3x One Piece card\\n[End listing contents]';
+  const id=await seedListing(page,title,{description:malformed,tcg_game:'one_piece'});
+  buyerContext=await browser.newContext({
+   ...devices['Pixel 7'],baseURL:process.env.DECKPLAY_STAGING_URL,
+   httpCredentials:{username:'deckplay',password:process.env.DECKPLAY_STAGING_ACCESS_PASSWORD},
+   ignoreHTTPSErrors:!!process.env.CODEX_NETWORK_PROXY_ACTIVE
+  });
+  const buyer=await buyerContext.newPage();await signIn(buyer,'BUYER');
+  expect(await buyer.evaluate(()=>({origin:location.origin,project:SUPABASE_URL,email:currentUser?.email})))
+   .toEqual({origin:expectedOrigin,project,email:'deckplay-buyer@deckplay.test'});
+  await buyer.evaluate(async()=>{showMainMarketplace();await loadListings()});
+  await buyer.locator('#search').fill(title);
+  const card=buyer.locator('#grid .card').filter({has:buyer.locator('[data-view="'+id+'"]')});
+  await expect(card).toHaveCount(1,{timeout:16000});
+  await expect(card).not.toContainText('4 cards · lot price');
+  await card.locator('[data-view]').click();
+  await expect(buyer.locator('#detailTitle')).toHaveText(title);
+  await expect(buyer.locator('#detailContent .detail-price-scope'))
+   .toHaveText('Asking price for this listing. Check the description for what is included.');
+  await expect(buyer.locator('#detailContent')).not.toContainText('4 cards · lot price');
+ }finally{
+  if(buyerContext)await buyerContext.close();
   await cleanup(page,title);
  }
 });
