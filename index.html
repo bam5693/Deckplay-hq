@@ -2824,7 +2824,7 @@ document.getElementById("collectionInquiryForm").addEventListener("submit",async
  try{const {error}=await readMarketplaceRequest(supabaseClient.rpc("send_collection_inquiry",{p_recipient:recipient,p_item:item,p_intent:intent,p_body:body}),10000);if(!current())return;if(error)throw error;collectionInquiryDraft=null;form.reset();closeModal("collectionInquiryModal");await showInboxPage(recipient);toast("Inquiry sent. Continue in your inbox.")}
  catch(error){if(current()){
   const message=String(error?.message||"");
-  if(/timed out/i.test(message)){
+  if(/timed out|failed to fetch|networkerror|load failed|connection reset|econnreset|etimedout/i.test(message)||[502,503,504].includes(Number(error?.status))){
    form.dataset.deliveryUncertain="true";rememberCollectionInquiryDraft();
    status.textContent="We could not confirm whether your inquiry was sent. Check your Inbox before trying again. Your draft is preserved.";
    continueButton.textContent="Check inbox";continueButton.dataset.existingConversation="false";continueButton.hidden=false;continueButton.style.display="inline-flex";
