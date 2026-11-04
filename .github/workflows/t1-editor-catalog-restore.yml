@@ -1,0 +1,22 @@
+name: T1 editor catalog restoration focused
+on:
+  pull_request:
+    paths:
+      - 'listing-editor-classification.js'
+      - 'tests/security/t1-editor-catalog-restore.test.cjs'
+      - '.github/workflows/t1-editor-catalog-restore.yml'
+permissions:
+  contents: read
+concurrency:
+  group: t1-catalog-restore-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  catalog-restore:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify editor syntax and catalog restoration
+        run: |
+          node --check listing-editor-classification.js
+          node --test tests/security/t1-editor-catalog-restore.test.cjs

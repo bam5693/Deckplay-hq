@@ -82,6 +82,13 @@ function listingEditorExactCardChoice(selected,custom){
  if(choice&&!placeholder(choice))return choice;
  return override&&!placeholder(override)?override:'';
 }
+function listingEditorRestoreCatalogChoice(options,saved){
+ const value=String(saved||'').trim();
+ // Do not resurrect historical placeholder text as a custom exact release.
+ if(/^Other(?:\s*\/\s*unknown)?$/i.test(value))return {selected:'',custom:''};
+ const known=value&&Array.from(options||[]).some(option=>option.value===value);
+ return {selected:known?value:'',custom:known?'':value};
+}
 /* Independent editor controls clone the real seller catalog, without touching creation drafts. */
 window.createListingEditorClassification=(container,status)=>{
  container.innerHTML='<details><summary>Category, condition and item details</summary><label class="check-row"><input type="checkbox" id="editClassificationEnabled"> Change classification and item details</label><p class="file-help">Review your description when changing category. Your existing disclosures are preserved.</p><fieldset id="editClassificationFields" disabled style="border:0;padding:0;min-width:0;max-width:100%"></fieldset></details>';
@@ -174,16 +181,24 @@ window.createListingEditorClassification=(container,status)=>{
   set('category',row.category||'trading_cards');set('listingType',row.product_type||allowed[get('category')]?.[0]||'single');set('tcgGame',row.tcg_game);sets();set('collectibleSubcategory',row.collectible_subcategory);set('condition',row.condition||'used');
   const contents=readListingContents(row.description);set('listingIncludedQuantity',contents.quantity);set('listingQuantityUnit',contents.unit);set('listingContentsList',contents.contents);
   const description=String(row.description||'').replace(/\r\n/g,'\n');
-  const edits=[...description.matchAll(/(?:^|\n)\[Listing classification\]\n([\s\S]*?)\n\[End classification\]/g)];
-  const latest=edits.length?edits[edits.length-1][1]:null;
+  // The latest edited classification controls the actual item identity.
+  const latest=latestEditorClassification(description);
   const line=label=>listingEditorClassificationField(description,latest,label);
-  for(const [id,label]of [['gamePlatform','Platform'],['consoleItemType','Hardware type'],['consoleBrand','Brand'],['consoleModel','Model'],['consoleStorage','Storage / version'],['sportsSport','Sport'],['sportsBrand','Sports brand'],['sportsProductLine','Product line'],['sportsYear','Year'],['sportsPlayer','Player'],['gradingCompany','Grader'],['gradingScore','Grade'],['gradingCert','Certification'],['tcgCustomSet','Set'],['tcgCardNumber','Card number'],['tcgCustomVariant','Variant'],['tcgRarity','Rarity'],['tcgEdition','Edition / printing'],['tcgLanguage','Language'],['deckLeader','Deck'],['deckCardCount','Cards']])set(id,line(label));
+  for(const [id,label]of [['gamePlatform','Platform'],['consoleItemType','Hardware type'],['consoleBrand','Brand'],['consoleModel','Model'],['consoleStorage','Storage / version'],['sportsSport','Sport'],['sportsBrand','Sports brand'],['sportsProductLine','Product line'],['sportsYear','Year'],['sportsPlayer','Player'],['gradingCompany','Grader'],['gradingScore','Grade'],['gradingCert','Certification'],['tcgCardNumber','Card number'],['tcgRarity','Rarity'],['tcgEdition','Edition / printing'],['tcgLanguage','Language'],['deckLeader','Deck'],['deckCardCount','Cards']])set(id,line(label));
+  // Restore the saved era first: the catalog's set choices depend on it.
+  set('tcgEra',line('Era'));
+  deckplayFillOptions(controls.get('tcgSet'),deckplaySets[get('tcgGame')]?.[get('tcgEra')]||[],'Not specified');
+  const restoredSet=listingEditorRestoreCatalogChoice(controls.get('tcgSet').options,line('Set'));
+  set('tcgSet',restoredSet.selected);set('tcgCustomSet',restoredSet.custom);
+  const restoredVariant=listingEditorRestoreCatalogChoice(controls.get('tcgVariant').options,line('Variant'));
+  set('tcgVariant',restoredVariant.selected);set('tcgCustomVariant',restoredVariant.custom);
   if(get('tcgGame')==='sports_cards'){
    const exact=line('Sports brand')||line('Brand');
    if(exact){
+    const placeholder=/^Other(?:\s*\/\s*unknown)?$/i.test(exact);
     const known=[...controls.get('sportsBrand').options].some(o=>o.value===exact);
     set('sportsBrand',known?exact:'Other / Unknown');
-    set('sportsBrandCustom',known?'':exact);
+    set('sportsBrandCustom',known||placeholder?'':exact);
    }else if(get('sportsBrand')==='Other / Unknown')set('sportsBrandCustom','');
   }
   const conditionLine=line('Card condition');const option=[...controls.get('cardCondition').options].find(o=>o.textContent.trim()===conditionLine||(!latest&&description.includes('[Card Condition]\n'+o.textContent.trim())));
@@ -200,7 +215,7 @@ window.createListingEditorClassification=(container,status)=>{
   if(type==='deck'){const q=deckQuantitySummary(get('deckList')),declared=Number(get('deckCardCount'));if(q.invalid||!q.complete)throw Error('Every decklist line needs a valid quantity, such as 4x Card name, so the included card count can be verified.');if(q.total!==declared)throw Error('Deck quantities total '+q.total+' cards but the stated total is '+declared+'. Correct the decklist or card count before saving.')}
   if(type==='lot'&&!strip(description).trim())throw Error('Describe every item, quantity and condition included in the lot.');
   const lines=['Category: '+controls.get('category').selectedOptions[0].textContent,'Listing type: '+controls.get('listingType').selectedOptions[0].textContent];
-  const labels={gamePlatform:'Platform',consoleItemType:'Hardware type',consoleBrand:'Brand',consoleModel:'Model',consoleStorage:'Storage / version',sportsSport:'Sport',sportsBrand:'Sports brand',sportsProductLine:'Product line',sportsYear:'Year',sportsPlayer:'Player',gradingCompany:'Grader',gradingScore:'Grade',gradingCert:'Certification',tcgCardNumber:'Card number',tcgRarity:'Rarity',tcgEdition:'Edition / printing',tcgLanguage:'Language',deckLeader:'Deck',deckCardCount:'Cards'};
+  const labels={tcgEra:'Era',gamePlatform:'Platform',consoleItemType:'Hardware type',consoleBrand:'Brand',consoleModel:'Model',consoleStorage:'Storage / version',sportsSport:'Sport',sportsBrand:'Sports brand',sportsProductLine:'Product line',sportsYear:'Year',sportsPlayer:'Player',gradingCompany:'Grader',gradingScore:'Grade',gradingCert:'Certification',tcgCardNumber:'Card number',tcgRarity:'Rarity',tcgEdition:'Edition / printing',tcgLanguage:'Language',deckLeader:'Deck',deckCardCount:'Cards'};
   if(cards)lines.push('Card condition: '+(type==='sealed'?'Sealed / Unopened':controls.get('cardCondition').selectedOptions[0].textContent));
   for(const [id,label]of Object.entries(labels))if(!controls.get(id).disabled&&get(id).trim()){
    const exact=id==='sportsBrand'&&get(id)==='Other / Unknown'?get('sportsBrandCustom').trim():get(id).trim();
