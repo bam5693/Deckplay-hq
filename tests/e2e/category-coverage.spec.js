@@ -80,6 +80,10 @@ for(const persona of ['Charles','Kyle','Tanner','Jayden'])test(persona+' rotates
 test('every dependent catalog choice can be selected, including eras, sets, variants and grading',async({page})=>{
  await page.route('https://**/*',r=>r.abort());await page.goto('/');
  const checked=await page.evaluate(categoryCatalog);
+ // Guard the owner-requested sports product/brand distinction in real dropdowns.
+ // Upper Deck and O-Pee-Chee are separate seller choices, not synonyms.
+ expect(checked.controls.sportsBrand.map(o=>o.value)).toEqual(expect.arrayContaining(['Upper Deck','O-Pee-Chee','Pro Set','Pacific','Press Pass','Parkhurst','Leaf']));
+ expect(new Set(checked.controls.sportsBrand.map(o=>o.value)).size).toBe(checked.controls.sportsBrand.length);
  await page.evaluate(catalog=>{
   const choose=(id,value)=>{const el=document.getElementById(id);el.value=value;el.dispatchEvent(new Event('change',{bubbles:true}));if(el.value!==value)throw Error('Unavailable catalog choice '+id+':'+value)};
   for(const game of catalog.dependent){choose('listingType','single');choose('tcgGame',game.game);for(const era of game.sets){choose('tcgEra',era.era);for(const set of era.options)choose('tcgSet',set.value)}for(const variant of game.variants)choose('tcgVariant',variant.value)}
