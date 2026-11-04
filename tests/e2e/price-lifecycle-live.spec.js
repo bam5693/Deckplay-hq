@@ -31,7 +31,7 @@ test('T3.1 real price offer rejects invalid cents and respects accept, withdraw 
   await signIn(page,'SELLER');sellerSignedIn=true;
   const seller=await page.evaluate(()=>({id:currentUser?.id,email:currentUser?.email}));
   expect(seller.email).toBe('deckplay-seller@deckplay.test');
-  const acceptedListing=await seedListing(page,title,{description:'[Listing contents]\\nQuantity included: 4\\nUnit: cards\\nSold together for the listing price.\\n[End listing contents]\\nSynthetic 1983-84 O-Pee-Chee four-card lot.',tcg_game:'sports_cards',image_urls:[]});
+  const acceptedListing=await seedListing(page,title,{description:'[Listing contents]\nQuantity included: 4\nUnit: cards\nSold together for the listing price.\n[End listing contents]\nSynthetic 1983-84 O-Pee-Chee four-card lot.',tcg_game:'sports_cards',image_urls:[]});
   const withdrawnListing=await seedListing(page,title,{category:'video_games',description:'Synthetic game price withdrawal'});
   const declinedListing=await seedListing(page,title,{category:'collectibles',description:'Synthetic memorabilia price decline'});
   await signIn(buyer,'BUYER');buyerSignedIn=true;
