@@ -2324,6 +2324,12 @@ async function loadSavedListings(){
   if(!current())return;
   if(error)throw error;
   saved.clear();(data||[]).forEach(row=>saved.add(row.listing_id));
+  // A same-account refresh can return a snapshot older than an in-flight save/remove.
+  // Overlay only the current session's pending intent; do not resolve uncertain writes.
+  for(const change of window.favoriteActions?.pendingDesired?.()||[]){
+   if(change.owner!==userId||change.epoch!==listingAccountVersion)continue;
+   if(change.save)saved.add(change.id);else saved.delete(change.id);
+  }
   render();
  }catch(error){
   if(!current())return;
