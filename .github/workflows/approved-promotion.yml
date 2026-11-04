@@ -89,6 +89,9 @@ jobs:
             WORKFLOW=deploy-staging.yml
             gh workflow run "$WORKFLOW" --repo "$GITHUB_REPOSITORY" --ref "$TARGET"
           fi
+          # Never deploy a target branch that advanced after the approved merge.
+          REMOTE_SHA="$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$TARGET" --jq '.object.sha')"
+          test "$REMOTE_SHA" = "$MERGED" || { echo "::error::Target branch moved; refusing unapproved deployment"; exit 1; }
           echo "Merged SHA: $MERGED" >> "$GITHUB_STEP_SUMMARY"
           RUN_ID=""
           for i in {1..30}; do
