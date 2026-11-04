@@ -20,8 +20,12 @@ if(process.argv.includes('--publish')){
  const head=execFileSync('git',['rev-parse','HEAD'],{encoding:'utf8'}).trim();
  const branch=execFileSync('git',['branch','--show-current'],{encoding:'utf8'}).trim();
  if(branch!=='main')throw Error('Production deployment is restricted to main');
- if(gates.approvedApplicationTree!==execFileSync('git',['rev-parse','HEAD:index.html'],{encoding:'utf8'}).trim())throw Error('Application approval does not match this tree');
- if(gates.blockers.length||gates.productionSchemaVerified!==true||gates.previewAcceptanceVerified!==true||gates.rollbackVerified!==true)throw Error('Release gates remain unresolved: '+gates.blockers.join('; '));
- if(process.env.DECKPLAY_APPROVED_RELEASE_SHA!==head)throw Error('Explicit approved commit SHA does not match checkout');
+ const {validateNextV1Release}=require('./next-v1-release-approval.cjs');
+ const manifest=JSON.parse(fs.readFileSync('dist-release/release-manifest.json','utf8'));
+ validateNextV1Release({
+  gates,manifest,head,
+  indexBlob:execFileSync('git',['rev-parse','HEAD:index.html'],{encoding:'utf8'}).trim(),
+  ownerApprovedSha:process.env.DECKPLAY_APPROVED_RELEASE_SHA
+ });
 }
 console.log('Release preflight passed'+(process.argv.includes('--publish')?' including publication gates':' (publication gates not asserted)'));
