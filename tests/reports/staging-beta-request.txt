@@ -198,3 +198,6 @@ First run 41902372644 failed before synthetic listing creation because the test 
 
 
 [price-live] Run only the signed price-lifecycle live spec against currently deployed private staging assets, with normal focused cleanup preflight and exact synthetic fixture cleanup. Keep the application source unchanged. No broad browser suite or deployment.
+
+
+[price-live] After diagnostic action timeout adjustment, rerun only the signed price lifecycle UI spec against current private staging. App source unchanged; focused fixture cleanup required. No broad suite or deployment.
