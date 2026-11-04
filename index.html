@@ -1097,6 +1097,9 @@ let passwordResetPending=false;
 let onlyMyListings=false,onlySavedListings=false;
 const blockedCollectorIds=new Set();
 let blockedCollectorsLoadVersion=0;
+function validBlockedCollectorRows(rows){
+ return Array.isArray(rows)&&rows.every(row=>row&&typeof row.blocked_id==="string"&&row.blocked_id.length>0&&row.blocked_id===row.blocked_id.trim());
+}
 async function loadBlockedCollectors(){
  const request=++blockedCollectorsLoadVersion,userId=currentUser?.id;
  if(!userId){blockedCollectorIds.clear();return true}
@@ -1104,8 +1107,8 @@ async function loadBlockedCollectors(){
   const lookup=supabaseClient.from("user_blocks").select("blocked_id").eq("blocker_id",userId);
   const {data,error}=await readMarketplaceRequest(lookup,8000);
   if(request!==blockedCollectorsLoadVersion||currentUser?.id!==userId)return false;
-  if(error)throw error;
-  blockedCollectorIds.clear();(data||[]).forEach(x=>blockedCollectorIds.add(x.blocked_id));
+  if(error||!validBlockedCollectorRows(data))throw error||Error("Blocked-collector response was incomplete.");
+  blockedCollectorIds.clear();data.forEach(x=>blockedCollectorIds.add(x.blocked_id));
   return true;
  }catch(error){
   if(request===blockedCollectorsLoadVersion&&currentUser?.id===userId)console.warn("Could not confirm blocked collectors; catalog will remain hidden until retry",error);
@@ -2177,8 +2180,8 @@ function setWantedView(view){
 }
 document.querySelectorAll("[data-wanted-view]").forEach(button=>button.addEventListener("click",()=>setWantedView(button.dataset.wantedView)));
 async function loadWanted(){
- const grid=document.getElementById("wantedGrid"),view=wantedView,owner=currentUser?.id||null,request=++wantedLoadVersion;
- const active=()=>request===wantedLoadVersion&&wantedView===view&&(currentUser?.id||null)===owner;
+ const grid=document.getElementById("wantedGrid"),view=wantedView,owner=currentUser?.id||null,accountEpoch=messageAccountVersion,request=++wantedLoadVersion;
+ const active=()=>request===wantedLoadVersion&&wantedView===view&&(currentUser?.id||null)===owner&&messageAccountVersion===accountEpoch;
  document.querySelectorAll("[data-wanted-view]").forEach(button=>button.setAttribute("aria-pressed",String(button.dataset.wantedView===view)));
  grid.setAttribute("aria-label",view==="mine"?"My wanted posts":"Community wanted posts");
  if(view==="mine"&&!owner){
@@ -2190,10 +2193,14 @@ async function loadWanted(){
   let query=supabaseClient.from("wanted_posts").select("id,user_id,title,game,details,offer_type,budget,created_at").order("created_at",{ascending:false}).limit(50);
   if(view==="mine")query=query.eq("user_id",owner);
   else if(owner)query=query.neq("user_id",owner);
-  const {data,error}=await query;
+  const postsRead=readMarketplaceRequest(query,12000).catch(error=>({data:null,error}));
+  const blocksRead=owner?readMarketplaceRequest(supabaseClient.from("user_blocks").select("blocked_id").eq("blocker_id",owner),8000).catch(error=>({data:null,error})):Promise.resolve({data:[],error:null});
+  const [postsResult,blocksResult]=await Promise.all([postsRead,blocksRead]);
   if(!active())return;
-  if(error||!Array.isArray(data)){grid.textContent="Wanted posts couldn't load. Please try again later.";return}
-  const visiblePosts=data.filter(p=>!blockedCollectorIds.has(p.user_id)&&(view==="mine"?p.user_id===owner:!owner||p.user_id!==owner));
+  if(postsResult.error||!Array.isArray(postsResult.data)){grid.innerHTML='<p role="status" class="muted">Wanted posts could not load. <button type="button" class="ghost" data-retry-wanted>Retry wanted posts</button></p>';return}
+  if(blocksResult.error||!validBlockedCollectorRows(blocksResult.data)){grid.innerHTML='<p role="alert" class="muted">Could not verify blocked collectors. Wanted posts are hidden until this check succeeds. <button type="button" class="ghost" data-retry-wanted>Retry wanted posts</button></p>';return}
+  const verifiedBlocked=new Set([...blockedCollectorIds,...blocksResult.data.map(row=>row.blocked_id)]);
+  const visiblePosts=postsResult.data.filter(p=>!verifiedBlocked.has(p.user_id)&&(view==="mine"?p.user_id===owner:!owner||p.user_id!==owner));
   if(!visiblePosts.length){
    grid.innerHTML=view==="mine"?'<p class="muted">You have no wanted posts yet. Use Post a wanted item to start one.</p>':'<p class="muted">No community wanted posts yet. Be the first to post what you are looking for!</p>';
    return;
