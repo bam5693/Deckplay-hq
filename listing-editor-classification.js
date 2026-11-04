@@ -74,6 +74,14 @@ function listingEditorLatestDeckList(description){
  return match[1].split(/\n\n/)[0].trim();
 }
 
+// A saved custom fallback must not override a newly selected exact release.
+// "Other" is an editor affordance, never a verified set or card variant.
+function listingEditorExactCardChoice(selected,custom){
+ const choice=String(selected||'').trim(),override=String(custom||'').trim();
+ const placeholder=value=>/^Other(?:\s*\/\s*unknown)?$/i.test(value);
+ if(choice&&!placeholder(choice))return choice;
+ return override&&!placeholder(override)?override:'';
+}
 /* Independent editor controls clone the real seller catalog, without touching creation drafts. */
 window.createListingEditorClassification=(container,status)=>{
  container.innerHTML='<details><summary>Category, condition and item details</summary><label class="check-row"><input type="checkbox" id="editClassificationEnabled"> Change classification and item details</label><p class="file-help">Review your description when changing category. Your existing disclosures are preserved.</p><fieldset id="editClassificationFields" disabled style="border:0;padding:0;min-width:0;max-width:100%"></fieldset></details>';
@@ -198,7 +206,7 @@ window.createListingEditorClassification=(container,status)=>{
    const exact=id==='sportsBrand'&&get(id)==='Other / Unknown'?get('sportsBrandCustom').trim():get(id).trim();
    if(exact)lines.push(label+(id==='deckList'?':\n':': ')+exact);
   }
-  if(cards){const setName=get('tcgCustomSet').trim()||get('tcgSet'),variant=get('tcgCustomVariant').trim()||get('tcgVariant');if(setName)lines.push('Set: '+setName);if(variant)lines.push('Variant: '+variant)}
+  if(cards){const setName=listingEditorExactCardChoice(get('tcgSet'),get('tcgCustomSet')),variant=listingEditorExactCardChoice(get('tcgVariant'),get('tcgCustomVariant'));if(setName)lines.push('Set: '+setName);if(variant)lines.push('Variant: '+variant)}
   // Keep full decklist after card metadata, so subsequent edits never
   // mistake a set/variant disclosure for a card or truncate grouped rows.
   if(type==='deck'&&get('deckList').trim())lines.push('Full decklist:\n'+get('deckList').trim());
