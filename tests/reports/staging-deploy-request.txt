@@ -87,3 +87,8 @@ Deploy ONLY isolated Worker deckplay-hq-staging with Supabase prrrzeelltmyugssqn
 2026-11-04 SERIAL-18 PR #10 T4.3 discovery-alert privacy and recovery.
 Exact source SHA 89497feffcd74090d28e16cf6ec5dd3ab1fe794d; focused security/browser-independent regression 6/6 and five inline scripts pass node --check. Feed now verifies the current viewer's block rows before rendering, hides a blocked actor or actual listing seller, returns Retry on malformed/offline block reads, and live-checks the seller again before opening an alert. Read receipts and detail reads are bounded and account-scoped.
 Deploy ONLY Worker deckplay-hq-staging with isolated Supabase prrrzeelltmyugssqnzk. Preserve Basic Auth, noindex, anonymous denial; verify exact served-asset parity. No production, main, DB, credentials, payments or customer data changes.
+
+
+2026-11-04 SERIAL-18 PR #10 profile-load fail-closed recovery.
+Exact app source cdd248e65e6b981264a148693a08335823f06b73; combined focused seller-follow, profile-save, profile-load, and discovery-alert suite passes 18/18; all five inline scripts pass node --check. A failed/malformed saved-profile read now leaves Save disabled and blocks submit, preventing blank defaults from overwriting existing fields; a successful missing row remains valid for new profiles.
+Deploy ONLY deckplay-hq-staging with isolated Supabase prrrzeelltmyugssqnzk. Preserve Basic Auth, noindex, anonymous denial; verify exact served assets. No production, main, DB, credentials, payments or customer data changes.
