@@ -4,6 +4,7 @@ on:
     paths:
       - 'scripts/backup-production-storage-private.cjs'
       - 'scripts/backup-production-complete-private.sh'
+      - 'scripts/verify-production-recovery-local.cjs'
       - 'tests/security/production-storage-recovery.test.cjs'
       - '.github/workflows/production-recovery-integrity.yml'
 permissions:
@@ -20,6 +21,7 @@ jobs:
       - name: Check that backup implementation is syntactically valid
         run: |
           node --check scripts/backup-production-storage-private.cjs
+          node --check scripts/verify-production-recovery-local.cjs
           bash -n scripts/backup-production-complete-private.sh
       - name: Run fake-byte checksum and path-safety tests (no credentials)
         run: node --test tests/security/production-storage-recovery.test.cjs
