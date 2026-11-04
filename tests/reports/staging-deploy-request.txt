@@ -30,3 +30,9 @@ Exact app fix: d5d8b024631e06c014462e348382f745ab33fc7f. RLS denial vs ambiguous
 
 2026-11-04 T1.4 buyer lot quantity truth fix.
 Staging source includes fix b345aec9f2eeba032c0b83bc58f68bdb96a74ba0 and focused 10/10 Node regression + 4/4 local Wanted checks passed at 41894894866. Deploy the current test/staging-reporting commit only to Worker deckplay-hq-staging using isolated Supabase prrrzeelltmyugssqnzk; retain Basic Auth, noindex and anonymous 401. Record the exact deployed SHA and verify served-asset parity before claiming signed acceptance. No production site, database, invitations, checkout or shipping changes.
+
+
+2026-11-04 SERIAL-18 item #08 T1.6 buyer offer price-scope fix.
+Exact staging source: a20a8fe502168f2346b61ecec305229eecbccce9.
+Focused exact-head preflight: 277/277 security tests passed (run 41902041169); staging app change labels buyer offers as full-listing amounts and retains verified lot quantity.
+Deploy ONLY isolated Worker deckplay-hq-staging with Supabase prrrzeelltmyugssqnzk. Preserve Basic Auth, noindex, anonymous denial, and production unchanged. After deployment, run the separate [price-live] signed synthetic buyer/seller acceptance request with exact fixture cleanup.
