@@ -10,16 +10,20 @@ test.beforeEach(async({page})=>{
   window.confirm=()=>true;
   const original=supabaseClient.from.bind(supabaseClient);
   supabaseClient.from=table=>{
-   if(table==='wanted_posts')return{
-    select:()=>({order:()=>({limit:()=>Promise.resolve({data:[{
-     id:'owned-wanted',user_id:'wanted-owner-a',game:'one_piece',title:'OP-05 Manga Luffy',
-     offer_type:'buy',budget:300,details:'Looking for a clean copy'
-    }],error:null})})}),
-    delete:()=>{const q={eq:()=>q,then:(resolve,reject)=>{
-     wantedDeleteCalls++;
-     return Promise.resolve({error:{code:'42501',message:'permission denied by row level security'}}).then(resolve,reject);
-    }};return q}
-   };
+   if(table==='wanted_posts'){
+    const q={
+     select:()=>q,order:()=>q,limit:()=>q,eq:()=>q,
+     then:(resolve,reject)=>Promise.resolve({data:[{
+      id:'owned-wanted',user_id:'wanted-owner-a',game:'one_piece',title:'OP-05 Manga Luffy',
+      offer_type:'buy',budget:300,details:'Looking for a clean copy'
+     }],error:null}).then(resolve,reject),
+     delete:()=>{const mutation={eq:()=>mutation,then:(resolve,reject)=>{
+      wantedDeleteCalls++;
+      return Promise.resolve({error:{code:'42501',message:'permission denied by row level security'}}).then(resolve,reject);
+     }};return mutation}
+    };
+    return q;
+   }
    if(table==='profiles')return{select:()=>({in:()=>Promise.resolve({data:[],error:null})})};
    return original(table);
   };
