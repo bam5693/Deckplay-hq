@@ -124,9 +124,9 @@ test('publishing a wanted item opens My Wanted and exposes owner-scoped deletion
  await expect(page.locator('#wantedModal')).not.toHaveClass(/open/);
  await expect(page.locator('#wantedMineTab')).toHaveAttribute('aria-pressed','true');
  await expect(page.locator('#wantedGrid')).toContainText('Looking for Lugia');
- await expect(page.locator('#wantedGrid [data-delete-wanted="new-2"]')).toHaveCount(1);
  const published=await page.evaluate(()=>window.wantedPublishes);
  expect(published).toHaveLength(1);
+ await expect(page.locator('#wantedGrid [data-delete-wanted="'+published[0].id+'"]')).toHaveCount(1);
  expect(published[0]).toEqual(expect.objectContaining({user_id:'buyer',title:'Looking for Lugia',game:'pokemon',budget:20,offer_type:'buy'}));
 });
 
