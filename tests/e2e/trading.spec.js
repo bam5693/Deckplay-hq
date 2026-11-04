@@ -78,6 +78,19 @@ test('buyer and seller can decline a pending trade without locking either listin
   await expect(card).toHaveCount(1,{timeout:15000});
   const offerId=await card.getAttribute('data-trade-offer-id');
   expect(offerId).toBeTruthy();
+  const notifications=await page.evaluate(async id=>{
+   const {data,error}=await supabaseClient.from('collector_notifications').select('id,kind,source_id').eq('source_id',id);
+   if(error)throw Error('Seller notification read failed: '+error.message);
+   return data||[];
+  },offerId);
+  expect(notifications).toHaveLength(1);
+  expect(notifications[0]).toMatchObject({kind:'trade_offer',source_id:offerId});
+  const buyerNotifications=await buyer.evaluate(async id=>{
+   const {data,error}=await supabaseClient.from('collector_notifications').select('id').eq('source_id',id);
+   if(error)throw Error('Buyer notification privacy check failed: '+error.message);
+   return data||[];
+  },offerId);
+  expect(buyerNotifications).toHaveLength(0);
   page.once('dialog',dialog=>dialog.accept());
   await card.locator('[data-trade-action="declined"]').click();
   await expect(card.locator('[data-trade-action="declined"]')).toHaveCount(0,{timeout:15000});
