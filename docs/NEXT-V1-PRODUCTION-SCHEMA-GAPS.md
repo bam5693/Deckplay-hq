@@ -12,6 +12,8 @@ The latest coordinated **website candidate is a draft only**. Production current
 
 **Clarification:** `public.deal_progress` **table exists** in production; only the two progress RPCs listed above are missing. Do not create a second table or reset existing deal progress.
 
+Read-only `information_schema.columns` comparison on 2026-11-04 confirmed production and staging `deal_progress` both have the same nine columns (id, offer_type, offer_id, seller_id, buyer_id, status, updated_at, buyer_confirmed_at, seller_confirmed_at), with matching types and nullable flags. This narrows the likely work to reviewed RPC/index integration, but **does not** establish identical constraints, policies, privileges, or safe migration readiness.
+
 ### Exact candidate dependencies
 
 - Staging-only Support Center migration: `supabase/migrations/20261030024500_staging_private_support_tickets.sql`. Its header explicitly prohibits treating it as an approved production migration. Review role grants, RLS ownership rules, definer function search paths, rate limits and idempotence.
