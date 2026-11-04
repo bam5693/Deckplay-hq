@@ -49,11 +49,8 @@ function mount(description,game='pokemon',category='trading_cards',type='single'
   listingContentsBlock(){return ''},readListingContents(){return {quantity:'',unit:'',contents:''}},deckQuantitySummary(){return {complete:true,invalid:false,total:0}},
   listingSportsBrandValue(selected,custom){return selected==='Other / Unknown'?custom:selected}
  };
- // Load the real shared publication helper instead of stubbing its semantics.
- const html=fs.readFileSync(path.join(__dirname,'../../index.html'),'utf8');
- const exactHelper=html.match(/function listingExactCardChoice\(custom,selected\)\{[\s\S]*?\n\}/)?.[0];
- assert.ok(exactHelper,'shared exact-choice helper is required');
- vm.runInNewContext(exactHelper+'; this.listingExactCardChoice=listingExactCardChoice;',ctx);
+ // The current staging editor defines listingEditorExactCardChoice internally.
+ // Exercise that real source instead of relying on the removed global helper.
  vm.runInNewContext(source,ctx);
  const status={textContent:''};
  const editor=ctx.window.createListingEditorClassification(container,status);
