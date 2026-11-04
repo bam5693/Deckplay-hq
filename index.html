@@ -3297,9 +3297,9 @@ if(tradeById.size){
     if(panel.open){dealPanelExpanded.add(dealPanelKey);void renderDealDetails()}
     else dealPanelExpanded.delete(dealPanelKey);
    });
-   // Accepted deal progress must survive background Inbox DOM re-renders.
-   // Eagerly load into each new panel rather than relying solely on toggle events.
-   void renderDealDetails();
+   // Load progress only when the collector opens the disclosure. If a refresh
+   // rebuilds an already-open panel, restore its content without another tap.
+   if(panel.open)void renderDealDetails();
   }
  if(unread.length){
   let readBusy=false;
