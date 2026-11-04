@@ -2345,9 +2345,9 @@ function wantedPublicNotes(post){
  // Strip only the final generated metadata, never an example in buyer notes.
  const notes=last>=0&&wantedMetadata(post)?details.slice(0,last):details;
  // Existing posts may use a literal escaped newline separator; don't show it.
- if(notes.endsWith("\\\\r\\\\n"))return notes.slice(0,-4).trim();
- if(notes.endsWith("\\\\\\\\n"))return notes.slice(0,-3).trim();
- if(notes.endsWith("\\\\n"))return notes.slice(0,-2).trim();
+ if(notes.endsWith("\\r\\n"))return notes.slice(0,-4).trim();
+ if(notes.endsWith("\\\\n"))return notes.slice(0,-3).trim();
+ if(notes.endsWith("\\n"))return notes.slice(0,-2).trim();
  return notes.trim();
 }
 function wantedListingField(description,field){
