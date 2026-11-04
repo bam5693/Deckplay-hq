@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [test/staging-reporting]
-    paths: ['tests/reports/staging-acceptance-request.txt']
+    paths: ['tests/reports/staging-acceptance-request.txt', 'tests/e2e/marketplace-ordering-recovery.spec.js', 'playwright.local.config.js', '.github/workflows/staging-focused-acceptance.yml']
 permissions:
   contents: read
 jobs:
@@ -24,7 +24,7 @@ jobs:
           path: ~/.cache/ms-playwright
           key: staging-playwright-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install chromium --only-shell
-      - name: Validate historical Inbox offer and trade recovery on desktop/mobile
+      - name: Validate focused marketplace ordering, stale-response, Inbox and Wanted recovery
         env:
           DECKPLAY_STAGING_SUPABASE_URL: https://prrrzeelltmyugssqnzk.supabase.co
           DECKPLAY_STAGING_SUPABASE_KEY: sb_publishable_0omvNnv_ZOvXrZ-LHPMyIQ_a9zxD-yh
@@ -37,7 +37,8 @@ jobs:
           node --check tests/e2e/inbox-older-activity-discovery.spec.js
           node --check tests/e2e/inbox-negotiation-history.spec.js
           node --check tests/e2e/wanted-search-handoff.spec.js
-          npx playwright test --config=playwright.local.config.js inbox-negotiation-history.spec.js inbox-older-activity-discovery.spec.js wanted-search-handoff.spec.js --retries=0 --max-failures=1 --timeout=20000
+          node --check tests/e2e/marketplace-ordering-recovery.spec.js
+          npx playwright test --config=playwright.local.config.js inbox-negotiation-history.spec.js inbox-older-activity-discovery.spec.js wanted-search-handoff.spec.js marketplace-ordering-recovery.spec.js --retries=0 --max-failures=1 --timeout=20000
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
