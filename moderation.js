@@ -2,8 +2,23 @@
 (() => {
  const state=document.getElementById('state'),out=document.getElementById('reports'),status=document.getElementById('actionStatus');
  const client=window.supabase.createClient('https://yffruutknztvdyioovmp.supabase.co','sb_publishable_cHzM8sQmrqfcCH8lhESytg_FMJrQtCX');
- let generation=0,authorizedUser=null,busy=false;
- function clearPrivate(){authorizedUser=null;busy=false;out.replaceChildren();status.textContent=''}
+ let generation=0,authorizedUser=null,busy=false,queueExpiryTimer=null;
+ const PRIVATE_QUEUE_MAX_AGE_MS=5*60*1000;
+ function clearPrivate(){
+  if(queueExpiryTimer!==null){clearTimeout(queueExpiryTimer);queueExpiryTimer=null}
+  authorizedUser=null;busy=false;out.replaceChildren();status.textContent='';
+ }
+ function expirePrivateQueue(){
+  // Invalidate pending reads and decisions so stale responses cannot repaint
+  // report evidence after a timeout or tab switch. The server still owns writes.
+  ++generation;clearPrivate();
+  state.textContent='Private reports cleared for safety. Refresh the queue to verify your MFA and moderator access again.';
+ }
+ function armPrivateExpiry(){
+  if(queueExpiryTimer!==null)clearTimeout(queueExpiryTimer);
+  queueExpiryTimer=setTimeout(expirePrivateQueue,PRIVATE_QUEUE_MAX_AGE_MS);
+ }
+
  function controls(disabled){out.querySelectorAll('button,textarea').forEach(control=>control.disabled=disabled)}
  function deny(message){const error=Error(message);error.accessDenied=true;throw error}
  async function verifyAccess(active){
@@ -19,7 +34,7 @@
   return data.user.id;
  }
  async function load(){
-  const version=++generation,active=()=>version===generation;
+  const version=++generation,active=()=>version===generation&&!document.hidden;
   clearPrivate();state.textContent='Checking your moderator access…';
   try{
    const userId=await verifyAccess(active);if(!userId||!active())return;
@@ -30,6 +45,7 @@
    authorizedUser=userId;
    state.textContent=data.length?data.length+' reports in this queue. Reports are allegations, not proof of wrongdoing.':'No reports in the queue.';
    for(const report of data)renderReport(report);
+   armPrivateExpiry();
   }catch(error){if(active()){clearPrivate();state.textContent=error.message||'Unable to load moderation queue.'}}
  }
  async function act(button,name,payload,question){
@@ -69,6 +85,9 @@
   }
   card.append(actions);out.append(card);
  }
+ // Hiding a tab must not leave allegation details in browser memory.
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)expirePrivateQueue()});
+ document.getElementById('refreshReports').addEventListener('click',()=>load());
  client.auth.onAuthStateChange((event,session)=>{
   if(event==='INITIAL_SESSION')return;
   ++generation;clearPrivate();
