@@ -17,6 +17,16 @@ test('simulated registration generates username and sends staging confirmation r
  await page.locator('#authSubmit').click();await expect(page.locator('#authStatus')).toContainText('Check your email');await expect(page.locator('#authSubmit')).toBeDisabled();
  const payload=await page.evaluate(()=>window.signupFixturePayload);expect(payload.options.data.username).toMatch(/^[A-Za-z0-9_]{3,20}$/);expect(payload.options.emailRedirectTo).toBe('http://127.0.0.1:8765');
 });
+test('signup treats underscores as literal username characters in availability checks',async({page})=>{
+ await auth(page,'signup');await page.locator('#username').fill('card_set_1');
+ await page.evaluate(()=>{
+  window.usernameLookupPattern=null;
+  supabaseClient.from=table=>{if(table!=='profiles')throw Error('Unexpected signup lookup table '+table);const q={select:()=>q,ilike:(column,value)=>{if(column!=='username')throw Error('Unexpected username lookup column '+column);window.usernameLookupPattern=value;return q},limit:async()=>({data:[],error:null})};return q};
+  supabaseClient.auth.signUp=async()=>({data:{session:null},error:null});
+ });
+ await page.locator('#authSubmit').click();await expect(page.locator('#authStatus')).toContainText('Check your email');
+ expect(await page.evaluate(()=>usernameLookupPattern)).toBe('card\\_set\\_1');
+});
 test('simulated signup email rate limit explains recovery and releases the form',async({page})=>{
  await auth(page,'signup');await page.evaluate(()=>{supabaseClient.from=()=>{const q={select:()=>q,ilike:()=>q,limit:async()=>({data:[],error:null})};return q};supabaseClient.auth.signUp=async()=>({error:{message:'email rate limit exceeded'}})});
  await page.locator('#authSubmit').click();await expect(page.locator('#authStatus')).toContainText('temporarily rate-limited');await expect(page.locator('#authForm')).not.toHaveClass(/busy/);await expect(page.locator('#authSubmit')).toBeEnabled();
