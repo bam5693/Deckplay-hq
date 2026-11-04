@@ -9,7 +9,9 @@ test('listing form UI', async ({ page }) => {
   await page.evaluate(() => document.getElementById('sellModal').classList.add('open'));
   await expect(page.locator('#listingAddPhotos')).toBeVisible();
   await expect(page.locator('#listingTakePhoto')).toBeVisible();
-  await page.locator('#category').selectOption('trading_cards');
+  // Category is derived from the first listing-type choice (except Other).
+  await page.locator('#listingType').selectOption('single');
+  await expect(page.locator('#category')).toHaveValue('trading_cards');
   await expect(page.locator('#cardCondition')).toBeVisible();
   await page.locator('#cardCondition').selectOption('graded');
   await expect(page.locator('#gradingFields')).toBeVisible();
