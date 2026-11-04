@@ -5,6 +5,10 @@ on:
     paths:
       - '.github/workflows/t5-inbox-back-focused.yml'
   workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/t5-inbox-back-focused.yml'
+      - 'tests/e2e/mobile-dock-unread.spec.js'
 permissions:
   contents: read
 jobs:
@@ -29,6 +33,8 @@ jobs:
       - run: npx playwright install chromium --only-shell
       - name: Existing Android Back and draft retention tests, mobile emulation only
         run: npx playwright test --config=playwright.local.config.js inbox-recovery.spec.js --project=local-mobile --grep 'Android Back from a directly opened chat|switching inbox contacts does not add phantom Android Back steps|T2.2 focused draft keeps keyboard focus and caret after a manual Inbox refresh|T2.2 Inbox refresh does not redirect keyboard focus away from Back to all messages' --retries=0 --max-failures=1 --timeout=25000
+      - name: Mobile dock unread accessibility and account-boundary feedback
+        run: npx playwright test --config=playwright.local.config.js mobile-dock-unread.spec.js --retries=0 --max-failures=1 --timeout=20000
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
