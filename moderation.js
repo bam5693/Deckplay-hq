@@ -34,19 +34,33 @@
   return data.user.id;
  }
  async function load(){
-  const version=++generation,active=()=>version===generation&&!document.hidden;
+  const version=++generation;
+  let expired=false,timeout;
+  const current=()=>version===generation&&!document.hidden;
+  const active=()=>current()&&!expired;
   clearPrivate();state.textContent='Checking your moderator access…';
   try{
-   const userId=await verifyAccess(active);if(!userId||!active())return;
+   // Bound MFA/role checks and the private queue read by one deadline. If an
+   // access check finishes late, it must not start a report fetch afterward.
+   const deadline=new Promise((_,reject)=>{
+    timeout=setTimeout(()=>{expired=true;reject(Error('Private report queue timed out'))},12000);
+   });
+   const userId=await Promise.race([verifyAccess(active),deadline]);if(!userId||!active())return;
    state.textContent='Loading private report queue…';
-   const {data,error}=await client.rpc('moderation_report_queue');
+   const {data,error}=await Promise.race([client.rpc('moderation_report_queue'),deadline]);
    if(!active())return;if(error)throw error;
    if(!Array.isArray(data))throw Error('Moderator queue is unavailable.');
    authorizedUser=userId;
    state.textContent=data.length?data.length+' reports in this queue. Reports are allegations, not proof of wrongdoing.':'No reports in the queue.';
    for(const report of data)renderReport(report);
    armPrivateExpiry();
-  }catch(error){if(active()){clearPrivate();state.textContent=error.message||'Unable to load moderation queue.'}}
+  }catch(error){if(current()){
+   clearPrivate();
+   // A failed private read reveals no partial report details or raw server errors.
+   state.textContent=error.message==='Private report queue timed out'
+    ?'Private report queue took too long. Refresh to retry.'
+    :error.accessDenied?error.message:'Private report queue unavailable. Refresh to retry.';
+  }}finally{clearTimeout(timeout)}
  }
  async function act(button,name,payload,question){
   if(busy||!authorizedUser)return;
