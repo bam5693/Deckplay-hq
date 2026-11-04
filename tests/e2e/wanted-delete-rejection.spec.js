@@ -28,7 +28,7 @@ test.beforeEach(async({page})=>{
    return original(table);
   };
   toast=message=>wantedDeleteToasts.push(message);
-  toggleWanted(true);
+  toggleWanted(true);setWantedView('mine');
  });
  await expect(page.locator('[data-delete-wanted]')).toBeVisible();
 });
