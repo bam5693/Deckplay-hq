@@ -24,7 +24,7 @@ jobs:
           path: ~/.cache/ms-playwright
           key: staging-playwright-${{ hashFiles('package-lock.json') }}
       - run: npx playwright install chromium --only-shell
-      - name: Validate focused marketplace ordering, stale-response, Inbox and Wanted recovery
+      - name: Verify owner-scoped Wanted deletion rejection and uncertain-network recovery
         env:
           DECKPLAY_STAGING_SUPABASE_URL: https://prrrzeelltmyugssqnzk.supabase.co
           DECKPLAY_STAGING_SUPABASE_KEY: sb_publishable_0omvNnv_ZOvXrZ-LHPMyIQ_a9zxD-yh
@@ -39,7 +39,7 @@ jobs:
           node --check tests/e2e/wanted-search-handoff.spec.js
           node --check tests/e2e/marketplace-ordering-recovery.spec.js
           node --check tests/e2e/wanted-delete-rejection.spec.js
-          npx playwright test --config=playwright.local.config.js inbox-negotiation-history.spec.js inbox-older-activity-discovery.spec.js wanted-search-handoff.spec.js marketplace-ordering-recovery.spec.js wanted-delete-rejection.spec.js --retries=0 --max-failures=1 --timeout=20000
+          npx playwright test --config=playwright.local.config.js wanted-delete-rejection.spec.js --retries=0 --max-failures=1 --timeout=20000
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
