@@ -1,0 +1,27 @@
+name: T1 counted decklist and seller reopen verification
+on:
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'listing-editor-classification.js'
+      - 'tests/security/trunk1-decklist-completeness.test.cjs'
+      - 'tests/security/trunk1-decklist-roundtrip.test.cjs'
+      - 'tests/security/trunk1-first-edit-grouped-deck.test.cjs'
+      - '.github/workflows/t1-decklist-focused.yml'
+permissions:
+  contents: read
+concurrency:
+  group: t1-decklist-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  decklist:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate JS and browser inline scripts
+        run: |
+          node --check listing-editor-classification.js
+          node scripts/check-inline-js.cjs
+      - name: Decklist quantities, editing and grouped row roundtrip
+        run: node --test tests/security/trunk1-decklist-completeness.test.cjs tests/security/trunk1-decklist-roundtrip.test.cjs tests/security/trunk1-first-edit-grouped-deck.test.cjs
