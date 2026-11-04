@@ -1,0 +1,128 @@
+name: One-step approved release promotion
+# Deliberately manual invocation: one explicit owner action starts the full green-gated
+# review -> merge -> deployment -> verification sequence. Never auto-promote new features to live.
+on:
+  workflow_dispatch:
+    inputs:
+      lane:
+        description: "staging (normal development) or hotfix (narrow production)"
+        type: choice
+        options: [staging, hotfix]
+        required: true
+      pr_number:
+        description: "Existing PR number targeting the appropriate branch"
+        required: true
+        type: string
+      approved_head_sha:
+        description: "Exact 40-character reviewed PR head SHA; mismatches fail closed"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+  checks: read
+  statuses: read
+
+concurrency:
+  group: deckplay-approved-promotion
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Checkout trusted verifier from main
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify exact PR, independent approval and green checks
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROMOTION_PR: ${{ inputs.pr_number }}
+          PROMOTION_SHA: ${{ inputs.approved_head_sha }}
+          PROMOTION_LANE: ${{ inputs.lane }}
+        run: node scripts/verify-promotion.cjs
+      - name: Checkout the exact reviewed candidate
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.gate.outputs.head }}
+          persist-credentials: false
+      - name: Verify production candidate and pinned release approval before merge
+        if: inputs.lane == 'hotfix'
+        run: |
+          node scripts/release-preflight.cjs
+          node - <<'NODE'
+          const fs=require('node:fs'),{execFileSync}=require('node:child_process');
+          const gates=JSON.parse(fs.readFileSync('release/gates.json','utf8'));
+          const index=execFileSync('git',['rev-parse','HEAD:index.html'],{encoding:'utf8'}).trim();
+          if(gates.approvedApplicationTree!==index||gates.rollbackVerified!==true||gates.previewAcceptanceVerified!==true||gates.productionSchemaVerified!==true||gates.blockers?.length)throw Error('Production gate pin, rollback, acceptance or schema not approved for candidate');
+          console.log('Exact release asset and original production safeguards verified');
+          NODE
+      - name: Merge only reviewed head, dispatch its existing deployment and verify
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LANE: ${{ inputs.lane }}
+          PR: ${{ inputs.pr_number }}
+          SHA: ${{ steps.gate.outputs.head }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh pr merge "$PR" --repo "$GITHUB_REPOSITORY" --squash --match-head-commit "$SHA"
+          MERGED="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '.merge_commit_sha')"
+          test "$MERGED" != null
+          test "${#MERGED}" -eq 40
+          if [ "$LANE" = hotfix ]; then
+            TARGET=main
+            WORKFLOW=deploy.yml
+            gh workflow run "$WORKFLOW" --repo "$GITHUB_REPOSITORY" --ref main -f approved_sha="$MERGED"
+          else
+            TARGET=test/staging-reporting
+            WORKFLOW=deploy-staging.yml
+            gh workflow run "$WORKFLOW" --repo "$GITHUB_REPOSITORY" --ref "$TARGET"
+          fi
+          echo "Merged SHA: $MERGED" >> "$GITHUB_STEP_SUMMARY"
+          RUN_ID=""
+          for i in {1..30}; do
+            RUN_ID="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$WORKFLOW" --branch "$TARGET" --event workflow_dispatch --limit 20 --json databaseId,headSha --jq ".[] | select(.headSha==\"$MERGED\") | .databaseId" | head -n 1)"
+            if [ -n "$RUN_ID" ]; then break; fi
+            sleep 10
+          done
+          test -n "$RUN_ID" || { echo "::error::Deployment dispatch not visible; inspect Actions"; exit 1; }
+          gh run watch "$RUN_ID" --repo "$GITHUB_REPOSITORY" --exit-status
+          if [ "$LANE" = staging ]; then
+            gh workflow run verify-staging-deployment.yml --repo "$GITHUB_REPOSITORY" --ref test/staging-reporting
+            VERIFY_ID=""
+            for i in {1..30}; do
+              VERIFY_ID="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow verify-staging-deployment.yml --branch test/staging-reporting --event workflow_dispatch --limit 20 --json databaseId,headSha --jq ".[] | select(.headSha==\"$MERGED\") | .databaseId" | head -n 1)"
+              if [ -n "$VERIFY_ID" ]; then break; fi
+              sleep 10
+            done
+            test -n "$VERIFY_ID" || { echo "::error::Staging parity verification did not start"; exit 1; }
+            gh run watch "$VERIFY_ID" --repo "$GITHUB_REPOSITORY" --exit-status
+          else
+            node - <<'NODE'
+            const fs=require('node:fs'),crypto=require('node:crypto');
+            const expected=fs.readFileSync('dist-release/index.html');
+            const digest=b=>crypto.createHash('sha256').update(b).digest('hex');
+            (async()=>{
+              for(let i=0;i<6;i++){
+                const res=await fetch('https://deckplayhq.com/?promotion-check='+Date.now(),{cache:'no-store'});
+                if(res.ok && digest(Buffer.from(await res.arrayBuffer()))===digest(expected)){
+                  console.log('PASS: live homepage bytes equal reviewed release artifact');return;
+                }
+                await new Promise(resolve=>setTimeout(resolve,10000));
+              }
+              throw Error('Live homepage did not match reviewed artifact; investigate deployment/rollback');
+            })().catch(e=>{console.error(e);process.exitCode=1});
+            NODE
+          fi
+          echo "PASS: deployment and target verification succeeded" >> "$GITHUB_STEP_SUMMARY"
