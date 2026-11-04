@@ -1,14 +1,14 @@
-# Hourly integration — 2026-11-04 07:18 CST
+# Hourly integration — Favorites timeout recovery (#94), 2026-11-04
 
 ## DONE
-- Current staging base `d0bd2a963bdf4a1784e50c1199c58ecc994a70d7`; isolated integration branch `dev/integration-favorite-timeout-20261104`.
-- Ported only `favorite-actions.js` from Trunk 4 blob `dc2d08ff04f8537cc600a14b18b9faf02843ca96` in commit `e005cb90e728d1b06610e89e74b7001baaaf3f33`. Uncertain network writes require a scoped server status read before another mutation; offline and blocked-seller guards included. No T4 worker branch writes.
-- Added focused Node regression `tests/security/integration-favorite-timeout.test.cjs` in commit `72f61886ebc687a95791018f30b214d4bc97083f`. Four cases: timeout readback, malformed verification, offline, account switch.
-- One V8 mock execution of the actual Trunk 4 handler PASS: one timed-out write, one verification read, no duplicate write; **not native Node/CI/browser**.
+- Source base: staging `a9d74f3da159b3fff8ddd0b63a6e99f970d0da4d`; integration branch `dev/integration-favorite-timeout-20261104`.
+- Prior Favorites handler `favorite-actions.js` blob `dc2d08ff04f8537cc600a14b18b9faf02843ca96` preserves uncertain-write read-before-next-write, offline/blocked seller guards and account scope. Prior exact-head native Node suite 254/254 PASS: run 41838676132 (not rerun).
+- Fixed the concrete same-account Saved refresh race in `index.html`: after successful server snapshot and generation guard, overlay `pendingDesired()` for matching account+epoch before `render()`; no extra database mutation. Source commit `30e49ddce62ac5859a5741f111e4e18b78581da9`, blob `9e21bc5e87438759742e4e67f73a8f82ccd2f04f`.
+- Added five focused native Node cases in `tests/security/integration-saved-refresh-race.test.cjs` (pending save, pending remove, account switch, failed refresh, invalidated pre-toggle response). Test fixture corrected at `a7eb5a6718a86079779196544503a9bf929f30bb`. One isolated V8 execution of the real remote loader passed pending-save overlay; NOT native Node or signed staging.
 
 ## IN PROGRESS / BLOCKERS
-- CANDIDATE / UX BLOCKED. Need native Node execution of four committed cases and independent review. Existing staged `loadSavedListings` does not use T4's `pendingDesired/reconcile` hooks; check whether an in-flight Saved refresh can repaint a stale heart before considering integration. Jayden buyer and Tanner seller source critique only, not independent reviewers.
-- No signed staging buyer/seller evidence, physical Android, mobile light/dark screenshots, served parity or deployment. No DB/auth/production changes.
+- CANDIDATE / REVIEW-EVIDENCE BLOCKED: new focused Node test execution and independent T4 reviewer mobile light/dark buyer Saved filter + heart, timeout and account switch; then manual G protected staging acceptance. Browser/deployment/physical Android and production not claimed.
+- Branch diverges from current staging; manual G must extract only this reviewed Favorites slice, not merge divergent history.
 
 ## NEXT
-- Run `node --test tests/security/integration-favorite-timeout.test.cjs` at candidate head, then inspect saved-refresh race before manual G considers staging merge. Do not merge worker PR #10 wholesale. Preserve Trunk 9 PR #37 and immutable hold refs.
+- Check exact-head targeted CI for new race cases, correct demonstrated defects only, then request T4 independent review and hand off narrow extraction to manual G. No automated merge/deploy; preserve Trunk 9 #37 and immutable holds.
