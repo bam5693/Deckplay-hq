@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [test/staging-reporting]
-    paths: ['tests/reports/staging-acceptance-request.txt', 'tests/e2e/marketplace-ordering-recovery.spec.js', 'tests/e2e/wanted-delete-rejection.spec.js', 'tests/security/trunk1-buyer-quantity-truth.test.cjs', 'playwright.local.config.js', '.github/workflows/staging-focused-acceptance.yml']
+    paths: ['tests/reports/staging-acceptance-request.txt', 'tests/e2e/marketplace-ordering-recovery.spec.js', 'tests/e2e/wanted-delete-rejection.spec.js', 'tests/security/trunk1-buyer-quantity-truth.test.cjs', 'tests/e2e/t1-ui-publish-edit-buyer-live.spec.js', 'playwright.local.config.js', '.github/workflows/staging-focused-acceptance.yml']
 permissions:
   contents: read
 jobs:
@@ -37,6 +37,7 @@ jobs:
           node --check tests/e2e/inbox-older-activity-discovery.spec.js
           node --check tests/e2e/inbox-negotiation-history.spec.js
           node --check tests/e2e/wanted-search-handoff.spec.js
+          node --check tests/e2e/t1-ui-publish-edit-buyer-live.spec.js
           node --check tests/e2e/marketplace-ordering-recovery.spec.js
           node --check tests/e2e/wanted-delete-rejection.spec.js
           node --test tests/security/trunk1-buyer-quantity-truth.test.cjs
