@@ -13,3 +13,12 @@ private-backups/
 *.dump.contents
 *.backup
 *.backup.contents
+
+# Never include real Storage bytes, private object names or recovery manifests
+storage-objects/
+storage-manifest.json
+recovery-package.sha256
+recovery-needs-restore.txt
+*.dump.prerequisites.sql
+*.dump.restore-list
+*.dump.sha256
