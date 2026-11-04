@@ -19,3 +19,7 @@ Never deploy deckplayhq.com, main, production Supabase, secrets, payments or use
 
 2026-11-04 SERIAL-18 03/18 #90 accepted deal progress source-safe staging deployment.
 PR #105 merged into test/staging-reporting at f5be7c75260eacfbc1b68c4ef2c38dc81fca6e24. Focused trade browser suite 41873549112 passed; only accepted-deal lazy-load code and focused test changed. Deploy staging only, private Worker and isolated Supabase, preserve Basic Auth, verify exact served assets; NEVER main or live.
+
+2026-11-04 SERIAL-18 trade composer modal handoff regression.
+Fix source: 2bae12beb68ff7d4666ef7b98e82960d50a4c628 closes the listing detail dialog before opening the trade composer; this prevents the detail dialog from intercepting trade picker clicks and returns focus through the existing dialog lifecycle.
+Deploy ONLY isolated Worker deckplay-hq-staging with Supabase prrrzeelltmyugssqnzk; preserve Basic Auth, noindex and anonymous denial. Follow deployment with focused signed trade acceptance; no production deployment, data changes, or payments.
