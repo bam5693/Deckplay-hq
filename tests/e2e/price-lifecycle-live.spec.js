@@ -213,7 +213,6 @@ test('T3.1 mobile buyer and desktop seller negotiate through visible price-offer
   buyer.once('dialog',dialog=>dialog.accept());
   await buyerCard.locator('[data-price-action="accept"]').click();
   console.log('[price-live-ui] wait accepted offer status');
-  await expect(buyerCard).toContainText('Price agreed — item reserved.',{timeout:25000});
   const saved=await expect.poll(async()=>page.evaluate(async({id,idOffer})=>{
    const [item,offer]=await Promise.all([
     supabaseClient.from('listings').select('status').eq('id',id).single(),
@@ -222,6 +221,7 @@ test('T3.1 mobile buyer and desktop seller negotiate through visible price-offer
    if(item.error||offer.error)throw Error(item.error?.message||offer.error?.message);
    return {listingStatus:item.data.status,offerStatus:offer.data.status,amount:Number(offer.data.amount)};
   },{id,idOffer:idOffer.id}),{timeout:15000,intervals:[100,250,500,1000]}).toEqual({listingStatus:'reserved',offerStatus:'accepted',amount:22.5});
+  await expect(buyerCard).toContainText('Price agreed — item reserved.',{timeout:10000});
  }catch(error){primaryError=error;try{console.error('[price-live-ui] buyer page at failure',JSON.stringify(await buyer.evaluate(()=>({url:location.href,modal:document.getElementById('priceOfferModal')?.className,status:document.getElementById('priceOfferStatus')?.textContent,buttonDisabled:document.querySelector('#priceOfferForm button[type="submit"]')?.disabled}))))}catch{}throw error}
  finally{
   if(signedSeller&&!page.isClosed()){
