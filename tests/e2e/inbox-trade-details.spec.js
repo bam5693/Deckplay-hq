@@ -3,7 +3,7 @@ async function fixture(page,failed=false,incoming=false,acceptedDeal=false){
  await page.route('https://challenges.cloudflare.com/**',r=>r.abort());
  await page.route('https://prrrzeelltmyugssqnzk.supabase.co/**',r=>r.fulfill({json:[]}));
  await page.goto('/');await page.waitForLoadState('networkidle');
- await page.evaluate(async ({failed,incoming})=>{
+ await page.evaluate(async ({failed,incoming,acceptedDeal})=>{
   await supabaseClient.auth.getSession();currentUser={id:incoming?'tanner':'jayden'};syncInboxDraftUser();
   const now=new Date().toISOString();window.decisionWrites=[];
   const rows={trade_offers:[{id:'trade-1',sender_id:'jayden',recipient_id:'tanner',listing_id:'sports',offered_listing_id:'tcg',status:acceptedDeal?'accepted':'pending',offer_note:'Two collectors exchange',cash_amount:3,cash_direction:'recipient_pays',created_at:now}],trade_counteroffers:incoming?[]:[{id:'counter-1',trade_offer_id:'trade-1',proposer_id:'tanner',recipient_id:'jayden',status:'pending',offer_note:'Please include the foil printing',cash_amount:7,cash_direction:'sender_pays',created_at:now}],listings:[{id:'sports',title:'Tanner PSA sports card',description:'PSA 9 · cert 123'},{id:'tcg',title:'Jayden One Piece foil',description:'Japanese stamped variant'}],profiles:[{id:'tanner',username:'Tanner'}]};
