@@ -16,3 +16,6 @@ Reviewed integration PR #104 merged as ec1d968378fea98183c33c0f84860b388ea1108c 
 Exact Favorites focused Node security + local desktop/mobile browser tests passed (GitHub run 41869776318). The broad browser suite has unrelated open failures; do not claim full regression green or signed device acceptance.
 Deploy ONLY isolated Worker deckplay-hq-staging with staging Supabase prrrzeelltmyugssqnzk; preserve Basic Auth, noindex, deployment artifact, and no anonymous access.
 Never deploy deckplayhq.com, main, production Supabase, secrets, payments or user data. After deployment, run the existing low-cost asset parity check at the new staging HEAD.
+
+2026-11-04 SERIAL-18 03/18 #90 accepted deal progress source-safe staging deployment.
+PR #105 merged into test/staging-reporting at f5be7c75260eacfbc1b68c4ef2c38dc81fca6e24. Focused trade browser suite 41873549112 passed; only accepted-deal lazy-load code and focused test changed. Deploy staging only, private Worker and isolated Supabase, preserve Basic Auth, verify exact served assets; NEVER main or live.
