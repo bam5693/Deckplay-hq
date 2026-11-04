@@ -27,9 +27,12 @@ function previousReport(issue) {
 }
 
 /** Pure decision layer: no network traffic or GitHub writes. */
-function prepareFailureReport({ run, jobs, existing }) {
+function prepareFailureReport({ run, jobs, existing, trustedRepository }) {
   if (!run || run.conclusion !== 'failure' || run.head_branch !== 'test/staging-reporting') {
     return { action: 'ignore', reason: 'not a failed staging run' };
+  }
+  if (!trustedRepository || run.head_repository?.full_name !== trustedRepository) {
+    return { action: 'ignore', reason: 'run did not originate in the trusted repository' };
   }
   if (!Number.isSafeInteger(Number(run.id)) || !run.name || !run.html_url || !run.head_sha) {
     throw new Error('Missing required workflow run identity');
