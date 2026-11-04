@@ -52,3 +52,21 @@ test('missing files, injected files and wrong projects are rejected',t=>{
  fs.writeFileSync(manifestPath,JSON.stringify(m));
  assert.throws(()=>verify(root),/wrong-project/);
 });
+
+
+const {assertLocalURL,verifyInventory}=require('../../scripts/verify-production-recovery-local.cjs');
+test('recovery audit strictly rejects staging, production and deceptively similar remote DB hosts',()=>{
+ for(const v of [
+ 'postgresql://postgres:pass@db.yffruutknztvdyioovmp.supabase.co:5432/postgres',
+ 'postgresql://postgres:pass@localhost.attacker.example:5432/recovery',
+ 'https://localhost/recovery',
+ 'postgresql://localhost/'
+ ])assert.throws(()=>assertLocalURL(v),/Refusing|Invalid/);
+ assert.equal(assertLocalURL('postgresql://postgres:pass@127.0.0.1:5432/recovery'),'postgresql://postgres:pass@127.0.0.1:5432/recovery');
+});
+test('local DB inventory reconciliation matches exact bucket and names but not order',()=>{
+ const left=[{bucket:'listing-images',name:'a.jpg'},{bucket:'profile-avatars',name:'b.png'}];
+ assert.deepEqual(verifyInventory(left,left.slice().reverse()),{count:2});
+ assert.throws(()=>verifyInventory(left,[{bucket:'listing-images',name:'a.jpg'}]),/does not match/);
+ assert.throws(()=>verifyInventory(left,[{bucket:'listing-images',name:'a.jpg'},{bucket:'profile-avatars',name:'other.png'}]),/does not match/);
+});
