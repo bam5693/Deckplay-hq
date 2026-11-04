@@ -37,5 +37,5 @@ test('sign-out clears old Wanted content from the screen',()=>{
 });
 
 test('auth identity transition invokes the synchronous Wanted reset before new reads',()=>{
- assert.match(html,/resetWantedForAccount\\(id,messageAccountVersion\\)/);
+ assert.ok(html.includes('resetWantedForAccount(id,messageAccountVersion)'));
 });
