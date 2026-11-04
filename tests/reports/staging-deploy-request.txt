@@ -77,3 +77,8 @@ No production, main, DB, credentials, payments, or customer data changes.
 Exact source includes seller-follow recovery and profile-save readback through staging SHA bb0dc6632839d8c8abc306e571bb6278b0d9ce59. Focused exact-source recovery tests pass 9/9 (seller-follow recovery 6, profile-save verification 3).
 Deploy ONLY isolated Worker deckplay-hq-staging with Supabase prrrzeelltmyugssqnzk. Preserve Basic Auth, noindex, anonymous denial. Verify served asset parity after deployment.
 No production, main, DB, credentials, payments, or customer data changes.
+
+
+2026-11-04 SERIAL-18 corrected item #09 profile-save staging build request.
+The previous build request was rejected at the staging asset validation step before any Worker deployment; its malformed source splice has been corrected. Corrected exact app source: 70406a2fa6bd13bc6d629243554fc14a8f7f4f98; current branch/request source: 70406a2fa6bd13bc6d629243554fc14a8f7f4f98. Exact-source profile/follow tests pass 9/9 and all five inline scripts pass node syntax checks.
+Deploy ONLY isolated Worker deckplay-hq-staging with Supabase prrrzeelltmyugssqnzk. Preserve Basic Auth, noindex and anonymous denial. Verify parity after deployment. No production/main/data changes.
