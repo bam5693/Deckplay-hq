@@ -2257,7 +2257,12 @@ void supabaseClient.auth.getSession().then(({data,error})=>{
  applyDeckplayAuthSession("INITIAL_SESSION_RECOVERY",data.session);
 }).catch(error=>console.warn("Could not restore this browser session",error));
 
-let wantedView="community",wantedLoadVersion=0;
+let wantedView="community",wantedLoadVersion=0,wantedVisiblePosts=new Map(),wantedVisibleOwner=null,wantedVisibleEpoch=0,wantedVisibleBlockedIds=new Set();
+function resetWantedForAccount(owner,epoch){
+ ++wantedLoadVersion;wantedVisiblePosts.clear();wantedVisibleOwner=owner||null;wantedVisibleEpoch=epoch;wantedVisibleBlockedIds=new Set();
+ const grid=document.getElementById("wantedGrid");if(!grid)return;
+ grid.innerHTML=owner?'<p class="muted" role="status">Checking Wanted privacy for this account…</p>':'<p class="muted">Sign in to view community Wanted posts.</p>';
+}
 function setWantedView(view){
  if(view!=="community"&&view!=="mine")return;
  wantedView=view;
@@ -3247,6 +3252,7 @@ function syncInboxDraftUser(){
  if(inboxDraftUser!==id){
   if(inboxDraftUser)try{sessionStorage.removeItem(inboxDraftStorageKey(inboxDraftUser));sessionStorage.removeItem(inboxTextRetryStorageKey(inboxDraftUser));sessionStorage.removeItem("deckplay-trade-retries-v1:"+inboxDraftUser);sessionStorage.removeItem("deckplay-trade-compose-v1:"+inboxDraftUser)}catch{}
   ++messageAccountVersion;
+  resetWantedForAccount(id,messageAccountVersion);
   resetWantedPublisher();closeModal("wantedModal");
   ++listingAccountVersion;++cloudDraftRequestVersion;cloudDraftBusy=false;cloudDraftControls(false);document.getElementById("listingCloudDraftStatus").textContent="";document.getElementById("listingForm").reset();document.getElementById("listingType").dispatchEvent(new Event("change"));listingSelectedPhotos=[];renderListingPhotos();syncCategoryFields();syncGradedCondition();document.getElementById("deckFields").hidden=true;document.getElementById("listingStatus").textContent="";closeModal("sellModal");
   profileInventoryFilter={search:"",status:"all",category:"all"};window.listingEditor?.reset?.();window.sellerOverview?.reset?.();window.privateMessagePhotos?.reset?.();inboxDrafts.clear();messageSendAttempts.clear();tradeSendAttempts.clear();inboxOlderMessages.clear();inboxOlderExhausted.clear();inboxNegotiationPages.clear();inboxConversationCursor=null;inboxConversationExhausted=false;inboxOlderPriceOffers.clear();inboxOlderTradeOffers.clear();inboxPriceCursor=null;inboxTradeCursor=null;inboxPriceExhausted=false;inboxTradeExhausted=false;inboxConversationFilter={search:"",unread:false,negotiations:false};inboxDraftUser=id;if(id)restoreInboxDrafts(id);++tradePickerVersion;tradeTargetId=null;tradeRecipientId=null;document.getElementById("tradeComposeForm").reset();document.getElementById("tradeCashAmount").disabled=true;document.getElementById("tradeOfferStatus").textContent="";closeModal("tradeComposeModal");tradeBundleSelection=[];document.getElementById("tradeBundleItems").replaceChildren();document.getElementById("tradeBundleCount").textContent="";
