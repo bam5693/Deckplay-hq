@@ -49,4 +49,5 @@ async function main() {
   fs.appendFileSync(process.env.GITHUB_OUTPUT, 'head='+requestedSha+'\nbase='+(lane==='hotfix'?'main':'test/staging-reporting')+'\n');
   console.log('PASS: exact-head PR, distinct reviewer, all reported CI, UX evidence, and safe target verified');
 }
-try { main(); } catch(e) { console.error('PROMOTION BLOCKED: '+e.message); process.exitCode=1; }
+if (require.main === module) { try { main(); } catch(e) { console.error('PROMOTION BLOCKED: '+e.message); process.exitCode=1; } }
+module.exports = { validate };
