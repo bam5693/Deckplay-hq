@@ -3634,7 +3634,7 @@ document.getElementById("detailContent").addEventListener("click",async e=>{
  document.getElementById("tradeTargetLabel").textContent="Trading for: "+(item?.n||"this listing");
  const select=document.getElementById("tradeOfferedListing"),status=document.getElementById("tradeOfferStatus");
  tradeBundleSelection=[];select.innerHTML='<option value="">Other item / describe below</option>';renderTradeBundle();
- status.textContent="Loading your listings…";select.disabled=true;openModal("tradeComposeModal");
+ status.textContent="Loading your listings…";select.disabled=true;closeModal("detailModal");openModal("tradeComposeModal");
  const current=()=>requestId===tradePickerVersion&&currentUser?.id===userId&&tradeTargetId===targetId;
  try{
   const rows=[];
