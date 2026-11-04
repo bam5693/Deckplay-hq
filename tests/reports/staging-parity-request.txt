@@ -31,3 +31,8 @@ Read-only exact asset parity and anonymous HTTP Basic 401 only. No deployment, d
 2026-11-04 T4 Wanted block-read privacy verification.
 Deployed app source: 2e606944fb27cb3f9262cdc41946a09cdf5a2aee; current staging request HEAD: efca14e5eed1a6f33108e7d3d554929ec85677a5.
 Read-only exact asset parity and anonymous HTTP Basic 401 only. No deployment, database writes, production, or main.
+
+
+2026-11-04 T1.5 public-profile fail-closed verification.
+Deployed app source: a8b78c99a89d3675a50d449e72e3bd86c5f3be8d; current staging request HEAD: e233bc009c8ba0f3c01a368e8f3feb083716978b.
+Read-only exact asset parity and anonymous HTTP Basic 401 only. No deployment, database writes, production, or main.
