@@ -32,7 +32,7 @@ function validate({pr,files,reviews,checks,commitStatus}) {
     const previous = latest.get(login);
     if (!previous || String(r.submitted_at || '') > String(previous.submitted_at || '')) latest.set(login, r);
   }
-  requireTrue([...latest.values()].some(r => r.state === 'APPROVED' && r.user.login !== pr.user.login && (!r.commit_id || r.commit_id === requestedSha)), 'No distinct exact-head independent approval');
+  requireTrue([...latest.values()].some(r => r.state === 'APPROVED' && r.user.login !== pr.user.login && r.commit_id === requestedSha), 'No distinct exact-head independent approval');
   requireTrue(checks.length > 0 && checks.length <= 100, 'Missing or truncated CI checks');
   requireTrue(checks.every(c => c.status === 'completed' && c.conclusion === 'success'), 'At least one CI job is failed, pending, cancelled, skipped, or unverified');
   requireTrue(checks.some(c => c.name === 'Independent UX evidence present'), 'Missing passed independent UX evidence gate');
