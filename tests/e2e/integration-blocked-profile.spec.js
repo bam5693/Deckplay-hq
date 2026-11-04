@@ -137,3 +137,21 @@ test('auth transition invalidates a delayed collector lookup before it can rende
  await expect(page.locator('#publicProfileContent')).toBeEmpty();
  await expect(page.locator('#publicProfileTitle')).toHaveCount(0);
 });
+
+test('public profile stays hidden when authoritative block lookup is incomplete',async({page})=>{
+ await ready(page);
+ await page.evaluate(()=>{
+  supabaseClient.from=table=>{
+   const q={select:()=>q,eq:()=>q,order:()=>q,limit:()=>q};
+   q.maybeSingle=async()=>({data:table==='profiles'?{username:'Tanner',bio:'Private profile'}:table==='user_blocks'?undefined:null,error:null});
+   q.then=(resolve,reject)=>Promise.resolve({data:[],error:null}).then(resolve,reject);
+   return q;
+  };
+ });
+ const outcome=await page.evaluate(()=>showPublicProfile('tanner'));
+ expect(outcome).toBe('blocked');
+ await expect(page.locator('#publicProfileContent')).toContainText('Could not verify collector privacy. Please retry.');
+ await expect(page.locator('#publicProfileTitle')).toHaveCount(0);
+ await expect(page.locator('#publicProfileContent')).not.toContainText('Tanner');
+ await expect(page.locator('#publicProfileContent')).not.toContainText('Private profile');
+});
