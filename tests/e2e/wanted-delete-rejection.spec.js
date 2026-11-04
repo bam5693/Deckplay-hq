@@ -5,7 +5,7 @@ test.beforeEach(async({page})=>{
  await page.route('https://prrrzeelltmyugssqnzk.supabase.co/rest/v1/**',route=>route.fulfill({json:[]}));
  await page.goto('/');await page.waitForLoadState('networkidle');
  await page.evaluate(()=>{
-  currentUser={id:'wanted-owner-a'};syncInboxDraftUser();
+  currentUser={id:'wanted-owner-a'};syncInboxDraftUser();wantedView='mine';
   window.wantedDeleteCalls=0;window.wantedDeleteToasts=[];
   window.confirm=()=>true;
   const original=supabaseClient.from.bind(supabaseClient);
