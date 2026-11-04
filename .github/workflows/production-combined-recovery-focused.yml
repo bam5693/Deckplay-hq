@@ -1,0 +1,26 @@
+name: Complete production recovery composition (synthetic only)
+on:
+  pull_request:
+    paths:
+      - 'scripts/backup-production-complete-private.sh'
+      - 'scripts/verify-production-recovery-local.cjs'
+      - 'tests/security/production-combined-recovery.test.cjs'
+      - '.github/workflows/production-combined-recovery-focused.yml'
+permissions:
+  contents: read
+jobs:
+  offline-recovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate private local recovery scripts
+        run: |
+          bash -n scripts/backup-production-complete-private.sh
+          node --check scripts/verify-production-recovery-local.cjs
+          node --check tests/security/production-combined-recovery.test.cjs
+      - name: No-credential, localhost-only recovery guard tests
+        run: node --test tests/security/production-combined-recovery.test.cjs tests/security/production-storage-backup.test.cjs
