@@ -149,3 +149,77 @@ test('own collector profile Wanted tab includes owner-scoped Delete and refreshe
  await page.locator('#wantedMineTab').click();
  await expect(page.locator('#wantedGrid')).toContainText('You have no wanted posts yet');
 });
+
+
+test('Wanted delete rejects permission errors without claiming removal',async({page})=>{
+ await setup(page);
+ await page.locator('#homeWantedBoard').click();
+ await page.locator('#wantedMineTab').click();
+ await page.evaluate(()=>{
+  window.wantedNotices=[];toast=(text)=>wantedNotices.push(text);
+  const old=supabaseClient.from;
+  supabaseClient.from=table=>{
+   const q=old(table);
+   if(table==='wanted_posts')q.delete=()=>({eq(){return this},then(ok,bad){return Promise.resolve({error:{code:'42501',message:'permission denied'}}).then(ok,bad)}});
+   return q;
+  };
+ });
+ page.on('dialog',dialog=>dialog.accept());
+ const button=page.locator('#wantedGrid [data-delete-wanted="own-1"]');
+ await button.click();
+ await expect(button).toBeEnabled();
+ await expect(button).toHaveText('Delete');
+ await expect(page.locator('#wantedGrid')).toContainText('My Black Yamato');
+ expect(await page.evaluate(()=>wantedNotices)).toContain('Delete was rejected. Check your account and retry.');
+ expect(await page.evaluate(()=>wantedDeletes.length)).toBe(0);
+});
+
+test('uncertain Wanted removal checks existing row before any second delete',async({page})=>{
+ await setup(page);
+ await page.locator('#homeWantedBoard').click();
+ await page.locator('#wantedMineTab').click();
+ await page.evaluate(()=>{
+  window.wantedNotices=[];toast=(text)=>wantedNotices.push(text);
+  window.attemptedDelete=0;window.checkedStatus=0;
+  const old=supabaseClient.from;
+  supabaseClient.from=table=>{
+   const q=old(table);
+   if(table==='wanted_posts'){
+    q.delete=()=>{attemptedDelete++;return {eq(){return this},then(ok,bad){return Promise.resolve({error:{message:'temporary connection failure'}}).then(ok,bad)}}};
+    q.maybeSingle=async()=>{checkedStatus++;return {data:{id:'own-1'},error:null}};
+   }
+   return q;
+  };
+ });
+ page.on('dialog',dialog=>dialog.accept());
+ const button=page.locator('#wantedGrid [data-delete-wanted="own-1"]');
+ await button.click();
+ await expect(button).toHaveText('Check removal status');
+ expect(await page.evaluate(()=>attemptedDelete)).toBe(1);
+ await button.click();
+ await expect(button).toHaveText('Delete');
+ expect(await page.evaluate(()=>({attemptedDelete,checkedStatus}))).toEqual({attemptedDelete:1,checkedStatus:1});
+ await expect(page.locator('#wantedGrid')).toContainText('My Black Yamato');
+});
+
+test('Wanted account switch during a pending removal cannot repaint the old account',async({page})=>{
+ await setup(page);
+ await page.locator('#homeWantedBoard').click();
+ await page.locator('#wantedMineTab').click();
+ await page.evaluate(()=>{
+  window.wantedNotices=[];toast=(text)=>wantedNotices.push(text);
+  const old=supabaseClient.from;
+  supabaseClient.from=table=>{
+   const q=old(table);
+   if(table==='wanted_posts')q.delete=()=>({eq(){return this},then(ok,bad){return new Promise(resolve=>{window.resolveWantedDelete=()=>resolve({error:null})}).then(ok,bad)}});
+   return q;
+  };
+ });
+ page.on('dialog',dialog=>dialog.accept());
+ await page.locator('#wantedGrid [data-delete-wanted="own-1"]').click({noWaitAfter:true});
+ await expect.poll(()=>page.evaluate(()=>typeof window.resolveWantedDelete)).toBe('function');
+ await page.evaluate(()=>{currentUser={id:'seller'};resolveWantedDelete()});
+ await expect.poll(()=>page.evaluate(()=>wantedNotices.length)).toBe(0);
+ await page.locator('#wantedCommunityTab').click();
+ await expect(page.locator('#wantedGrid')).not.toContainText('Community Charizard');
+});
