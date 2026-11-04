@@ -2920,8 +2920,8 @@ async function showPublicProfile(id){
  try{
   [pResult,lResult,wResult,blockResult]=await Promise.all([
    readMarketplaceRequest(supabaseClient.from("profiles").select("username,bio,favorite_tcg,location_label,avatar_url,collection_links,collection_inquiry_mode").eq("id",id).maybeSingle(),10000),
-   readMarketplaceRequest(supabaseClient.from("listings").select("id,title,description,price,image_urls,condition,category,tcg_game,collectible_subcategory,accepts_trades,accepts_price_offers,created_at,seller_id").eq("seller_id",id).eq("status","active").order("created_at",{ascending:false}).order("id",{ascending:false}).limit(61),10000),
-   readMarketplaceRequest(supabaseClient.from("wanted_posts").select("id,title,details,game,user_id").eq("user_id",id).order("created_at",{ascending:false}).limit(30),10000),
+   readMarketplaceRequest(supabaseClient.from("listings").select("id,title,description,price,image_urls,condition,category,tcg_game,collectible_subcategory,accepts_trades,accepts_price_offers,created_at,seller_id").eq("seller_id",id).eq("status","active").order("created_at",{ascending:false}).order("id",{ascending:false}).limit(61),2000).catch(error=>({data:undefined,error})),
+   readMarketplaceRequest(supabaseClient.from("wanted_posts").select("id,title,details,game,user_id").eq("user_id",id).order("created_at",{ascending:false}).limit(30),2000).catch(error=>({data:undefined,error})),
    currentUser?readMarketplaceRequest(supabaseClient.from("user_blocks").select("blocked_id").eq("blocker_id",currentUser.id).eq("blocked_id",id).maybeSingle(),8000):Promise.resolve({data:null,error:null})
   ]);
  }catch(error){
