@@ -26,6 +26,9 @@ jobs:
       - name: Confirm a production preview build still works, while --publish fails closed
         run: |
           node scripts/release-preflight.cjs
+          # A pull-request runner checks out detached HEAD. Rename only this
+          # disposable local checkout to main to exercise the real publish guard.
+          git checkout -B main HEAD
           if DECKPLAY_APPROVED_RELEASE_SHA="$(git rev-parse HEAD)" node scripts/release-preflight.cjs --publish > blocked.log 2>&1; then
             echo 'ERROR: historical approval unexpectedly authorized a new live release'
             exit 1
