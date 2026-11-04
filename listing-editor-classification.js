@@ -1,4 +1,13 @@
 /* Integration of Trunk 1's latest-decklist recovery; original worker branch untouched. */
+function listingEditorClassificationField(description,latest,label){
+ const source=String(latest??description??"");
+ const aliases=label==="Storage / version"?["Storage / version","Storage/version"]:[label];
+ for(const alias of aliases){
+  const match=source.match(new RegExp('(?:^|\\n)'+alias+': ([^\\n]*)'));
+  if(match)return match[1];
+ }
+ return "";
+}
 function latestEditorClassification(description){
  const edits=[...String(description||"").matchAll(/(?:^|\n)\[Listing classification\]\r?\n([\s\S]*?)\r?\n\[End classification\]/g)];
  return edits.length?edits[edits.length-1][1]:null;
@@ -159,7 +168,7 @@ window.createListingEditorClassification=(container,status)=>{
   const description=String(row.description||'').replace(/\r\n/g,'\n');
   const edits=[...description.matchAll(/(?:^|\n)\[Listing classification\]\n([\s\S]*?)\n\[End classification\]/g)];
   const latest=edits.length?edits[edits.length-1][1]:null;
-  const line=label=>(latest??description).match(new RegExp('(?:^|\\n)'+label+': ([^\\n]*)'))?.[1]||'';
+  const line=label=>listingEditorClassificationField(description,latest,label);
   for(const [id,label]of [['gamePlatform','Platform'],['consoleItemType','Hardware type'],['consoleBrand','Brand'],['consoleModel','Model'],['consoleStorage','Storage / version'],['sportsSport','Sport'],['sportsBrand','Sports brand'],['sportsProductLine','Product line'],['sportsYear','Year'],['sportsPlayer','Player'],['gradingCompany','Grader'],['gradingScore','Grade'],['gradingCert','Certification'],['tcgCustomSet','Set'],['tcgCardNumber','Card number'],['tcgCustomVariant','Variant'],['tcgRarity','Rarity'],['tcgEdition','Edition / printing'],['tcgLanguage','Language'],['deckLeader','Deck'],['deckCardCount','Cards']])set(id,line(label));
   if(get('tcgGame')==='sports_cards'){
    const exact=line('Sports brand')||line('Brand');

@@ -1,0 +1,26 @@
+name: T1 hardware legacy identity focused
+on:
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'listing-editor-classification.js'
+      - 'tests/security/t1-hardware-legacy-integration.test.cjs'
+      - '.github/workflows/t1-hardware-legacy-integration.yml'
+permissions:
+  contents: read
+concurrency:
+  group: t1-hardware-legacy-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  hardware-identity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check updated source syntax
+        run: |
+          node --check listing-editor-classification.js
+          node --check tests/security/t1-hardware-legacy-integration.test.cjs
+          node scripts/check-inline-js.cjs
+      - name: Verify first edit, latest edited identity, blank storage and HTML safety
+        run: node --test tests/security/t1-hardware-legacy-integration.test.cjs
