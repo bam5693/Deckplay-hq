@@ -50,3 +50,10 @@ Exact staging source: 2e606944fb27cb3f9262cdc41946a09cdf5a2aee.
 Focused Wanted Board desktop/mobile regression: 20/20 pass (run 41906493401), including malformed block-row fail-closed behavior.
 Deploy ONLY isolated Worker deckplay-hq-staging using Supabase prrrzeelltmyugssqnzk. Preserve Basic Auth, noindex and anonymous denial; run exact asset parity afterward.
 No production, main, database changes, payments, credentials, or customer data.
+
+
+2026-11-04 T1.5 public-profile fail-closed privacy slice.
+Exact staging source: a8b78c99a89d3675a50d449e72e3bd86c5f3be8d.
+Focused blocked-profile regression: 20/20 desktop/mobile pass (run 41907189694), including successful-but-incomplete block lookup.
+Deploy ONLY isolated Worker deckplay-hq-staging using Supabase prrrzeelltmyugssqnzk. Preserve Basic Auth, noindex and anonymous denial; run exact asset parity afterward.
+No production, main, database changes, payments, credentials, or customer data.
