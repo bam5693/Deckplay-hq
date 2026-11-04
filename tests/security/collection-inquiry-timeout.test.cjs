@@ -22,7 +22,7 @@ function setup({rpcResults, inbox} = {}) {
     querySelector(){return submitButton},
     addEventListener(name,fn){formListeners.set(name,fn)}
   };
-  const item={value:'One Piece card'},body={value:'Would you trade?'},intent={value:'trade',disabled:false};
+  const item={value:'One Piece card'},body={value:'Would you trade?'},intent={value:'trade',disabled:false,querySelector(){return {disabled:false}}};
   const continueButton={hidden:true,style:{display:'none'},dataset:{},textContent:'',disabled:false,
     addEventListener(name,fn){listeners.set('continue:'+name,fn)}};
   const status={textContent:''},modal={classList:{contains:()=>modal.open},open:true};
