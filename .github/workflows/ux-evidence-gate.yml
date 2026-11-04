@@ -16,6 +16,8 @@ jobs:
           fetch-depth: 0  # Fast-path compares exact original and proposed homepage bytes
       - name: Self-test enforcement with allowed and blocked PR fixtures
         run: node scripts/test-ux-evidence.cjs
+      - name: Check prelaunch hotfix fast-path cannot bypass critical guards
+        run: node --test tests/security/prelaunch-hotfix-gate.test.cjs
       - name: Fetch changed filenames, read-only
         env:
           GH_TOKEN: ${{ github.token }}
