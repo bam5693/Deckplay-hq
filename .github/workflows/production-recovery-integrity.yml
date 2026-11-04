@@ -1,0 +1,25 @@
+name: Production recovery package integrity (synthetic only)
+on:
+  pull_request:
+    paths:
+      - 'scripts/backup-production-storage-private.cjs'
+      - 'scripts/backup-production-complete-private.sh'
+      - 'tests/security/production-storage-recovery.test.cjs'
+      - '.github/workflows/production-recovery-integrity.yml'
+permissions:
+  contents: read
+jobs:
+  offline-integrity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check that backup implementation is syntactically valid
+        run: |
+          node --check scripts/backup-production-storage-private.cjs
+          bash -n scripts/backup-production-complete-private.sh
+      - name: Run fake-byte checksum and path-safety tests (no credentials)
+        run: node --test tests/security/production-storage-recovery.test.cjs
