@@ -92,3 +92,8 @@ Deploy ONLY Worker deckplay-hq-staging with isolated Supabase prrrzeelltmyugssqn
 2026-11-04 SERIAL-18 PR #10 profile-load fail-closed recovery.
 Exact app source cdd248e65e6b981264a148693a08335823f06b73; combined focused seller-follow, profile-save, profile-load, and discovery-alert suite passes 18/18; all five inline scripts pass node --check. A failed/malformed saved-profile read now leaves Save disabled and blocks submit, preventing blank defaults from overwriting existing fields; a successful missing row remains valid for new profiles.
 Deploy ONLY deckplay-hq-staging with isolated Supabase prrrzeelltmyugssqnzk. Preserve Basic Auth, noindex, anonymous denial; verify exact served assets. No production, main, DB, credentials, payments or customer data changes.
+
+
+2026-11-04 SERIAL-18 PR #10 public-profile timeout and incomplete-data recovery.
+Exact application fix: f01e6b5893a909e559463543bbf6163bfc80a791; focused exact-source public-profile checks pass 3/3 (all four reads bounded, malformed listing/Wanted data fail closed, block verification precedes detail rendering). Existing isolated staging browser workflow also passes at 41921547134. The regression spec is tests/security/public-profile-timeout-recovery.test.cjs.
+Deploy ONLY the latest test/staging-reporting build to isolated Worker deckplay-hq-staging and Supabase prrrzeelltmyugssqnzk. Preserve Basic Auth, noindex and anonymous denial. No production/main/DB/credential/payment/customer-data changes. Follow with exact asset parity.
