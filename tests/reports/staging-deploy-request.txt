@@ -23,3 +23,6 @@ PR #105 merged into test/staging-reporting at f5be7c75260eacfbc1b68c4ef2c38dc81f
 2026-11-04 SERIAL-18 trade composer modal handoff regression.
 Fix source: 2bae12beb68ff7d4666ef7b98e82960d50a4c628 closes the listing detail dialog before opening the trade composer; this prevents the detail dialog from intercepting trade picker clicks and returns focus through the existing dialog lifecycle.
 Deploy ONLY isolated Worker deckplay-hq-staging with Supabase prrrzeelltmyugssqnzk; preserve Basic Auth, noindex and anonymous denial. Follow deployment with focused signed trade acceptance; no production deployment, data changes, or payments.
+
+2026-11-04 T4 Wanted-delete outcome handling fix, isolated staging only.
+Exact app fix: d5d8b024631e06c014462e348382f745ab33fc7f. RLS denial vs ambiguous network cases passed focused local desktop/mobile browser checks in 41892086722 (4/4). Deploy ONLY deckplay-hq-staging with isolated Supabase prrrzeelltmyugssqnzk; preserve Basic Auth, noindex, anonymous denial. Verify staging asset parity after deploy. No production, main, data/auth/storage changes, payments, or live rollout.
