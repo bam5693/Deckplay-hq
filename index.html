@@ -2060,7 +2060,7 @@ document.getElementById("listingForm").addEventListener("submit",async event=>{
  }
  if(document.getElementById("listingType").value==="deck"){
   const quantities=updateDeckQuantityStatus();
-  if(quantities.invalid||quantities.mismatch){status.textContent=document.getElementById("deckQuantityStatus").textContent;document.getElementById("deckList").focus();return}
+  if(!quantities.complete||quantities.invalid||quantities.mismatch){status.textContent="Cannot post yet: "+(quantities.invalid?"Invalid decklist quantity.":quantities.unrecognized?quantities.unrecognized+" decklist line(s) need an explicit count such as 4x Card name.":quantities.mismatch?"Quantities total "+quantities.total+" cards, but stated total differs.":"Every decklist line needs a quantity.")+" "+document.getElementById("deckQuantityStatus").textContent;document.getElementById("deckList").focus();return}
  }
  let contentsDetails;
  try{contentsDetails=listingContentsBlock({quantity:document.getElementById("listingIncludedQuantity").value,unit:document.getElementById("listingQuantityUnit").value,contents:document.getElementById("listingContentsList").value})}catch(error){status.textContent=error.message;return}
