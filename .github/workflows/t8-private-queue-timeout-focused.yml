@@ -1,0 +1,36 @@
+name: T8 private queue timeout focused
+on:
+  push:
+    branches:
+      - fix/t8-private-queue-timeout-20261104
+    paths:
+      - moderation.js
+      - tests/e2e/moderation-security.spec.js
+      - .github/workflows/t8-private-queue-timeout-focused.yml
+permissions:
+  contents: read
+concurrency:
+  group: t8-timeout-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Syntax preflight
+        run: |
+          node --check moderation.js
+          node --check tests/e2e/moderation-security.spec.js
+      - run: npm ci
+      - run: npx playwright install chromium --only-shell
+      - name: Stalled queue and late MFA read desktop/mobile
+        run: >
+          npx playwright test --config=playwright.local.config.js moderation-security.spec.js
+          --grep 'private moderation queue times out|timed-out MFA access'
+          --project=local-desktop --project=local-mobile
+          --max-failures=1 --timeout=20000
