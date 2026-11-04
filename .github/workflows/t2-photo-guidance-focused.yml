@@ -1,0 +1,30 @@
+name: T2 message photo guidance focused
+on:
+  pull_request:
+    paths:
+      - 'private-message-photos.js'
+      - 'tests/e2e/private-message-photos.spec.js'
+      - '.github/workflows/t2-photo-guidance-focused.yml'
+permissions:
+  contents: read
+concurrency:
+  group: t2-photo-guidance-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  photo-guidance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Check changed code syntax
+        run: |
+          node --check private-message-photos.js
+          node --check tests/e2e/private-message-photos.spec.js
+      - run: npx playwright install chromium --only-shell
+      - name: Run changed photo cases on mobile and desktop
+        run: npx playwright test --config=playwright.local.config.js tests/e2e/private-message-photos.spec.js --retries=0 --max-failures=1 --timeout=20000
