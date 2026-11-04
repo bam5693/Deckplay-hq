@@ -2236,90 +2236,80 @@ function exactWantedMatches(post){
   &&(!meta.set||normText(wantedListingField(item.description,"Set"))===normText(meta.set))
  ).slice(0,5);
 }
-let wantedPublishVersion=0,wantedPublishBusy=false;
-function resetWantedPublisher(){
- ++wantedPublishVersion;wantedPublishBusy=false;
+let wantedPublishVersion=0,wantedPublishBusy=false,wantedPublishUncertain=null;
+function lockWantedPublisher(locked){
  const form=document.getElementById("wantedForm");
- form.reset();form.removeAttribute("aria-busy");form.querySelector('button[type="submit"]').disabled=false;
- document.getElementById("wantedStatus").textContent="";syncWantedCardFields();
+ form.querySelectorAll("input,select,textarea").forEach(field=>field.disabled=locked);
+ if(!locked)syncWantedCardFields();
+}
+function resetWantedPublisher(){
+ ++wantedPublishVersion;wantedPublishBusy=false;wantedPublishUncertain=null;
+ const form=document.getElementById("wantedForm");
+ form.reset();form.removeAttribute("aria-busy");lockWantedPublisher(false);
+ const button=form.querySelector('button[type="submit"]');
+ button.disabled=false;button.textContent="Publish wanted post";
+ document.getElementById("wantedStatus").textContent="";
+}
+function wantedPublishOutcomeUncertain(error){
+ const code=String(error?.code||""),message=String(error?.message||error||"");
+ const status=Number(error?.status);
+ return /timeout|timed out|network|offline|connection|failed to fetch|fetch failed|econnreset|socket hang up|load failed/i.test(message)
+  ||["AbortError","TimeoutError"].includes(String(error?.name||""))
+  ||["502","503","504"].includes(code)||(Number.isInteger(status)&&status>=500&&status<600);
 }
 document.getElementById("wantedForm").addEventListener("submit",async e=>{
  e.preventDefault();if(!currentUser||wantedPublishBusy)return;
  const form=e.currentTarget,button=form.querySelector('button[type="submit"]'),status=document.getElementById("wantedStatus");
  const owner=currentUser.id,epoch=messageAccountVersion,request=++wantedPublishVersion;
  const valid=()=>request===wantedPublishVersion&&currentUser?.id===owner&&messageAccountVersion===epoch;
- wantedPublishBusy=true;button.disabled=true;form.setAttribute("aria-busy","true");status.textContent="Publishing…";
- const budget=document.getElementById("wantedBudget").value;
- const details=(()=>{const detail=document.getElementById("wantedDetails").value.trim();if(document.getElementById("wantedCardFields").hidden)return detail||null;const metadata={set:document.getElementById("wantedSet").value.trim(),cardNumber:document.getElementById("wantedCardNumber").value.trim(),variant:document.getElementById("wantedVariant").value};return Object.values(metadata).some(Boolean)?[detail,"[DeckPlay match: "+JSON.stringify(metadata)+"]"].filter(Boolean).join("\\n"):detail||null})();
- const payload={user_id:owner,title:document.getElementById("wantedItem").value.trim(),game:document.getElementById("wantedGame").value||null,offer_type:document.getElementById("wantedOffer").value,budget:budget?Number(budget):null,details};
+ let attempt=wantedPublishUncertain;
+ if(attempt&&(attempt.owner!==owner||attempt.epoch!==epoch)){status.textContent="Sign in again to check the previous post.";return}
+ wantedPublishBusy=true;button.disabled=true;form.setAttribute("aria-busy","true");
+ status.textContent=attempt&&!attempt.retryReady?"Checking publish status…":"Publishing…";
  try{
-  const write=supabaseClient.from("wanted_posts").insert(payload);
-  const {error}=await (write.abortSignal?write.abortSignal(AbortSignal.timeout(20000)):write);
-  if(!valid())return;
-  if(error){status.textContent=error.message||"Could not publish. Try again.";return}
-  resetWantedPublisher();closeModal("wantedModal");toast("Wanted post published!");setWantedView("mine");
- }catch(error){if(valid())status.textContent=error.message||"Could not publish. Try again."}
- finally{if(valid()){wantedPublishBusy=false;button.disabled=false;form.removeAttribute("aria-busy")}}
-});
-const wantedDeletePending=new Set(),wantedDeleteUncertain=new Set();
-async function deleteOwnedWantedPost(postId,owner,button){
- if(!postId||!owner||!button||button.disabled)return;
- const key=owner+":"+postId,checking=wantedDeleteUncertain.has(key);
- if(wantedDeletePending.has(key))return;
- if(!checking&&!confirm("Delete this wanted post?"))return;
- wantedDeletePending.add(key);button.disabled=true;button.setAttribute("aria-busy","true");
- const sameAccount=()=>currentUser?.id===owner;
- try{
-  if(checking){
-   const {data,error}=await readMarketplaceRequest(supabaseClient.from("wanted_posts").select("id").eq("id",postId).eq("user_id",owner).maybeSingle(),12000);
-   if(!sameAccount())return;
-   if(error)throw error;
-   if(data===null){
-    wantedDeleteUncertain.delete(key);
-    toast("Wanted post is no longer present.");
-    await refreshOwnedWantedView(button);
-    return;
+  if(attempt&&!attempt.retryReady){
+   const check=supabaseClient.from("wanted_posts").select("id").eq("id",attempt.payload.id).eq("user_id",owner).maybeSingle();
+   const result=await readMarketplaceRequest(check,12000);
+   if(!valid())return;
+   if(result.error)throw result.error;
+   if(result.data!==null){
+    if(!result.data||String(result.data.id)!==attempt.payload.id)throw Error("Could not verify publish status.");
+    resetWantedPublisher();closeModal("wantedModal");toast("Wanted post confirmed!");setWantedView("mine");return;
    }
-   if(!data||String(data.id)!==String(postId))throw Error("Could not verify removal.");
-   wantedDeleteUncertain.delete(key);
-   toast("This wanted post still exists. Tap Delete again to retry.");
+   attempt.retryReady=true;button.textContent="Retry same post";
+   status.textContent="No post found yet. Tap Retry same post to resend your original request safely.";
    return;
   }
-  const {error}=await readMarketplaceRequest(supabaseClient.from("wanted_posts").delete().eq("id",postId).eq("user_id",owner),12000);
-  if(!sameAccount())return;
-  if(error){
-   if(String(error.code||"")==="42501"||/permission denied|not authorized|forbidden|row.level security/i.test(String(error.message||""))) {
-    toast("Delete was rejected. Check your account and retry.","error");
-    return;
-   }
-   throw error;
+  if(!attempt){
+   const budget=document.getElementById("wantedBudget").value;
+   const details=(()=>{const detail=document.getElementById("wantedDetails").value.trim();if(document.getElementById("wantedCardFields").hidden)return detail||null;const metadata={set:document.getElementById("wantedSet").value.trim(),cardNumber:document.getElementById("wantedCardNumber").value.trim(),variant:document.getElementById("wantedVariant").value};return Object.values(metadata).some(Boolean)?[detail,"[DeckPlay match: "+JSON.stringify(metadata)+"]"].filter(Boolean).join("\\n"):detail||null})();
+   const id=globalThis.crypto?.randomUUID?.();
+   if(!id)throw Error("Secure post creation is unavailable. Reload using HTTPS and try again.");
+   attempt={owner,epoch,retryReady:false,payload:{id,user_id:owner,title:document.getElementById("wantedItem").value.trim(),game:document.getElementById("wantedGame").value||null,offer_type:document.getElementById("wantedOffer").value,budget:document.getElementById("wantedOffer").value==="trade"?null:(budget?Number(budget):null),details}};
   }
-  wantedDeleteUncertain.delete(key);
-  await refreshOwnedWantedView(button);
-  if(sameAccount())toast("Wanted post deletion requested.");
+  const result=await readMarketplaceRequest(supabaseClient.from("wanted_posts").insert(attempt.payload),20000);
+  if(!valid())return;
+  if(result.error){
+   if(result.error.code==="23505"){
+    const check=await readMarketplaceRequest(supabaseClient.from("wanted_posts").select("id").eq("id",attempt.payload.id).eq("user_id",owner).maybeSingle(),12000);
+    if(!valid())return;
+    if(check.error||check.data?.id!==attempt.payload.id)throw check.error||Error("Could not confirm the original post.");
+   }else throw result.error;
+  }
+  resetWantedPublisher();closeModal("wantedModal");toast("Wanted post published!");setWantedView("mine");
  }catch(error){
-  if(!sameAccount())return;
-  const code=String(error?.code||""),message=String(error?.message||"");
-  const definitelyRejected=code==="42501"||/permission denied|not authorized|forbidden|row.level security/i.test(message);
-  const status=Number(error?.status),uncertain=!definitelyRejected&&(
-   /timeout|timed out|network|offline|connection|failed to fetch|fetch failed|econnreset|socket hang up|load failed/i.test(message)||
-   ["AbortError","TimeoutError"].includes(String(error?.name||""))||
-   ["502","503","504"].includes(code)||(Number.isInteger(status)&&status>=500&&status<600)
-  );
-  if(!checking&&uncertain)wantedDeleteUncertain.add(key);
-  toast(checking||uncertain?"Removal status uncertain. Check status before retrying.":"Delete was rejected. Check your account and retry.","error");
- }finally{
-  wantedDeletePending.delete(key);
-  if(sameAccount()&&button.isConnected){
-   button.disabled=false;button.removeAttribute("aria-busy");
-   button.textContent=wantedDeleteUncertain.has(key)?"Check removal status":button.hasAttribute("data-own-wanted-delete")?"Delete wanted post":"Delete";
+  if(valid()){
+   if(attempt&&wantedPublishOutcomeUncertain(error)){
+    wantedPublishUncertain=attempt;attempt.retryReady=false;lockWantedPublisher(true);
+    button.textContent="Check publish status";
+    status.textContent="Post status uncertain. Check whether it published before trying again. Your original details are preserved.";
+   }else{
+    if(attempt)wantedPublishUncertain=null;
+    lockWantedPublisher(false);status.textContent=error.message||"Could not publish. Try again.";
+   }
   }
- }
-}
-async function refreshOwnedWantedView(button){
- if(button.hasAttribute("data-own-wanted-delete"))await showCollectorPage("wanted");
- else await loadWanted();
-}
+ }finally{if(valid()){wantedPublishBusy=false;button.disabled=false;form.removeAttribute("aria-busy")}}
+});
 document.getElementById("wantedGrid").addEventListener("click",async e=>{
  if(e.target.closest("[data-wanted-signin]")){setAuthMode("signin");openModal("authModal");return}
  const match=e.target.closest("[data-wanted-match]");
