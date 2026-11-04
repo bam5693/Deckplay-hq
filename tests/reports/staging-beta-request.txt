@@ -192,3 +192,6 @@ Run only the existing [price-live] private staging workflow against the newly de
 
 2026-11-04 SERIAL-18 T1.6 price-live retry after fixture correction.
 First run 41902372644 failed before synthetic listing creation because the test explicitly set an empty photo array rejected by the staging constraint. Removed that override; the existing helper's staging-safe placeholder photo remains. Retry only the signed price-offer lifecycle, which includes the new lot scope UI assertions. No production or user records.
+
+
+[price-live] 2026-11-04 diagnostic rerun for the signed mobile-buyer/desktop-seller offer UI journey. App source unchanged since staging deployment. Test source now logs checkpoints only; run only the existing price-lifecycle-live.spec.js focused workflow with exact synthetic fixture cleanup. Do not deploy, run broad acceptance, touch production, or change data outside existing disposable staging fixture.
