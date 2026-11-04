@@ -1,0 +1,23 @@
+name: Promotion gate unit tests
+on:
+  pull_request:
+    paths:
+      - 'scripts/verify-promotion.cjs'
+      - 'tests/security/promotion-gate.test.cjs'
+      - '.github/workflows/approved-promotion.yml'
+      - '.github/workflows/promotion-check.yml'
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntax check for fail-closed promotion rules
+        run: node --check scripts/verify-promotion.cjs
+      - name: Run promotion safety regression fixtures
+        run: node --test tests/security/promotion-gate.test.cjs
