@@ -1,16 +1,14 @@
-# Hourly integration — 2026-11-03 06:16 CST
+# Hourly integration — 2026-11-04 07:18 CST
 
 ## DONE
-- One isolated current-staging-based T1.5 buyer gallery recovery slice; source commit `79814aee7d9d671aedd24a1772d0082308d23921`, focused tests `715e8c3d66147c9353eccbc6634dc896d077c2fa`.
-- Extracted only Trunk 1's failed-image fallback, Retry photo, and next-photo recovery into staged `showDetails()`, retaining staged listing details. Original image URL is reused without changing signed Storage tokens.
-- Focused regression covers failed first image/working next image and temporary single-image failure/retry with zoom restored. Tests committed but NOT executed; prior Trunk 1 V8 evidence is not current-head CI. Current-head Actions browser workflow 41588756951 completed with preflight PASS and browser `test` job SKIPPED, so it is NOT a photo-recovery browser pass. Asset preparation 41588756946 succeeded, not deployed parity.
-- Previously merged PRs #45/#49/#50 not duplicated; immutable hold branches and Trunk 9 PR #37 preserved.
-
-- Corrected focused test harness at `d1b2d966df93f723d5558e4d171215bf143715ed`: Playwright config defaults to HTTPS production; old catch-all route aborted document navigation. Test now fulfills navigation with checked-out local `index.html` while blocking unrelated network calls. This is a test-harness repair, not a browser pass. No public deployment or real account access.
+- Current staging base `d0bd2a963bdf4a1784e50c1199c58ecc994a70d7`; isolated integration branch `dev/integration-favorite-timeout-20261104`.
+- Ported only `favorite-actions.js` from Trunk 4 blob `dc2d08ff04f8537cc600a14b18b9faf02843ca96` in commit `e005cb90e728d1b06610e89e74b7001baaaf3f33`. Uncertain network writes require a scoped server status read before another mutation; offline and blocked-seller guards included. No T4 worker branch writes.
+- Added focused Node regression `tests/security/integration-favorite-timeout.test.cjs` in commit `72f61886ebc687a95791018f30b214d4bc97083f`. Four cases: timeout readback, malformed verification, offline, account switch.
+- One V8 mock execution of the actual Trunk 4 handler PASS: one timed-out write, one verification read, no duplicate write; **not native Node/CI/browser**.
 
 ## IN PROGRESS / BLOCKERS
-- T1.5 **CANDIDATE / UX BLOCKED**. Need independent native browser run of two focused tests after navigation-fixture repair, second-person UX review (Jayden buyer, Tanner seller), light/dark mobile, authenticated protected staging and physical Android evidence. No signed customer photo outage demonstrated.
-- Existing `dev/hourly-integration` diverged (87 ahead/18 behind), requiring uniquely isolated staging-based branch instead of overwriting obsolete `index.html`. No worker branch changed.
+- CANDIDATE / UX BLOCKED. Need native Node execution of four committed cases and independent review. Existing staged `loadSavedListings` does not use T4's `pendingDesired/reconcile` hooks; check whether an in-flight Saved refresh can repaint a stale heart before considering integration. Jayden buyer and Tanner seller source critique only, not independent reviewers.
+- No signed staging buyer/seller evidence, physical Android, mobile light/dark screenshots, served parity or deployment. No DB/auth/production changes.
 
 ## NEXT
-- Manual G reviews tiny gallery delta and runs only `tests/e2e/integration-photo-recovery.spec.js` against exact candidate head; if green, approve protected staging integration/deployment and inspect broken/retried real listing photo. Keep T1.5 unchecked until full scoreboard gates pass. Production unchanged.
+- Run `node --test tests/security/integration-favorite-timeout.test.cjs` at candidate head, then inspect saved-refresh race before manual G considers staging merge. Do not merge worker PR #10 wholesale. Preserve Trunk 9 PR #37 and immutable hold refs.
