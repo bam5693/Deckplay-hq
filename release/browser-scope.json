@@ -1,9 +1,9 @@
 {
   "purpose": "Focused non-production browser verification of marketplace newest/oldest ordering and stale listing response recovery",
-  "baseIndexBlob": "f5b75dace31f36be2271b9ad822b6844f467801d",
+  "baseIndexBlob": "025759167624d03e0aaf34de9c82800ce06cc731",
   "indexBlob": "c104ea19f84faa4578ad74843b1912f1183e1bf5",
   "specs": [
     "tests/e2e/marketplace-ordering-recovery.spec.js"
   ],
-  "note": "This scope runs only the two requested marketplace ordering/recovery cases on desktop and mobile; it does not authorize V1 release"
+  "note": "Exact base and candidate index blobs are verified against main and this release branch. Scope runs only two marketplace ordering/recovery cases on desktop and mobile; no release authorization."
 }
