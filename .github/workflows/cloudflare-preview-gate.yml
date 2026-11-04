@@ -1,0 +1,24 @@
+name: Cloudflare preview auth gate focused
+on:
+  pull_request:
+    paths:
+      - 'wrangler.preview.jsonc'
+      - 'scripts/cloudflare-preview-gate.mjs'
+      - 'tests/ci/cloudflare-preview-gate.test.mjs'
+      - 'tests/ci/cloudflare-preview-live.test.mjs'
+      - '.github/workflows/cloudflare-preview-gate.yml'
+  workflow_dispatch:
+jobs:
+  access-gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate preview configuration isolation
+        run: |
+          node -e 'const fs=require("fs");const x=JSON.parse(fs.readFileSync("wrangler.preview.jsonc"));if(x.name!=="deckplay-hq"||x.assets?.run_worker_first!==true||!x.previews?.services?.some(s=>s.binding==="STAGING_GATE"&&s.service==="deckplay-hq-staging"))process.exit(1);if(x.assets?.directory!=="./dist-staging")process.exit(1)'
+      - name: Validate fail-closed access gate
+        run: node --test tests/ci/cloudflare-preview-gate.test.mjs
+      - name: Confirm integration preview anonymous access is denied
+        if: github.event_name == 'pull_request' && github.head_ref == 'fix/staging-private-preview-pipeline-20261103'
+        run: node --test tests/ci/cloudflare-preview-live.test.mjs
