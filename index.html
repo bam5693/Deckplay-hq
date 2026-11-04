@@ -2283,8 +2283,15 @@ async function deleteOwnedWantedPost(postId,owner,button){
   if(sameAccount())toast("Wanted post deletion requested.");
  }catch(error){
   if(!sameAccount())return;
-  if(!checking)wantedDeleteUncertain.add(key);
-  toast(checking?"Could not check removal status. Reconnect and check again.":"Removal status uncertain. Check status before retrying.","error");
+  const code=String(error?.code||""),message=String(error?.message||"");
+  const definitelyRejected=code==="42501"||/permission denied|not authorized|forbidden|row.level security/i.test(message);
+  const status=Number(error?.status),uncertain=!definitelyRejected&&(
+   /timeout|timed out|network|offline|connection|failed to fetch|fetch failed|econnreset|socket hang up|load failed/i.test(message)||
+   ["AbortError","TimeoutError"].includes(String(error?.name||""))||
+   ["502","503","504"].includes(code)||(Number.isInteger(status)&&status>=500&&status<600)
+  );
+  if(!checking&&uncertain)wantedDeleteUncertain.add(key);
+  toast(checking||uncertain?"Removal status uncertain. Check status before retrying.":"Delete was rejected. Check your account and retry.","error");
  }finally{
   wantedDeletePending.delete(key);
   if(sameAccount()&&button.isConnected){
