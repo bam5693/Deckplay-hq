@@ -1,0 +1,22 @@
+name: Dispatch focused signed seller UI publish acceptance
+# Protected staging-only OIDC flow owns credentials. Push of the request marker
+# dispatches ONE allowlisted, disposable signed browser journey; no deployment.
+on:
+  push:
+    branches: [test/staging-reporting]
+    paths:
+      - 'tests/reports/t1-ui-publish-acceptance-request.txt'
+permissions:
+  contents: read
+  actions: write
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Ask the existing trusted staging workflow to run one UI publish test
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X POST "repos/${{ github.repository }}/actions/workflows/private-staging.yml/dispatches" \
+            -f ref=test/staging-reporting -F 'inputs[focused_live_test]=t1-ui-publish-edit-buyer-live'
