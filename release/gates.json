@@ -47,5 +47,23 @@
     ],
     "protectedWorkflow": "deploy.yml",
     "rollbackWorkerVersion": "57f5ec07-3ee9-48b4-ba09-cec14c451f89"
+  },
+  "nextV1ReleaseApproval": {
+    "scope": "next-v1-full-bundle",
+    "ownerReviewedFullBundle": false,
+    "approvedAssetTreeHash": null,
+    "productionSchemaVerified": false,
+    "signedSellerBuyerJourneyVerified": false,
+    "independentCollectorUXVerified": false,
+    "productionDatabaseAuthRestoreVerified": true,
+    "storageFileBytesRestoredVerified": true,
+    "rollbackVerifiedForThisBundle": false,
+    "managedSupabaseServicesRecoveryVerified": false,
+    "explicitOwnerManagedServiceWaiver": null,
+    "evidence": {
+      "isolatedRealBackupRestore": "https://github.com/bam5693/deckplay-hq-private-backups/actions/runs/41782792750",
+      "signedStagingSellerBuyer": "https://github.com/bam5693/Deckplay-hq/actions/runs/41776739821",
+      "context": "Real backup restored 8 auth users, 8 profiles, 4 Storage metadata rows and 4 object bytes in an isolated offline container; hosted Auth/Storage APIs and independent UX remain unverified."
+    }
   }
 }
