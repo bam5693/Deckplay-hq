@@ -30,7 +30,14 @@
     "scope": "Simplify homepage getting-started panel; replace role-like buyer/seller tabs with Explore marketplace and Start selling, retaining existing handlers and Favorites controller",
     "ownerAuthorization": "Owner explicitly requested production hotfix for this homepage UI, then reiterated get it live on 2026-11-04",
     "approvedApplicationTree": "558d34189c3958053f6b7ff4050802dfa1b96d3d",
-    "deployMethod": "Existing pinned-SHA production deploy.yml after genuine passing CI, distinct independent UX approval and review; no schema or data changes"
+    "deployMethod": "Existing pinned-SHA production deploy.yml after genuine passing CI, distinct independent UX approval and review; no schema or data changes",
+    "releaseExecution": {
+      "scope": "owner-authorized prelaunch home onboarding fix, PR #106",
+      "status": "publish requested via protected main gates push",
+      "approvedHomepageBlob": "558d34189c3958053f6b7ff4050802dfa1b96d3d",
+      "requestDate": "2026-11-04",
+      "noDatabaseChanges": true
+    }
   },
   "ownerPreviewRelease27Approval": {
     "approvedDateCentral": "2026-10-31",
