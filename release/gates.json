@@ -1,5 +1,5 @@
 {
-  "approvedApplicationTree": "025759167624d03e0aaf34de9c82800ce06cc731",
+  "approvedApplicationTree": "558d34189c3958053f6b7ff4050802dfa1b96d3d",
   "productionSchemaVerified": true,
   "previewAcceptanceVerified": true,
   "rollbackVerified": true,
@@ -27,10 +27,10 @@
     "noDestructiveDataResetAuthorized": true
   },
   "hotfixApproval": {
-    "scope": "Fix auth Cancel button conflict with global close-icon styling while preserving password visibility",
-    "ownerAuthorization": "Owner approved eye hotfix and reported mismatched Cancel button with screenshot on 2026-10-30",
-    "approvedApplicationTree": "1d920feb6ebb6429f2e005f7ee36c0ab79d1ad29",
-    "deployMethod": "Existing manual production workflow with exact approved merged SHA; no staging bundle"
+    "scope": "Simplify homepage getting-started panel; replace role-like buyer/seller tabs with Explore marketplace and Start selling, retaining existing handlers and Favorites controller",
+    "ownerAuthorization": "Owner explicitly requested production hotfix for this homepage UI, then reiterated get it live on 2026-11-04",
+    "approvedApplicationTree": "558d34189c3958053f6b7ff4050802dfa1b96d3d",
+    "deployMethod": "Existing pinned-SHA production deploy.yml after genuine passing CI, distinct independent UX approval and review; no schema or data changes"
   },
   "ownerPreviewRelease27Approval": {
     "approvedDateCentral": "2026-10-31",
