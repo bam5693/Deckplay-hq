@@ -3,3 +3,5 @@ Staging source: 67737a88400d22658316ce6c89c25a9629aa74a4. Contains privacy PR #6
 Check every served asset against built staging branch; verify unauthenticated HTTP Basic 401. Read-only checks only. Production/main unchanged.
 
 2026-11-04 after PR #82: verify deployed staging Worker assets exactly match staging branch before certifying newly merged listing-editor catalog restoration. Read-only checksum and private gate; no deployment. Triggered by manual G.
+
+2026-11-04 post-isolated staging deploy GitHub run 41776121564, verify private gate and exact static assets before rerunning protected T1 buyer readback.
