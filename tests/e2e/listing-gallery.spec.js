@@ -2,7 +2,7 @@ const {test,expect}=require('@playwright/test');
 async function openFixture(page,item){
  await page.route('https://**/*',route=>route.abort());
  // Supply real decodable fixture pixels for ordinary gallery navigation and zoom.
- // The buyer-photo recovery cases below deliberately simulate failed image loads.
+ // Separate buyer-photo recovery specs deliberately simulate failed image loads.
  await page.route('https://example.test/**',route=>route.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL/nwAAAABJRU5ErkJggg==','base64')}));
  await page.goto('/');
  await page.evaluate(value=>showDetails(value),item);
@@ -47,43 +47,4 @@ test('Jayden: TCG and game listing details handle single or missing photos witho
  await expect(page.locator('.detail-price')).toHaveText('$12.75');
  await expect(page.locator('.detail-photo-placeholder')).toBeVisible();
  await expect(page.locator('[data-detail-photo]')).toHaveCount(0);
-});
-
-
-test('T1.5 buyer photo retry restores the image and zoom after a transient failure',async({page})=>{
- await openFixture(page,{n:'Synthetic TCG listing',p:19,c:'Trading Cards',imageUrls:[]});
- let attempts=0;
- await page.route('https://example.test/flaky.jpg',route=>{
-  attempts++;
-  if(attempts===1)return route.abort();
-  return route.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScL/nwAAAABJRU5ErkJggg==','base64')});
- });
- await page.evaluate(()=>showDetails({n:'Synthetic TCG listing',p:19,c:'Trading Cards',imageUrls:['https://example.test/flaky.jpg']}));
- await expect(page.locator('.detail-photo-load-status')).toContainText('could not load');
- await expect(page.locator('#detailZoomButton')).toBeHidden();
- await expect(page.getByRole('button',{name:'Retry photo'})).toBeVisible();
- await page.getByRole('button',{name:'Retry photo'}).click();
- await expect(page.locator('#detailGalleryMain')).toHaveAttribute('src','https://example.test/flaky.jpg');
- await expect(page.locator('.detail-photo-load-status')).toBeHidden();
- await expect(page.getByRole('button',{name:'Retry photo'})).toBeHidden();
- await expect(page.locator('#detailZoomButton')).toBeVisible();
- expect(attempts).toBe(2);
- await page.getByRole('button',{name:'Enlarge listing photo'}).click();
- await expect(page.locator('#detailPhotoZoom')).toBeVisible();
-});
-
-test('T1.5 buyer can move from an unavailable photo to a working photo and back',async({page})=>{
- await openFixture(page,{n:'Synthetic collectible',p:15,c:'Collectibles',imageUrls:[]});
- await page.route('https://example.test/broken.jpg',route=>route.abort());
- await page.evaluate(()=>showDetails({n:'Synthetic collectible',p:15,c:'Collectibles',imageUrls:['https://example.test/broken.jpg','https://example.test/good.jpg']}));
- await expect(page.locator('.detail-photo-load-status')).toContainText('could not load');
- await expect(page.locator('#detailZoomButton')).toBeHidden();
- await page.getByRole('button',{name:'Next listing photo'}).click();
- await expect(page.locator('#detailGalleryMain')).toHaveAttribute('src','https://example.test/good.jpg');
- await expect(page.locator('.detail-photo-load-status')).toBeHidden();
- await expect(page.locator('#detailZoomButton')).toBeVisible();
- await expect(page.locator('#detailPhotoCounter')).toHaveText('Photo 2 of 2');
- await page.getByRole('button',{name:'Previous listing photo'}).click();
- await expect(page.locator('.detail-photo-load-status')).toContainText('could not load');
- await expect(page.locator('#detailZoomButton')).toBeHidden();
 });
