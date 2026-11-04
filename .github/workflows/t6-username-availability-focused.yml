@@ -1,0 +1,34 @@
+name: T6 signup username availability focused
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/t6-username-availability-focused.yml'
+      - 'index.html'
+      - 'playwright.local.config.js'
+      - 'tests/e2e/auth-errors.spec.js'
+permissions:
+  contents: read
+concurrency:
+  group: t6-username-availability-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  username-availability-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install pinned dependencies
+        run: npm ci
+      - name: Install headless Chromium
+        run: npx playwright install chromium --only-shell
+      - name: Check changed test and inline script syntax
+        run: |
+          node --check tests/e2e/auth-errors.spec.js
+          node scripts/check-inline-js.cjs
+      - name: Check literal underscore lookup on mobile and desktop emulation
+        run: |
+          npx playwright test --config=playwright.local.config.js tests/e2e/auth-errors.spec.js --grep 'signup treats underscores as literal username characters in availability checks' --retries=0 --max-failures=1 --timeout=20000
