@@ -13,6 +13,9 @@ function between(a,b){
 const syncSource=between(' function sync(){'," fields.addEventListener('change'");
 const handler=between("  if(id==='listingType')","  sync();\n });enabled");
 const valuesSource=between(' function values(description){',' reset();return {reset,values,strip,preserve');
+// The value serializer now calls the exact-choice helper from the same editor module.
+const exactChoiceSource=between('function listingEditorExactCardChoice(', '/* Independent editor controls');
+const listingEditorExactCardChoice=new Function(exactChoiceSource+';return listingEditorExactCardChoice;')();
 const defaults={single:'trading_cards',sealed:'trading_cards',game:'video_games'};
 const allowed={trading_cards:['single','sealed'],video_games:['game']};
 function seller(initial={}){
@@ -50,7 +53,7 @@ test('Tanner: a sealed listing saves as new despite stale raw-card condition',()
  assert.ok(ids.includes('cardCondition'));
  const state={listingType:'sealed',category:'trading_cards',tcgGame:'pokemon',cardCondition:'near_mint',condition:'used'};
  const controls=new Map(ids.map(id=>[id,{value:state[id]||'',disabled:false,checkValidity:()=>true,selectedOptions:[{textContent:id==='listingType'?'Sealed':id==='category'?'Trading cards':id==='cardCondition'?'Near Mint':'Not specified'}]}]));
- const result=new Function('get','controls','enabled','sync','listingContentsBlock','strip','deckQuantitySummary',valuesSource+';return values("seller notes");')(id=>state[id]||'',controls,{checked:true},()=>{},()=>'',x=>x,()=>({invalid:false,complete:true,total:0}));
+ const result=new Function('get','controls','enabled','sync','listingContentsBlock','strip','deckQuantitySummary','listingEditorExactCardChoice',valuesSource+';return values("seller notes");')(id=>state[id]||'',controls,{checked:true},()=>{},()=>'',x=>x,()=>({invalid:false,complete:true,total:0}),listingEditorExactCardChoice);
  assert.equal(result.product_type,'sealed');
  assert.equal(result.condition,'new');
  assert.ok(result.description.includes('Card condition: Sealed / Unopened'));

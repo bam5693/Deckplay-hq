@@ -1,0 +1,20 @@
+'use strict';
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const vm=require('node:vm');
+const editor=fs.readFileSync(require('node:path').join(__dirname,'../../listing-editor-classification.js'),'utf8');
+const match=editor.match(/function listingEditorExactCardChoice\(selected,custom\)\{[\s\S]*?\n\}/);
+assert.ok(match,'Editor must implement exact catalog choice rules');
+const exact=vm.runInNewContext('('+match[0]+')');
+test('known Pokémon set takes priority over older custom fallback',()=>assert.equal(exact('151','Old custom set'),'151'));
+test('known One Piece variant wins over old custom variant',()=>assert.equal(exact('Manga Rare','Previous foil'),'Manga Rare'));
+test('genuine unknown custom set can be entered through Other',()=>assert.equal(exact('Other / unknown','Japanese promo'),'Japanese promo'));
+test('genuine custom variant can be entered through Other',()=>assert.equal(exact('Other','Store championship stamp'),'Store championship stamp'));
+test('Other without a custom value does not claim an exact release',()=>assert.equal(exact('Other / unknown',''),''));
+test('literal placeholder in a legacy custom input is never treated as a release',()=>assert.equal(exact('Other','Other / Unknown'),''));
+test('empty selector preserves a legitimate historical custom value',()=>assert.equal(exact('','Vintage O-Pee-Chee'),'Vintage O-Pee-Chee'));
+test('both card set and variant publishing use the exact choice guard',()=>{
+ assert.match(editor,/const setName=listingEditorExactCardChoice\(get\('tcgSet'\),get\('tcgCustomSet'\)\)/);
+ assert.match(editor,/variant=listingEditorExactCardChoice\(get\('tcgVariant'\),get\('tcgCustomVariant'\)\)/);
+});
