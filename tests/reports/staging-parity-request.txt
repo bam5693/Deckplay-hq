@@ -18,3 +18,6 @@ Deployment completed successfully at run 41889027283 for staging-only commit 294
 
 2026-11-04 isolated staging parity after T4 Wanted delete outcome fix.
 Deploy succeeded in 41892211512 at source SHA 9c3acc839baad0de2db594034b886ade1131fefa; Worker version fb59d7f4-66c0-47b3-9a3f-c6ab14b87bc7, and anonymous Basic Auth denial returned 401. Compare all served assets to exact test/staging-reporting build; read-only verification only. Production unchanged.
+
+
+2026-11-04 post-T1.4 deployment run 41895159079, deploy source SHA 720c9dc73bb029ab5550a2a1e03237424c6219b2. Verify served staging assets exactly match that current branch source, Basic Auth remains private (anonymous HTTP 401), and isolated Supabase target remains prrrzeelltmyugssqnzk. Read-only; no production changes.
