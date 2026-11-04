@@ -3,7 +3,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { failedSteps, prepareFailureReport, previousReport } = require('../../scripts/staging-failure-report.cjs');
 
+const trustedRepository = 'bam5693/Deckplay-hq';
 const base = {
+  head_repository: {full_name: trustedRepository},
   id: 100, name: 'Private staging feature bots', conclusion: 'failure',
   head_branch: 'test/staging-reporting', html_url: 'https://github.com/example/repo/actions/runs/100',
   head_sha: 'abc0123', created_at: '2026-11-04T12:00:00Z',
@@ -20,7 +22,7 @@ test('only failed steps contribute to normalized fingerprint', () => {
 });
 
 test('creates one issue with accurate linked failure and no fake outage claim', () => {
-  const r=prepareFailureReport({run:base,jobs});
+  const r=prepareFailureReport({trustedRepository,run:base,jobs});
   assert.equal(r.action,'create');
   assert.match(r.body,/Verify sign-in/);
   assert.match(r.body,/runs\/100/);
@@ -28,15 +30,15 @@ test('creates one issue with accurate linked failure and no fake outage claim', 
 });
 
 test('same run event is idempotent', () => {
-  const first=prepareFailureReport({run:base,jobs});
-  const again=prepareFailureReport({run:base,jobs,existing:{body:first.body,created_at:base.created_at}});
+  const first=prepareFailureReport({trustedRepository,run:base,jobs});
+  const again=prepareFailureReport({trustedRepository,run:base,jobs,existing:{body:first.body,created_at:base.created_at}});
   assert.equal(again.action,'ignore');
   assert.equal(again.reason,'already recorded');
 });
 
 test('same failing step from later run updates issue, not comments or new issue', () => {
-  const prior=prepareFailureReport({run:base,jobs});
-  const later=prepareFailureReport({run:nextRun(101,'2026-11-04T13:00:00Z'),jobs,existing:{body:prior.body,created_at:base.created_at}});
+  const prior=prepareFailureReport({trustedRepository,run:base,jobs});
+  const later=prepareFailureReport({trustedRepository,run:nextRun(101,'2026-11-04T13:00:00Z'),jobs,existing:{body:prior.body,created_at:base.created_at}});
   assert.equal(later.action,'update');
   assert.equal(later.changedStepPattern,false);
   assert.equal(previousReport({body:later.body}).runId,101);
@@ -44,8 +46,8 @@ test('same failing step from later run updates issue, not comments or new issue'
 });
 
 test('changed failed step triggers a visible new fingerprint in same issue', () => {
-  const prior=prepareFailureReport({run:base,jobs});
-  const changed=prepareFailureReport({run:nextRun(102,'2026-11-04T14:00:00Z'),
+  const prior=prepareFailureReport({trustedRepository,run:base,jobs});
+  const changed=prepareFailureReport({trustedRepository,run:nextRun(102,'2026-11-04T14:00:00Z'),
     jobs:[{name:'buyer seller',conclusion:'failure',steps:[{name:'Database migration',conclusion:'failure'}]}],
     existing:{body:prior.body,created_at:base.created_at}});
   assert.equal(changed.action,'update');
@@ -54,8 +56,8 @@ test('changed failed step triggers a visible new fingerprint in same issue', () 
 });
 
 test('out-of-order older failures cannot overwrite newer evidence', () => {
-  const newOne=prepareFailureReport({run:nextRun(200,'2026-11-04T15:00:00Z'),jobs});
-  const stale=prepareFailureReport({run:nextRun(199,'2026-11-04T14:00:00Z'),jobs,
+  const newOne=prepareFailureReport({trustedRepository,run:nextRun(200,'2026-11-04T15:00:00Z'),jobs});
+  const stale=prepareFailureReport({trustedRepository,run:nextRun(199,'2026-11-04T14:00:00Z'),jobs,
     existing:{body:newOne.body,created_at:'2026-11-04T12:00:00Z'}});
   assert.equal(stale.action,'ignore');
   assert.equal(stale.reason,'superseded by newer failed run');
@@ -63,24 +65,32 @@ test('out-of-order older failures cannot overwrite newer evidence', () => {
 
 test('a passing or non-staging run is never mislabeled as a staging incident', () => {
   for(const run of [{...base,conclusion:'success'},{...base,head_branch:'main'}]){
-    assert.equal(prepareFailureReport({run,jobs}).action,'ignore');
+    assert.equal(prepareFailureReport({trustedRepository,run,jobs}).action,'ignore');
   }
 });
 
 test('legacy issue is updated rather than duplicated', () => {
   const legacy={body:'Automated staging-only failure report.\nAnother staging failure.',created_at:'2026-11-02T12:00:00Z'};
-  const r=prepareFailureReport({run:base,jobs,existing:legacy});
+  const r=prepareFailureReport({trustedRepository,run:base,jobs,existing:legacy});
   assert.equal(r.action,'update');
   assert.match(r.body,/First tracked:\*\* 2026-11-02/);
 });
 
 test('unavailable job detail remains an explicit unclassified failure', () => {
-  const r=prepareFailureReport({run:base,jobs:[]});
+  const r=prepareFailureReport({trustedRepository,run:base,jobs:[]});
   assert.match(r.body,/Failed job\/step unavailable/);
 });
 
+
+test('fork runs cannot create or update staging failure issues', () => {
+  const forkRun={...base,head_repository:{full_name:'attacker/Deckplay-hq'}};
+  const r=prepareFailureReport({trustedRepository,run:forkRun,jobs,existing:{body:'existing',created_at:base.created_at}});
+  assert.equal(r.action,'ignore');
+  assert.equal(r.reason,'run did not originate in the trusted repository');
+});
+
 test('malformed run identity fails closed', () => {
-  assert.throws(()=>prepareFailureReport({run:{...base,html_url:null},jobs}),/Missing required/);
+  assert.throws(()=>prepareFailureReport({trustedRepository,run:{...base,html_url:null},jobs}),/Missing required/);
 });
 
 test('private-staging has no second workflow-owned issue reporter', () => {
