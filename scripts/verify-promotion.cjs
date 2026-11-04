@@ -18,6 +18,9 @@ function validate({pr,files,reviews,checks,commitStatus}) {
   requireTrue(pr.head.sha === requestedSha, 'Approved exact head SHA no longer matches');
   requireTrue(pr.mergeable !== false, 'GitHub reports the PR is not mergeable');
   requireTrue(files.length === pr.changed_files && files.length > 0 && files.length <= 30, 'Missing or excessive file diff');
+  if (lane === 'staging') {
+    requireTrue(files.every(f => !/^(?:\.github\/workflows\/|release\/|wrangler|supabase\/|migrations\/|scripts\/staging-oidc)/.test(f.filename)), 'Sensitive infrastructure or migration change requires its separate reviewed workflow');
+  }
   if (lane === 'hotfix') {
     requireTrue(files.every(f => /^(?:index\.html|[a-z0-9-]+\.css|release\/gates\.json)$/.test(f.filename)), 'Hotfix contains a disallowed file (no migrations, JS, workflows, or database changes)');
     requireTrue(files.some(f => f.filename !== 'release/gates.json'), 'Hotfix cannot contain only release-gate edits');
