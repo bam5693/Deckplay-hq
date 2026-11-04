@@ -1,16 +1,16 @@
 const {test,expect}=require('@playwright/test');
-async function fixture(page,failed=false,incoming=false){
+async function fixture(page,failed=false,incoming=false,acceptedDeal=false){
  await page.route('https://challenges.cloudflare.com/**',r=>r.abort());
  await page.route('https://prrrzeelltmyugssqnzk.supabase.co/**',r=>r.fulfill({json:[]}));
  await page.goto('/');await page.waitForLoadState('networkidle');
  await page.evaluate(async ({failed,incoming})=>{
   await supabaseClient.auth.getSession();currentUser={id:incoming?'tanner':'jayden'};syncInboxDraftUser();
   const now=new Date().toISOString();window.decisionWrites=[];
-  const rows={trade_offers:[{id:'trade-1',sender_id:'jayden',recipient_id:'tanner',listing_id:'sports',offered_listing_id:'tcg',status:'pending',offer_note:'Two collectors exchange',cash_amount:3,cash_direction:'recipient_pays',created_at:now}],trade_counteroffers:incoming?[]:[{id:'counter-1',trade_offer_id:'trade-1',proposer_id:'tanner',recipient_id:'jayden',status:'pending',offer_note:'Please include the foil printing',cash_amount:7,cash_direction:'sender_pays',created_at:now}],listings:[{id:'sports',title:'Tanner PSA sports card',description:'PSA 9 · cert 123'},{id:'tcg',title:'Jayden One Piece foil',description:'Japanese stamped variant'}],profiles:[{id:'tanner',username:'Tanner'}]};
+  const rows={trade_offers:[{id:'trade-1',sender_id:'jayden',recipient_id:'tanner',listing_id:'sports',offered_listing_id:'tcg',status:acceptedDeal?'accepted':'pending',offer_note:'Two collectors exchange',cash_amount:3,cash_direction:'recipient_pays',created_at:now}],trade_counteroffers:incoming?[]:[{id:'counter-1',trade_offer_id:'trade-1',proposer_id:'tanner',recipient_id:'jayden',status:'pending',offer_note:'Please include the foil printing',cash_amount:7,cash_direction:'sender_pays',created_at:now}],listings:[{id:'sports',title:'Tanner PSA sports card',description:'PSA 9 · cert 123'},{id:'tcg',title:'Jayden One Piece foil',description:'Japanese stamped variant'}],profiles:[{id:'tanner',username:'Tanner'}]};
   supabaseClient.from=table=>{const q={then:(a,b)=>Promise.resolve({data:rows[table]||[],error:failed&&table==='trade_counteroffers'?{message:'Unavailable'}:null}).then(a,b)};for(const key of ['select','order','limit','in','eq'])q[key]=()=>q;return q};
   supabaseClient.rpc=(name,args)=>new Promise(resolve=>{decisionWrites.push({name,args});window.finishDecision=resolve});
   await showInboxPage(incoming?'jayden':'tanner');
- },{failed,incoming});
+ },{failed,incoming,acceptedDeal});
 }
 test('Jayden sees exact items and counter terms in Tanner conversation and replies once',async({page})=>{
  await fixture(page);
@@ -136,4 +136,24 @@ test('closed counteroffer in Inbox gives refresh guidance without claiming accep
  await expect.poll(()=>page.evaluate(()=>tradeToasts.length)).toBeGreaterThan(0);
  expect(await page.evaluate(()=>tradeToasts)).toEqual(['This trade or one of its items changed before your response went through. Refresh to see its latest status.']);
  expect(await page.evaluate(()=>tradeToasts.some(message=>message.includes('Counteroffer accepted')))).toBe(false);
+});
+
+test('accepted deal progress loads on demand and survives an Inbox refresh',async({page})=>{
+ await fixture(page,false,false,true);
+ let panel=page.locator('#conversationThread .chat-deal-panel');
+ await expect(panel).toBeVisible();
+ await expect(panel).not.toHaveAttribute('open','');
+ expect(await page.evaluate(()=>decisionWrites)).toEqual([]);
+ await panel.locator('summary').click();
+ await expect(panel).toHaveAttribute('open','');
+ await expect.poll(()=>page.evaluate(()=>decisionWrites.length)).toBe(1);
+ const progress={id:'deal-progress-1',buyer_id:'jayden',seller_id:'tanner',status:'accepted',buyer_confirmed_at:null,seller_confirmed_at:null};
+ await page.evaluate(row=>finishDecision({data:row,error:null}),progress);
+ await expect(panel).toContainText('Transaction: accepted');
+ await page.evaluate(async()=>{await loadInbox('tanner')});
+ panel=page.locator('#conversationThread .chat-deal-panel');
+ await expect(panel).toHaveAttribute('open','');
+ await expect.poll(()=>page.evaluate(()=>decisionWrites.length)).toBe(2);
+ await page.evaluate(row=>finishDecision({data:row,error:null}),progress);
+ await expect(panel).toContainText('Transaction: accepted');
 });
