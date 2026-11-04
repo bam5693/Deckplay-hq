@@ -36,3 +36,10 @@ test('public profile verifies blocks before rendering any collector details', ()
   assert.ok(blockCheck >= 0 && profileRender > blockCheck);
   assert.match(source, /Could not verify collector privacy\. Please retry\./);
 });
+
+test('optional inventory and Wanted reads time out quickly without blocking collection profile access', () => {
+  assert.ok(source.includes('.limit(61),2000).catch(error=>({data:undefined,error}))'));
+  assert.ok(source.includes('.limit(30),2000).catch(error=>({data:undefined,error}))'));
+  assert.ok(source.includes('Could not load this seller\'s inventory. Close and reopen the profile to retry.'));
+  assert.ok(source.includes('Could not load wanted posts. Close and reopen the profile to retry.'));
+});
