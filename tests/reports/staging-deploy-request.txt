@@ -43,3 +43,10 @@ Exact staging source: f1a3ae8b128b6df03c330f7ae44591bf421e1f54.
 Focused recovery regressions: 4/4 isolated Node tests; Wanted browser suite: 18/18 desktop/mobile (run 41905207510).
 Deploy ONLY isolated Worker deckplay-hq-staging using Supabase prrrzeelltmyugssqnzk. Retain Basic Auth, noindex, anonymous denial; verify exact served assets and staging SHA.
 No production, main, DB changes, payments, credentials, or customer data.
+
+
+2026-11-04 T4 Wanted block-read privacy slice.
+Exact staging source: 2e606944fb27cb3f9262cdc41946a09cdf5a2aee.
+Focused Wanted Board desktop/mobile regression: 20/20 pass (run 41906493401), including malformed block-row fail-closed behavior.
+Deploy ONLY isolated Worker deckplay-hq-staging using Supabase prrrzeelltmyugssqnzk. Preserve Basic Auth, noindex and anonymous denial; run exact asset parity afterward.
+No production, main, database changes, payments, credentials, or customer data.
