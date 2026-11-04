@@ -204,3 +204,6 @@ First run 41902372644 failed before synthetic listing creation because the test 
 
 
 [price-live] Rerun signed mobile-buyer/desktop-seller price-offer journey against staging app SHA 0790aac7e989394fedab88c4d25feab5a585381c. The listing detail modal now closes before the offer modal opens. Verify offer button receives click, request completes, seller sees offer, and synthetic records are cleaned. Run only the focused price lifecycle workflow with cleanup; no deployment, broad suite, production, or non-fixture data.
+
+
+[price-live] One diagnostic rerun after first signed UI run proved modal handoff fixed but reported active listing after accepted counteroffer. Transaction-scoped rollback verification against current staging RPC successfully observed reserved; repeat signed UI flow once to distinguish one-run read timing from persistent behavior. Capture same exact synthetic fixture and cleanup; only price lifecycle spec.
