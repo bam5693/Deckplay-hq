@@ -156,11 +156,16 @@ test('T3.1 mobile buyer and desktop seller negotiate through visible price-offer
  });
  const buyer=await buyerContext.newPage();
  try{
+  console.log('[price-live-ui] seller sign-in');
   await signIn(page,'SELLER');signedSeller=true;
   const id=await seedListing(page,title,{description:'TEST ONLY BOT mobile price negotiation',category:'video_games'});
+  console.log('[price-live-ui] seller listing seeded');
+  console.log('[price-live-ui] buyer sign-in');
   await signIn(buyer,'BUYER');
+  console.log('[price-live-ui] buyer signed in');
   // Wait for the app's real catalog refresh before opening details; otherwise
   // a post-login catalog response can replace the test's selected listing.
+  console.log('[price-live-ui] load buyer details');
   await buyer.evaluate(async listingId=>{
    await loadListings();
    const {data,error}=await supabaseClient.from('listings').select('*').eq('id',listingId).single();
@@ -169,34 +174,44 @@ test('T3.1 mobile buyer and desktop seller negotiate through visible price-offer
    items.unshift(item);
    showDetails(item);
   },id);
+  console.log('[price-live-ui] listing detail opened');
   await expect(buyer.locator('#detailTitle')).toHaveText(title);
   const view=await buyer.evaluate(id=>({buyer:currentUser?.id,found:items.some(item=>item.databaseId===id),seller:items.find(item=>item.databaseId===id)?.sellerId}),id);
   expect(view.found).toBe(true);
   expect(view.seller).not.toBe(view.buyer);
+  console.log('[price-live-ui] click make offer');
   await buyer.locator('#detailContent [data-price-offer-id]').click();
   await expect(buyer.locator('#priceOfferModal')).toHaveClass(/open/);
   await buyer.locator('#priceOfferAmount').fill('20');
+  console.log('[price-live-ui] submit offer');
   await buyer.locator('#priceOfferForm button[type="submit"]').click();
   await expect(buyer.locator('#priceOfferModal')).not.toHaveClass(/open/,{timeout:15000});
+  console.log('[price-live-ui] offer modal closed; read buyer offer');
   const idOffer=await buyer.evaluate(async listingId=>{
    const {data,error}=await supabaseClient.from('price_offers').select('id,amount,status').eq('listing_id',listingId).eq('buyer_id',currentUser.id).eq('status','pending').single();
    if(error)throw Error(error.message);
    return data;
   },id);
   expect(Number(idOffer.amount)).toBe(20);
+  console.log('[price-live-ui] load seller offers');
   await page.evaluate(async()=>{openModal('priceOffersModal');await loadPriceOffers()});
+  console.log('[price-live-ui] seller offers loaded');
   const sellerCard=page.locator('#priceOffersList .price-offer-card').filter({has:page.locator('[data-price-id="'+idOffer.id+'"]')});
+  console.log('[price-live-ui] wait seller card');
   await expect(sellerCard).toBeVisible();
   await expect(sellerCard).toContainText('$20.00');
   page.once('dialog',dialog=>dialog.accept('22.50'));
   await sellerCard.locator('[data-price-action="counter"]').click();
   await expect(sellerCard).toHaveCount(0,{timeout:20000});
+  console.log('[price-live-ui] load buyer counteroffer');
   await buyer.evaluate(async()=>{openModal('priceOffersModal');await loadPriceOffers()});
+  console.log('[price-live-ui] buyer counteroffer loaded');
   const buyerCard=buyer.locator('#priceOffersList .price-offer-card').filter({has:buyer.locator('[data-price-id="'+idOffer.id+'"]')});
   await expect(buyerCard).toBeVisible();
   await expect(buyerCard).toContainText('$22.50');
   buyer.once('dialog',dialog=>dialog.accept());
   await buyerCard.locator('[data-price-action="accept"]').click();
+  console.log('[price-live-ui] wait accepted offer status');
   await expect(buyer.locator('#priceOffersList')).toContainText('Price agreed — item reserved.',{timeout:25000});
   const saved=await page.evaluate(async({id,idOffer})=>{
    const [item,offer]=await Promise.all([
