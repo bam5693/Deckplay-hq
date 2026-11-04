@@ -5,3 +5,5 @@ Check every served asset against built staging branch; verify unauthenticated HT
 2026-11-04 after PR #82: verify deployed staging Worker assets exactly match staging branch before certifying newly merged listing-editor catalog restoration. Read-only checksum and private gate; no deployment. Triggered by manual G.
 
 2026-11-04 post-isolated staging deploy GitHub run 41776121564, verify private gate and exact static assets before rerunning protected T1 buyer readback.
+
+2026-11-04 post-T5.1 PR #88 protected staging deployment run 41856738360 (deploy commit 25d7a7cd2b2df6e6ee6104955a0b02f6029d0a5f). Verify every served asset against the current staging branch and anonymous Basic Auth denial. Read-only parity only; production unchanged.
