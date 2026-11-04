@@ -4,10 +4,22 @@
 
 ## Required components
 
-1. Fresh **real-production PostgreSQL archive** including auth, public, storage and all app schemas, grants and extensions. The staging branch's current database backup script is narrower than the version on main; it is not certified for production. Reconcile schemas with main before collecting the real database archive.
+1. Fresh **real-production PostgreSQL archive** including auth, public, storage and all app schemas, grants and extensions. This PR aligns the staging DB backup script with main's schema, ACL, extension-prerequisite and authenticated-user checks, and includes the local-only restore rehearsal script. Review actual production schema compatibility before collecting a real archive; do not assume the scripts have already been run.
 2. **Actual Storage file bytes** from all production buckets, public and private. The PostgreSQL storage.objects table holds metadata, not file contents.
 3. **Isolated recovery:** verify auth accounts and identities, policies, SQL functions, storage buckets, byte hashes, and a restored sample listing's photo. Use a safe restore target, not production.
 4. **Rollback record:** live Cloudflare deployment, release commit SHA, migrations, backup hashes, counts, and recovery approver.
+
+## Real database archive and local restore (trusted machine only)
+
+After setting DATABASE_URL privately, run:
+
+    bash scripts/backup-production-private.sh ./private-backups
+
+It checks that the archive contains Auth users and public profiles and writes restore prerequisites, archive metadata and checksums. This is only a **DB archive**, not the Storage bytes. Run the restore rehearsal against an EMPTY LOCAL Postgres target using RECOVERY_DATABASE_URL (localhost or 127.0.0.1 only):
+
+    bash scripts/restore-production-private-local.sh ./private-backups/<generated>.dump
+
+Confirm auth/RLS/grants/function contracts and real data samples on this isolated target. The script refuses remote restore targets. It never restores hosted production or staging.
 
 ## Local Storage backup (read-only production access)
 
