@@ -11,8 +11,8 @@ const source = html.slice(start, end);
 test('all public profile reads have bounded deadlines, including block privacy preflight', () => {
   for (const fragment of [
     'from("profiles")', 'maybeSingle(),10000',
-    'from("listings")', '.limit(61),10000',
-    'from("wanted_posts")', '.limit(30),10000',
+    'from("listings")', '.limit(61),2000',
+    'from("wanted_posts")', '.limit(30),2000',
     'from("user_blocks")', 'maybeSingle(),8000'
   ]) assert.ok(source.includes(fragment), 'Missing bounded read fragment: ' + fragment);
   assert.match(source, /Could not verify collector privacy or load this profile\. Please retry\./);
