@@ -12,3 +12,6 @@ Check every served asset against built staging branch; verify unauthenticated HT
 Current staging deployment completed SUCCESS: GitHub run 41871644213 at commit fdd98d0e14b33d100b7f615221d3057b478fe5fd.
 Verify deployed deckplay-hq-staging Worker exactly matches current test/staging-reporting after Favorites code merge ec1d968378fea98183c33c0f84860b388ea1108c and staging-only trigger commit fdd98d0e14b33d100b7f615221d3057b478fe5fd.
 Read-only compare all served assets, verify private Basic Auth gate and that the production Worker/site/data remain unchanged. Do not infer independent human signed-user approval.
+
+2026-11-04 SERIAL-18 trade modal fix parity check.
+Deployment completed successfully at run 41889027283 for staging-only commit 2942af8e9cc26c7766157b66da898f054c99ed5f. Compare all served assets with that exact source state and confirm the anonymous Basic Auth gate. Read-only; production unchanged.
