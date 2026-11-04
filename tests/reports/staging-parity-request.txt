@@ -60,3 +60,8 @@ Read-only verify every served asset against this exact staging build and confirm
 2026-11-04 SERIAL-18 PR #10 profile-load fail-closed recovery parity.
 Staging-only deployment succeeded at run 41920882765 for request/source SHA 627e67c8c4094588dc6cfa90cd73b85f231b835e. Exact app source is cdd248e65e6b981264a148693a08335823f06b73; combined profile/follow/alert regressions pass 18/18 and inline scripts pass node --check.
 Read-only compare all served assets with this deployed staging build and confirm anonymous Basic Auth returns 401. No production, main, DB, credentials or customer data changes.
+
+
+2026-11-04 SERIAL-18 PR #10 public-profile timeout and incomplete-data parity.
+Staging deploy succeeded at run 41922065906. Application fix is f01e6b5893a909e559463543bbf6163bfc80a791; exact-source public-profile checks pass 3/3 and the existing staging browser workflow passed at 41921547134.
+Read-only compare served assets to this staging build and confirm anonymous Basic Auth returns 401. No production, main, DB or customer-data changes.
