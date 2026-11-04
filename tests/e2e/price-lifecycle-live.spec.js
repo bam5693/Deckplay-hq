@@ -183,8 +183,9 @@ test('T3.1 mobile buyer and desktop seller negotiate through visible price-offer
   await buyer.locator('#detailContent [data-price-offer-id]').click();
   await expect(buyer.locator('#priceOfferModal')).toHaveClass(/open/);
   await buyer.locator('#priceOfferAmount').fill('20');
-  console.log('[price-live-ui] submit offer');
-  await buyer.locator('#priceOfferForm button[type="submit"]').click();
+  console.log('[price-live-ui] submit button state',JSON.stringify(await buyer.locator('#priceOfferForm button[type="submit"]').evaluate(button=>({disabled:button.disabled,visible:!!(button.offsetWidth||button.offsetHeight),status:document.getElementById('priceOfferStatus')?.textContent,amount:document.getElementById('priceOfferAmount')?.value}))));
+  await buyer.locator('#priceOfferForm button[type="submit"]').click({timeout:12000});
+  console.log('[price-live-ui] submit click returned');
   await expect(buyer.locator('#priceOfferModal')).not.toHaveClass(/open/,{timeout:15000});
   console.log('[price-live-ui] offer modal closed; read buyer offer');
   const idOffer=await buyer.evaluate(async listingId=>{
@@ -222,7 +223,7 @@ test('T3.1 mobile buyer and desktop seller negotiate through visible price-offer
    return {listingStatus:item.data.status,offerStatus:offer.data.status,amount:Number(offer.data.amount)};
   },{id,idOffer:idOffer.id});
   expect(saved).toEqual({listingStatus:'reserved',offerStatus:'accepted',amount:22.5});
- }catch(error){primaryError=error;throw error}
+ }catch(error){primaryError=error;try{console.error('[price-live-ui] buyer page at failure',JSON.stringify(await buyer.evaluate(()=>({url:location.href,modal:document.getElementById('priceOfferModal')?.className,status:document.getElementById('priceOfferStatus')?.textContent,buttonDisabled:document.querySelector('#priceOfferForm button[type="submit"]')?.disabled}))))}catch{}throw error}
  finally{
   if(signedSeller&&!page.isClosed()){
    try{await cleanup(page,title)}catch(error){
