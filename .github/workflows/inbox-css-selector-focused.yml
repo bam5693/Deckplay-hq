@@ -1,0 +1,20 @@
+name: Inbox CSS selector boundaries focused
+on:
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'tests/security/inbox-css-selector-boundaries.test.cjs'
+      - '.github/workflows/inbox-css-selector-focused.yml'
+permissions:
+  contents: read
+jobs:
+  inbox-css:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Inbox composer CSS real newline regression
+        run: node --test tests/security/inbox-css-selector-boundaries.test.cjs
