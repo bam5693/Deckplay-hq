@@ -13,7 +13,7 @@ async function setup(page,viewer='buyer'){
    {id:'own-1',user_id:'buyer',title:'My Black Yamato',game:'one_piece',details:'ST-31',offer_type:'buy',budget:30},
    {id:'other-1',user_id:'seller',title:'Community Charizard',game:'pokemon',details:'Looking for holo',offer_type:'either',budget:45}
   ];
-  window.wantedDeletes=[];window.wantedPublishes=[];
+  window.wantedDeletes=[];window.wantedPublishes=[];window.wantedBlockRows=[];
   supabaseClient.from=table=>{
    const filters=[];let removing=false,inserting=null;
    const query={
@@ -37,7 +37,7 @@ async function setup(page,viewer='buyer'){
       window.wantedFixture=window.wantedFixture.filter(p=>!filters.every(f=>p[f.k]===f.v));
       return Promise.resolve({error:null}).then(resolve,reject);
      }
-     let data=table==='wanted_posts'?window.wantedFixture:table==='profiles'?
+     let data=table==='wanted_posts'?window.wantedFixture:table==='user_blocks'?window.wantedBlockRows:table==='profiles'?
       [{id:'buyer',username:'Buyer'},{id:'seller',username:'Seller'}]:[];
      for(const f of filters)data=data.filter(p=>f.op==='in'?f.v.includes(p[f.k]):f.op==='eq'?p[f.k]===f.v:p[f.k]!==f.v);
      return Promise.resolve({data,error:null}).then(resolve,reject);
@@ -83,6 +83,14 @@ test('buyer switches between community and own posts, then deletes only their ow
  await expect(grid).toContainText('Community Charizard');
 });
 
+
+test('Wanted hides community posts until block response is validated',async({page})=>{
+ await setup(page);
+ await page.evaluate(()=>{wantedBlockRows=[{}]});
+ await page.locator('#homeWantedBoard').click();
+ await expect(page.locator('#wantedGrid')).toContainText('Could not verify blocked collectors.');
+ await expect(page.locator('#wantedGrid')).not.toContainText('Community Charizard');
+});
 test('signed-out collector gets sign-in guidance rather than another account posts',async({page})=>{
  await setup(page,null);
  await page.locator('#homeWantedBoard').click();
