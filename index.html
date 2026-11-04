@@ -3921,15 +3921,15 @@ setAuthMode("signin");render();refreshSellerRatingCache();
  const originalHome=showHomePage,originalMarket=showMainMarketplace,originalProfile=showCollectorPage,originalInbox=showInboxPage;
  let suppress=false,pendingModalBack=false,queuedModal=null;
  let screen=document.body.classList.contains("inbox-focus")?"inbox":document.body.classList.contains("profile-focus")?"profile":document.body.classList.contains("deckplay-home")?"home":"market";
- const states=[{type:"screen",name:screen}];
+ const states=[{type:"screen",name:screen,...(screen==="profile"?{tab:profileTab||"listings"}:{})}];
  history.replaceState({...history.state,deckplayNav:true,deckplayDepth:0},"");
- function push(entry){if(suppress)return;states.push(entry);history.pushState({...history.state,deckplayNav:true,deckplayDepth:states.length-1},"")}
+ function push(entry){if(suppress)return;const depth=Number.isInteger(history.state?.deckplayDepth)?history.state.deckplayDepth:states.length-1;states.length=depth+1;states.push(entry);history.pushState({...history.state,deckplayNav:true,deckplayDepth:states.length-1},"")}
  openModal=function(id){if(pendingModalBack){queuedModal=id;return}const modal=document.getElementById(id);if(!modal||modal.classList.contains("open"))return;originalOpen(id);push({type:"modal",id})};
  closeModal=function(id){if(queuedModal===id)queuedModal=null;const modal=document.getElementById(id);if(!modal||!modal.classList.contains("open"))return;originalClose(id);if(!suppress&&!pendingModalBack&&states.at(-1)?.type==="modal"&&states.at(-1).id===id){pendingModalBack=true;history.back()}};
- function navigate(name,fn){const changed=screen!==name;screen=name;const result=fn();if(changed)push({type:"screen",name});return result}
+ function navigate(name,fn,details={}){const changed=screen!==name;screen=name;const result=fn();if(changed)push({type:"screen",name,...details});return result}
  showHomePage=function(){return navigate("home",()=>{suppress=true;try{return originalHome()}finally{suppress=false}})};
  showMainMarketplace=function(){return navigate("market",()=>originalMarket())};
- showCollectorPage=function(tab){return navigate("profile",()=>originalProfile(tab))};
+ showCollectorPage=function(tab){const nextTab=tab||"listings",previousTab=profileTab||"listings",wasProfile=screen==="profile";const result=navigate("profile",()=>originalProfile(nextTab),{tab:nextTab});if(wasProfile&&previousTab!==nextTab)push({type:"screen",name:"profile",tab:nextTab});return result};
  showInboxPage=function(id){
   const result=navigate("inbox",()=>originalInbox(id));
   if(id&&currentUser)recordThread(id);
@@ -3979,7 +3979,6 @@ setAuthMode("signin");render();refreshSellerRatingCache();
   suppress=true;
   try{
    document.querySelectorAll(".modal.open").forEach(m=>originalClose(m.id));
-   states.length=depth+1;
    const target=states[depth];
    if(target.type==="thread"){document.getElementById("inboxPage").classList.add("thread-open");return}
    if(document.getElementById("inboxPage").classList.contains("thread-open")){
@@ -3988,15 +3987,15 @@ setAuthMode("signin");render();refreshSellerRatingCache();
    }
    if(target.type==="modal"){
     const parent=[...states].reverse().find(x=>x.type==="screen");
-    if(parent&&screen!==parent.name)restore(parent.name);
+    if(parent&&(screen!==parent.name||(parent.name==="profile"&&(profileTab||"listings")!==(parent.tab||"listings"))))restore(parent.name,parent.tab);
     originalOpen(target.id);
-   }else if(target.type==="screen"&&screen!==target.name)restore(target.name);
+   }else if(target.type==="screen"&&(screen!==target.name||(target.name==="profile"&&(profileTab||"listings")!==(target.tab||"listings"))))restore(target.name,target.tab);
   }finally{suppress=false;pendingModalBack=false;if(queuedModal){const id=queuedModal;queuedModal=null;openModal(id)}}
  });
- function restore(name){
+ function restore(name,tab){
   screen=name;
   if(name==="inbox")originalInbox();
-  else if(name==="profile")originalProfile();
+  else if(name==="profile")originalProfile(tab||"listings");
   else if(name==="home")originalHome();
   else originalMarket();
  }
