@@ -33,7 +33,14 @@ This verifies downloaded object **bytes**, object count and names, and archive i
 
 ## Required recovery rehearsal before V1 approval
 - Restore the PostgreSQL archive using `scripts/restore-production-private-local.sh` into an **empty isolated local** PostgreSQL recovery database with compatible Supabase roles/extensions. Its `RECOVERY_DATABASE_URL` must target localhost, never production or staging.
-- Independently compare restored `auth.users`, app/listing data, `storage.objects` metadata and bucket inventory with the private backup manifest. Validate schema contracts, row-level security, service roles and test-user sign-in behavior **without changing real user credentials**.
+- Run the read-only audit below after restoring to a local PostgreSQL database. It verifies recovered `storage.objects` names/buckets match the checksummed file manifest and that `auth.users` and `public.listings` can be queried, without printing actual customer records. It rejects production, staging and all non-local database hosts.
+
+```bash
+# Set RECOVERY_DATABASE_URL securely to your disposable localhost recovery DB.
+node scripts/verify-production-recovery-local.cjs ~/private-backups/deckplay-recovery-EXACT-FOLDER
+```
+
+- Separately validate schema contracts, row-level security, roles, app access and test-user sign-in behavior **without changing real user credentials**. A metadata comparison alone is not a complete functional restore.
 - Restore the actual Storage files to a **separate, empty recovery Storage service/project**, respecting original bucket IDs and object names in `storage-manifest.json`. Use the Storage/S3 API, **never write directly to `storage.objects`**. Supabase Storage API restores and database metadata need a deliberate import order to avoid duplicate metadata conflicts; rehearse that order in a disposable environment before applying it to a real disaster recovery target.
 - Verify full object byte hashes and fetch images through their expected URL/authorization semantics. Test a representative seller listing and its image as a buyer; test private objects are denied to unauthorized callers. Capture redacted evidence.
 - Record the timestamp, encrypted backup location, isolated restore outcome, owner sign-off, independent UX acceptance, exact candidate SHA, and Cloudflare rollback plan. **Do not record secrets or real customer content in PR comments or CI artifacts.**
