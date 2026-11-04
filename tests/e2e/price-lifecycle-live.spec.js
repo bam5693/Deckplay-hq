@@ -207,7 +207,7 @@ test('T3.1 mobile buyer and desktop seller negotiate through visible price-offer
   console.log('[price-live-ui] load buyer counteroffer');
   await buyer.evaluate(async()=>{openModal('priceOffersModal');await loadPriceOffers()});
   console.log('[price-live-ui] buyer counteroffer loaded');
-  const buyerCard=buyer.locator('#priceOffersList .price-offer-card').filter({has:buyer.locator('[data-price-id="'+idOffer.id+'"]')});
+  const buyerCard=buyer.locator('#priceOffersList .price-offer-card[data-price-offer-id="'+idOffer.id+'"]');
   await expect(buyerCard).toBeVisible();
   await expect(buyerCard).toContainText('$22.50');
   buyer.once('dialog',dialog=>dialog.accept());
