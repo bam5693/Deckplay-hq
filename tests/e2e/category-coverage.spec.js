@@ -8,6 +8,7 @@ for(const persona of ['Charles','Kyle','Tanner','Jayden'])test(persona+' rotates
  const catalog=await page.evaluate(categoryCatalog);
  expect(catalog).toEqual(require('../fixtures/category-catalog.json'));
  expect(catalog.controls.marketGame.filter(o=>o.value!=='All').map(o=>o.value)).toEqual(catalog.controls.tcgGame.map(o=>o.value));
+ expect(catalog.controls.sportsBrand.map(o=>o.value)).toEqual(['Topps','Panini','Upper Deck','Fleer','Donruss','Bowman','Score','Pro Set','Pacific','Press Pass','O-Pee-Chee','Parkhurst','Leaf','Other / Unknown']);
  await page.evaluate(async()=>{
   await supabaseClient.auth.getSession();currentUser={id:'category-test-owner'};syncInboxDraftUser();
   window.categoryWrites=[];window.categoryDraft=null;window.categoryUploads=0;
