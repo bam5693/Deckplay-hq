@@ -1,10 +1,28 @@
 /* Owner-only detail edits. Existing reservation state stays server-owned. */
 window.listingEditor=(()=>{
- document.body.insertAdjacentHTML('beforeend',`<div class="modal" id="editListingModal" role="dialog" aria-modal="true" aria-labelledby="editListingHeading"><div class="dialog"><button class="close" type="button" data-close-editor aria-label="Close listing editor">×</button><h2 id="editListingHeading">Edit listing details</h2><p class="muted">Update your title, exact disclosures, asking price and offer preferences. Add, replace, reorder or remove listing photos. Reserved or sold items cannot be edited here.</p><form id="editListingForm"><label for="editListingTitle">Item name</label><input id="editListingTitle" required maxlength="120"><label for="editListingDescription">Description / exact item details</label><textarea id="editListingDescription" maxlength="12000" rows="7"></textarea><p class="file-help">Keep card numbers, decklists, printing, condition and flaws accurate. Existing offers may need a new proposal after details change.</p><label for="editListingPrice">Asking price ($)</label><input id="editListingPrice" type="number" min="0.01" max="100000" step="0.01" required><label class="check-row"><input id="editListingOffers" type="checkbox"> Allow price offers</label><label class="check-row"><input id="editListingTrades" type="checkbox"> Open to trade offers</label><div id="editListingClassification"></div><div id="editListingPhotos"></div><p id="editListingStatus" class="status" role="status" aria-live="polite"></p><div class="dialog-actions"><button class="primary" type="submit" id="saveListingEdits">Save changes</button><button class="ghost" type="button" data-close-editor>Cancel</button></div></form></div></div>`);
+ document.body.insertAdjacentHTML('beforeend',`<div class="modal" id="editListingModal" role="dialog" aria-modal="true" aria-labelledby="editListingHeading"><div class="dialog"><button class="close" type="button" data-close-editor aria-label="Close listing editor">×</button><h2 id="editListingHeading">Edit listing details</h2><p class="muted">Update your title, exact disclosures, asking price and offer preferences. Add, replace, reorder or remove listing photos. Reserved or sold items cannot be edited here.</p><form id="editListingForm"><label for="editListingTitle">Item name</label><input id="editListingTitle" required maxlength="120"><label for="editListingDescription">Description / exact item details</label><textarea id="editListingDescription" maxlength="12000" rows="7"></textarea><p class="file-help">Describe the exact version, everything included, its condition and any flaws. Existing offers may need a new proposal after details change.</p><label for="editListingPrice">Asking price for everything included ($)</label><input id="editListingPrice" type="number" min="0.01" max="100000" step="0.01" required aria-describedby="editListingPriceScopeHelp"><p id="editListingPriceScopeHelp" class="file-help" role="note">One price for the entire listing, not per item. Shipping, taxes and fees are not calculated.</p><label class="check-row"><input id="editListingOffers" type="checkbox"> Allow price offers</label><label class="check-row"><input id="editListingTrades" type="checkbox"> Open to trade offers</label><div id="editListingClassification"></div><div id="editListingPhotos"></div><p id="editListingStatus" class="status" role="status" aria-live="polite"></p><div class="dialog-actions"><button class="primary" type="submit" id="saveListingEdits">Save changes</button><button class="ghost" type="button" data-close-editor>Cancel</button></div></form></div></div>`);
  const modal=document.getElementById('editListingModal'),form=document.getElementById('editListingForm'),status=document.getElementById('editListingStatus');
  const classification=createListingEditorClassification(document.getElementById('editListingClassification'),status);
  const photos=createListingEditorPhotos(document.getElementById('editListingPhotos'),status);
  let version=0,record=null,busy=false,cleanSnapshot="";
+ // Read the saved disclosure until classification editing is enabled; never
+ // announce an unvalidated quantity as fact.
+ function updatePriceScope(){
+  const help=document.getElementById('editListingPriceScopeHelp');
+  if(!help)return;
+  let disclosed=null;
+  if(document.getElementById('editClassificationEnabled')?.checked){
+   const value=id=>document.getElementById('editAttribute_'+id)?.value||'';
+   try{
+    const details=listingContentsValues(value('listingIncludedQuantity'),value('listingQuantityUnit'),value('listingContentsList'));
+    disclosed={amount:details.quantity,unit:details.unit};
+   }catch{help.textContent='One price for the entire listing, not per item. Review the included quantity before saving. Shipping, taxes and fees are not calculated.';return}
+  }else if(record)disclosed=listingDisclosedQuantity(record.description);
+  const included=disclosed&&disclosed.amount>1?' ('+disclosed.amount+' '+disclosed.unit+' included)':'';
+  help.textContent='One asking price for the entire listing'+included+', not per item. Shipping, taxes and fees are not calculated. To change quantities, expand Classification and item details.';
+ }
+ form.addEventListener('input',e=>{if(e.target.id?.startsWith('editAttribute_listing'))updatePriceScope()});
+ form.addEventListener('change',e=>{if(e.target.id==='editClassificationEnabled'||e.target.id?.startsWith('editAttribute_listing'))updatePriceScope()});
  // FormData omits nameless controls, so compare all actual seller-edit fields.
  // Photo changes live in a separate stateful editor and must be checked too.
  const formSnapshot=()=>JSON.stringify([...form.elements].filter(el=>el.id&&
@@ -13,7 +31,7 @@ window.listingEditor=(()=>{
   ]));
  const hasUnsavedChanges=()=>!!record&&(formSnapshot()!==cleanSnapshot||photos.dirty());
  function requestClose(){
-  if(busy&&record)return;
+  if(busy&&record){status.textContent='Saving your listing. Keep this editor open until the save finishes.';return;}
   if(!busy&&hasUnsavedChanges()&&!window.confirm('Discard your unsaved listing changes?'))return;
   reset();
  }
@@ -24,7 +42,7 @@ window.listingEditor=(()=>{
  // The central page history handler must call this BEFORE closing the
  // modal; a separate popstate listener is too late on Android/PWA.
  function confirmHistoryClose(){
-  if(busy&&record)return false;
+  if(busy&&record){status.textContent='Saving your listing. Keep this editor open until the save finishes.';return false;}
   if(hasUnsavedChanges()&&!window.confirm('Discard your unsaved listing changes?'))return false;
   discardEditorState();
   return true;
@@ -38,7 +56,7 @@ window.listingEditor=(()=>{
   try{
    const {data,error}=await supabaseClient.from('listings').select('id,seller_id,title,description,price,accepts_trades,accepts_price_offers,updated_at,status,image_urls,category,tcg_game,collectible_subcategory,product_type,condition').eq('id',id).eq('seller_id',owner).eq('status','active').maybeSingle();
    if(!valid())return;if(error)throw error;if(!data||data.seller_id!==owner||data.status!=='active'||!data.updated_at)throw Error('This listing is no longer available to edit. Refresh your listings.');
-   record={...data,owner,epoch};photos.reset(data.image_urls||[]);classification.reset(data);document.getElementById('editListingTitle').value=data.title;document.getElementById('editListingDescription').value=classification.strip(data.description);document.getElementById('editListingPrice').value=Number(data.price).toFixed(2);document.getElementById('editListingOffers').checked=data.accepts_price_offers!==false;document.getElementById('editListingTrades').checked=!!data.accepts_trades;status.textContent='';lock(false);cleanSnapshot=formSnapshot();document.getElementById('editListingTitle').focus();
+   record={...data,owner,epoch};photos.reset(data.image_urls||[]);classification.reset(data);document.getElementById('editListingTitle').value=data.title;document.getElementById('editListingDescription').value=classification.strip(data.description);document.getElementById('editListingPrice').value=Number(data.price).toFixed(2);document.getElementById('editListingOffers').checked=data.accepts_price_offers!==false;document.getElementById('editListingTrades').checked=!!data.accepts_trades;updatePriceScope();status.textContent='';lock(false);cleanSnapshot=formSnapshot();document.getElementById('editListingTitle').focus();
   }catch(error){if(valid()){status.textContent=error.message||'Could not load this listing. Close and try again.';document.querySelectorAll('[data-close-editor]').forEach(el=>el.disabled=false)}}
  }
  // Capture first so the global backdrop handler cannot silently close this editor.

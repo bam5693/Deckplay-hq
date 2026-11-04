@@ -24,7 +24,13 @@ for (const name of files) {
     let replaced = text.replaceAll('https://yffruutknztvdyioovmp.supabase.co', url).replaceAll('sb_publishable_cHzM8sQmrqfcCH8lhESytg_FMJrQtCX', key);
     if (name.endsWith('.html')) {
       replaced = replaced.replace(/<body([^>]*)>/i, '<body$1><div role="status" style="padding:10px;text-align:center;background:#e5bd67;color:#172033;font-weight:700">Private staging · Synthetic test data only · Payments and shipping disabled</div>');
-      replaced = replaced.replace(/<head>/i, '<head>\n<meta name="robots" content="noindex,nofollow">');
+      // Keep one noindex directive, preserving the stronger noarchive restriction.
+      const robots = [...replaced.matchAll(/<meta\b[^>]*\bname\s*=\s*(["'])robots\1[^>]*>/gi)];
+      if (robots.length > 1) throw new Error('Duplicate robots meta directives in ' + name);
+      const robotsTag = '<meta name="robots" content="noindex,nofollow,noarchive">';
+      replaced = robots.length
+        ? replaced.replace(robots[0][0], robotsTag)
+        : replaced.replace(/<head>/i, '<head>\n' + robotsTag);
       replaced = replaced.replaceAll('0x4AAAAAAFlCX5HPx9tk7uO6','1x00000000000000000000AA');
       replaced = replaced.replaceAll('redirectTo:"https://deckplayhq.com"', 'redirectTo:window.location.origin');
       replaced = replaced.replaceAll('emailRedirectTo:"https://deckplayhq.com"', 'emailRedirectTo:window.location.origin');
