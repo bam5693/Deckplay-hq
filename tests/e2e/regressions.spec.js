@@ -13,7 +13,9 @@ test('login validation recovers without an unrelated listing-button error',async
 test('built page is isolated and scripts initialize all late handlers',async({page})=>{
  const errors=[],production=[];page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{if(r.url().includes('yffruutknztvdyioovmp'))production.push(r.url())});
  await page.goto('/');
- await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content','noindex,nofollow');
+ const robots=page.locator('meta[name="robots"]');
+ await expect(robots).toHaveCount(1);
+ await expect(robots).toHaveAttribute('content',/^noindex,nofollow(?:,noarchive)?$/);
  expect(await page.evaluate(()=>!!supabaseClient)).toBe(true);
  expect(errors).toEqual([]);expect(production).toEqual([]);
 });
