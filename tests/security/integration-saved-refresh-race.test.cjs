@@ -55,11 +55,16 @@ test('cross-account pending intent cannot leak into new account refresh',async()
  assert.equal(h.views.at(-1).heart,false);
 });
 test('refresh failure retains previous saves and does not claim confirmation',async()=>{
- const h=harness();h.saved.add('listing-1');
- const load=h.context.loadSavedListings();
- h.calls[0].request.resolve({data:null,error:{message:'timeout'}});await load;
+ const h=harness();
+ // Complete the first Saved read to establish this user's account scope.
+ // A pre-session Set must be cleared for account isolation.
+ const initial=h.context.loadSavedListings();
+ h.calls[0].request.resolve({data:[{listing_id:'listing-1'}],error:null});await initial;
  assert.equal(h.saved.has('listing-1'),true);
- assert.match(h.notices[0],/previous saves/);
+ const refresh=h.context.loadSavedListings();
+ h.calls[1].request.resolve({data:null,error:{message:'timeout'}});await refresh;
+ assert.equal(h.saved.has('listing-1'),true);
+ assert.match(h.notices.at(-1),/previous saves/);
 });
 test('a pre-toggle refresh invalidated by a new optimistic write cannot repaint',async()=>{
  const h=harness();const load=h.context.loadSavedListings();
