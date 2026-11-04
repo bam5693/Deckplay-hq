@@ -144,7 +144,7 @@ test('accepted deal progress loads on demand and survives an Inbox refresh',asyn
  await expect(panel).toBeVisible();
  await expect(panel).not.toHaveAttribute('open','');
  expect(await page.evaluate(()=>decisionWrites)).toEqual([]);
- await panel.locator('summary').click();
+ await panel.locator(':scope > summary').click();
  await expect(panel).toHaveAttribute('open','');
  await expect.poll(()=>page.evaluate(()=>decisionWrites.length)).toBe(1);
  const progress={id:'deal-progress-1',buyer_id:'jayden',seller_id:'tanner',status:'accepted',buyer_confirmed_at:null,seller_confirmed_at:null};
