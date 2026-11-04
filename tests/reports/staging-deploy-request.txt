@@ -36,3 +36,10 @@ Staging source includes fix b345aec9f2eeba032c0b83bc58f68bdb96a74ba0 and focused
 Exact staging source: a20a8fe502168f2346b61ecec305229eecbccce9.
 Focused exact-head preflight: 277/277 security tests passed (run 41902041169); staging app change labels buyer offers as full-listing amounts and retains verified lot quantity.
 Deploy ONLY isolated Worker deckplay-hq-staging with Supabase prrrzeelltmyugssqnzk. Preserve Basic Auth, noindex, anonymous denial, and production unchanged. After deployment, run the separate [price-live] signed synthetic buyer/seller acceptance request with exact fixture cleanup.
+
+
+2026-11-04 T4 Wanted Board publish-recovery slice.
+Exact staging source: f1a3ae8b128b6df03c330f7ae44591bf421e1f54.
+Focused recovery regressions: 4/4 isolated Node tests; Wanted browser suite: 18/18 desktop/mobile (run 41905207510).
+Deploy ONLY isolated Worker deckplay-hq-staging using Supabase prrrzeelltmyugssqnzk. Retain Basic Auth, noindex, anonymous denial; verify exact served assets and staging SHA.
+No production, main, DB changes, payments, credentials, or customer data.
