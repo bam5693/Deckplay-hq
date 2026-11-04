@@ -195,3 +195,6 @@ First run 41902372644 failed before synthetic listing creation because the test 
 
 
 [price-live] 2026-11-04 diagnostic rerun for the signed mobile-buyer/desktop-seller offer UI journey. App source unchanged since staging deployment. Test source now logs checkpoints only; run only the existing price-lifecycle-live.spec.js focused workflow with exact synthetic fixture cleanup. Do not deploy, run broad acceptance, touch production, or change data outside existing disposable staging fixture.
+
+
+[price-live] Run only the signed price-lifecycle live spec against currently deployed private staging assets, with normal focused cleanup preflight and exact synthetic fixture cleanup. Keep the application source unchanged. No broad browser suite or deployment.
