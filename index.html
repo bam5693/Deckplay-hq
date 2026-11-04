@@ -3914,7 +3914,7 @@ setAuthMode("signin");render();refreshSellerRatingCache();
  let screen=document.body.classList.contains("inbox-focus")?"inbox":document.body.classList.contains("profile-focus")?"profile":document.body.classList.contains("deckplay-home")?"home":"market";
  const states=[{type:"screen",name:screen,...(screen==="profile"?{tab:profileTab||"listings"}:{})}];
  history.replaceState({...history.state,deckplayNav:true,deckplayDepth:0},"");
- function push(entry){if(suppress)return;states.push(entry);history.pushState({...history.state,deckplayNav:true,deckplayDepth:states.length-1},"")}
+ function push(entry){if(suppress)return;const depth=Number.isInteger(history.state?.deckplayDepth)?history.state.deckplayDepth:states.length-1;states.length=depth+1;states.push(entry);history.pushState({...history.state,deckplayNav:true,deckplayDepth:states.length-1},"")}
  openModal=function(id){if(pendingModalBack){queuedModal=id;return}const modal=document.getElementById(id);if(!modal||modal.classList.contains("open"))return;originalOpen(id);push({type:"modal",id})};
  closeModal=function(id){if(queuedModal===id)queuedModal=null;const modal=document.getElementById(id);if(!modal||!modal.classList.contains("open"))return;originalClose(id);if(!suppress&&!pendingModalBack&&states.at(-1)?.type==="modal"&&states.at(-1).id===id){pendingModalBack=true;history.back()}};
  function navigate(name,fn,details={}){const changed=screen!==name;screen=name;const result=fn();if(changed)push({type:"screen",name,...details});return result}
@@ -3970,7 +3970,6 @@ setAuthMode("signin");render();refreshSellerRatingCache();
   suppress=true;
   try{
    document.querySelectorAll(".modal.open").forEach(m=>originalClose(m.id));
-   states.length=depth+1;
    const target=states[depth];
    if(target.type==="thread"){document.getElementById("inboxPage").classList.add("thread-open");return}
    if(document.getElementById("inboxPage").classList.contains("thread-open")){
