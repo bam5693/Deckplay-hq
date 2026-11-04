@@ -9,13 +9,13 @@ begin
   (c,'blocked-message-rollback-'||c||'@deckplay.test','{}'),
   (d,'blocked-message-rollback-'||d||'@deckplay.test','{}');
  insert into public.user_blocks(blocker_id,blocked_id) values(a,b);
- perform set_config('deckplay.blocked-message.fixture',jsonb_build_object('a',a,'b',b,'c',c,'d',d)::text,true);
+ perform set_config('deckplay.blocked_message.fixture',jsonb_build_object('a',a,'b',b,'c',c,'d',d)::text,true);
 end
 $fixtures$;
 
 set local role authenticated;
 do $verify$
-declare f jsonb:=current_setting('deckplay.blocked-message.fixture')::jsonb;
+declare f jsonb:=current_setting('deckplay.blocked_message.fixture')::jsonb;
  a uuid:=(f->>'a')::uuid; b uuid:=(f->>'b')::uuid;
  c uuid:=(f->>'c')::uuid; d uuid:=(f->>'d')::uuid;
  rejection text;
