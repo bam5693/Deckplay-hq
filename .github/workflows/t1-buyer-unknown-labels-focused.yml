@@ -1,0 +1,24 @@
+name: T1 buyer exact identity labels focused
+on:
+  pull_request:
+    paths:
+      - 'index.html'
+      - 'tests/security/t1-buyer-unknown-labels-integration.test.cjs'
+      - '.github/workflows/t1-buyer-unknown-labels-focused.yml'
+permissions:
+  contents: read
+concurrency:
+  group: t1-buyer-labels-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  buyer-identity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify inline code syntax
+        run: |
+          node scripts/check-inline-js.cjs
+          node --check tests/security/t1-buyer-unknown-labels-integration.test.cjs
+      - name: Verify truthful buyer card metadata
+        run: node --test tests/security/t1-buyer-unknown-labels-integration.test.cjs
