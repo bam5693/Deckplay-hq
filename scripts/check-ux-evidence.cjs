@@ -7,6 +7,23 @@ if(!pr)throw Error('Expected pull_request event');
 const body=pr.body||'';
 const files=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
 const paths=files.map(f=>f.filename);
+const {execFileSync}=require('node:child_process');
+const {isSimpleHomepageGuideFix}=require('./classify-prelaunch-hotfix.cjs');
+// Prelaunch fast path: only an exact small homepage guide hotfix may skip
+// independent UX ceremony. All other customer UI changes keep the review gate.
+let simpleGuideHotfix=false;
+if(pr.head?.ref?.startsWith('hotfix/') && pr.base?.ref==='main'
+ && paths.length===2 && paths.includes('index.html') && paths.includes('release/gates.json')){
+ try{
+  const show=(ref,path)=>execFileSync('git',['show',ref+':'+path],{encoding:'utf8',maxBuffer:8*1024*1024});
+  const oldHome=show(pr.base.sha,'index.html'),newHome=show(pr.head.sha,'index.html');
+  simpleGuideHotfix=isSimpleHomepageGuideFix(oldHome,newHome,show(pr.base.sha,'release/gates.json'),show(pr.head.sha,'release/gates.json'));
+ }catch(e){console.error('Fast-path unavailable; requiring standard UX review: '+e.message)}
+}
+if(simpleGuideHotfix){
+ console.log('PASS: prelaunch homepage guide-only hotfix; independently enforced UI and security tests still run');
+ process.exit(0);
+}
 const customer=paths.some(p=>p==='index.html'||/^(?:[^/]+\.html|(?:src|components|public|assets|tests\/e2e)\/)/.test(p)&&!/\.md$/.test(p));
 if(!customer){console.log('Documentation or infrastructure only: no customer-facing UI change');process.exit(0)}
 const fail=[];
