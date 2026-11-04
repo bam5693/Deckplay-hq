@@ -111,8 +111,19 @@ test('Profile Wanted: owner can delete and the card/count refresh; public profil
  await expect(button).toBeVisible();
  await expect(page.locator('#profilePageContent')).toContainText('St01 luffy');
  expect(await page.evaluate(()=>profileWantedRows.length)).toBe(1);
- await page.evaluate(()=>{profileWantedDeleteError=null});
- await button.click();
+ await page.evaluate(async()=>{
+  currentUser={id:'wanted-owner-b'};listingAccountVersion++;syncInboxDraftUser();
+  await showCollectorPage('wanted');
+ });
+ await expect(page.locator('[data-profile-delete-wanted]')).toHaveCount(0);
+ expect(await page.evaluate(()=>profileWantedDeletes.length)).toBe(1);
+ await page.evaluate(async()=>{
+  currentUser={id:'wanted-owner-a'};listingAccountVersion++;syncInboxDraftUser();
+  profileWantedDeleteError=null;
+  await showCollectorPage('wanted');
+ });
+ await expect(page.locator('[data-profile-delete-wanted="profile-wanted"]')).toBeVisible();
+ await page.locator('[data-profile-delete-wanted="profile-wanted"]').click();
  await expect(page.locator('[data-profile-delete-wanted]')).toHaveCount(0);
  await expect(page.locator('#pageWantedCount')).toHaveText('0 wanted posts');
  expect(await page.evaluate(()=>profileWantedDeletes)).toEqual([[['id','profile-wanted'],['user_id','wanted-owner-a']],[['id','profile-wanted'],['user_id','wanted-owner-a']]]);
