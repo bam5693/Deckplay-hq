@@ -15,3 +15,6 @@ Read-only compare all served assets, verify private Basic Auth gate and that the
 
 2026-11-04 SERIAL-18 trade modal fix parity check.
 Deployment completed successfully at run 41889027283 for staging-only commit 2942af8e9cc26c7766157b66da898f054c99ed5f. Compare all served assets with that exact source state and confirm the anonymous Basic Auth gate. Read-only; production unchanged.
+
+2026-11-04 isolated staging parity after T4 Wanted delete outcome fix.
+Deploy succeeded in 41892211512 at source SHA 9c3acc839baad0de2db594034b886ade1131fefa; Worker version fb59d7f4-66c0-47b3-9a3f-c6ab14b87bc7, and anonymous Basic Auth denial returned 401. Compare all served assets to exact test/staging-reporting build; read-only verification only. Production unchanged.
