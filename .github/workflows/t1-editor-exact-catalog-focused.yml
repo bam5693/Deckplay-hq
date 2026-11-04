@@ -1,0 +1,22 @@
+name: T1 editor exact catalog focused
+on:
+  pull_request:
+    paths:
+      - 'listing-editor-classification.js'
+      - 'tests/security/t1-editor-exact-catalog.test.cjs'
+      - '.github/workflows/t1-editor-exact-catalog-focused.yml'
+permissions:
+  contents: read
+concurrency:
+  group: t1-exact-catalog-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  exact-catalog:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check editor syntax and exact metadata regression
+        run: |
+          node --check listing-editor-classification.js
+          node --test tests/security/t1-editor-exact-catalog.test.cjs
