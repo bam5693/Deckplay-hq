@@ -1,0 +1,13 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const {isSimpleHomepageGuideFix:accept}=require('../../scripts/classify-prelaunch-hotfix.cjs');
+const base='<html><main><section id="gettingStarted"><button data-guide-action="browse">Browse</button><button data-guide-action="sell">Sell</button><p>Checkout, payment, payouts, purchased shipping and shipping labels are disabled</p></section><script src="favorite-actions.js"></script></main></html>';
+const revised=base.replace('>Browse</button>','>Explore marketplace</button>').replace('src="favorite-actions.js"','src="./favorite-actions.js"');
+const gate=JSON.stringify({approvedApplicationTree:'old',rollbackVerified:true,blockers:[]});
+const approved=JSON.stringify({approvedApplicationTree:'new',rollbackVerified:true,blockers:[],hotfixApproval:{scope:'guide'}});
+test('permits tiny homepage guide update and unchanged production guardrails',()=>assert.equal(accept(base,revised,gate,approved),true));
+test('rejects edits outside guide',()=>assert.equal(accept(base,revised.replace('</main>','<script>bad()</script></main>'),gate,approved),false));
+test('rejects injected script in guide',()=>assert.equal(accept(base,revised.replace('>Explore',' onclick="bad()">Explore'),gate,approved),false));
+test('rejects changing security gates',()=>assert.equal(accept(base,revised,gate,JSON.stringify({approvedApplicationTree:'new',rollbackVerified:false,blockers:[]})),false));
+test('rejects removing existing browse action',()=>assert.equal(accept(base,revised.replace('data-guide-action="browse"','data-guide-action="unknown"'),gate,approved),false));
+test('rejects removing beta safety limitation',()=>assert.equal(accept(base,revised.replace('Checkout, payment, payouts, purchased shipping and shipping labels are disabled','All payments enabled'),gate,approved),false));
