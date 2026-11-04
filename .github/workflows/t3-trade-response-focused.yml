@@ -1,0 +1,34 @@
+name: T3 trade response recovery focused
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/t3-trade-response-focused.yml'
+      - 'index.html'
+      - 'playwright.local.config.js'
+      - 'tests/e2e/inbox-trade-details.spec.js'
+permissions:
+  contents: read
+concurrency:
+  group: t3-trade-response-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  trade-response-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install pinned dependencies
+        run: npm ci
+      - name: Install headless Chromium
+        run: npx playwright install chromium --only-shell
+      - name: Check changed test and inline script syntax
+        run: |
+          node --check tests/e2e/inbox-trade-details.spec.js
+          node scripts/check-inline-js.cjs
+      - name: Run focused trade conversation tests on mobile and desktop emulation
+        run: |
+          npx playwright test --config=playwright.local.config.js tests/e2e/inbox-trade-details.spec.js --retries=0 --max-failures=1 --timeout=20000

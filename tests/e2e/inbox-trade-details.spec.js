@@ -1,16 +1,16 @@
 const {test,expect}=require('@playwright/test');
-async function fixture(page,failed=false){
+async function fixture(page,failed=false,incoming=false){
  await page.route('https://challenges.cloudflare.com/**',r=>r.abort());
  await page.route('https://prrrzeelltmyugssqnzk.supabase.co/**',r=>r.fulfill({json:[]}));
  await page.goto('/');await page.waitForLoadState('networkidle');
- await page.evaluate(async failed=>{
-  await supabaseClient.auth.getSession();currentUser={id:'jayden'};syncInboxDraftUser();
+ await page.evaluate(async ({failed,incoming})=>{
+  await supabaseClient.auth.getSession();currentUser={id:incoming?'tanner':'jayden'};syncInboxDraftUser();
   const now=new Date().toISOString();window.decisionWrites=[];
-  const rows={trade_offers:[{id:'trade-1',sender_id:'jayden',recipient_id:'tanner',listing_id:'sports',offered_listing_id:'tcg',status:'pending',offer_note:'Two collectors exchange',cash_amount:3,cash_direction:'recipient_pays',created_at:now}],trade_counteroffers:[{id:'counter-1',trade_offer_id:'trade-1',proposer_id:'tanner',recipient_id:'jayden',status:'pending',offer_note:'Please include the foil printing',cash_amount:7,cash_direction:'sender_pays',created_at:now}],listings:[{id:'sports',title:'Tanner PSA sports card',description:'PSA 9 · cert 123'},{id:'tcg',title:'Jayden One Piece foil',description:'Japanese stamped variant'}],profiles:[{id:'tanner',username:'Tanner'}]};
+  const rows={trade_offers:[{id:'trade-1',sender_id:'jayden',recipient_id:'tanner',listing_id:'sports',offered_listing_id:'tcg',status:'pending',offer_note:'Two collectors exchange',cash_amount:3,cash_direction:'recipient_pays',created_at:now}],trade_counteroffers:incoming?[]:[{id:'counter-1',trade_offer_id:'trade-1',proposer_id:'tanner',recipient_id:'jayden',status:'pending',offer_note:'Please include the foil printing',cash_amount:7,cash_direction:'sender_pays',created_at:now}],listings:[{id:'sports',title:'Tanner PSA sports card',description:'PSA 9 · cert 123'},{id:'tcg',title:'Jayden One Piece foil',description:'Japanese stamped variant'}],profiles:[{id:'tanner',username:'Tanner'}]};
   supabaseClient.from=table=>{const q={then:(a,b)=>Promise.resolve({data:rows[table]||[],error:failed&&table==='trade_counteroffers'?{message:'Unavailable'}:null}).then(a,b)};for(const key of ['select','order','limit','in','eq'])q[key]=()=>q;return q};
   supabaseClient.rpc=(name,args)=>new Promise(resolve=>{decisionWrites.push({name,args});window.finishDecision=resolve});
-  await showInboxPage('tanner');
- },failed);
+  await showInboxPage(incoming?'jayden':'tanner');
+ },{failed,incoming});
 }
 test('Jayden sees exact items and counter terms in Tanner conversation and replies once',async({page})=>{
  await fixture(page);
@@ -100,4 +100,40 @@ test('successful counteroffer with failed refresh never tells Jayden the send fa
  await expect.poll(()=>page.evaluate(()=>refreshNotices.some(s=>s.includes('Counteroffer sent, but the screen could not refresh')))).toBe(true);
  expect(await page.evaluate(()=>decisionWrites.map(x=>x.name))).toEqual(['create_trade_counter']);
  expect(await page.locator('#counterStatus').textContent()).not.toContain('Could not send counteroffer');
+});
+
+test('competing trade rejection in Inbox gives refresh guidance without claiming acceptance',async({page})=>{
+ await fixture(page,false,true);
+ await page.evaluate(()=>{window.tradeToasts=[];toast=message=>tradeToasts.push(message)});
+ page.on('dialog',dialog=>dialog.accept());
+ await page.locator('#conversationThread [data-inbox-trade="accepted"]').click();
+ await expect.poll(()=>page.evaluate(()=>decisionWrites.length)).toBe(1);
+ await page.evaluate(()=>finishDecision({error:{message:'Trade is closed'}}));
+ await expect.poll(()=>page.evaluate(()=>tradeToasts.length)).toBeGreaterThan(0);
+ expect(await page.evaluate(()=>tradeToasts)).toEqual(['This trade or one of its items changed before your response went through. Refresh to see its latest status.']);
+ expect(await page.evaluate(()=>tradeToasts.some(message=>message.includes('Trade accepted')))).toBe(false);
+});
+
+test('competing inventory rejection in Trade Offers gives refresh guidance without claiming acceptance',async({page})=>{
+ await fixture(page,false,true);
+ await page.evaluate(async()=>{window.tradeToasts=[];toast=message=>tradeToasts.push(message);openModal('tradesModal');await loadTradeOffers()});
+ page.on('dialog',dialog=>dialog.accept());
+ await page.locator('#tradeOffersList [data-trade-action="accepted"]').click();
+ await expect.poll(()=>page.evaluate(()=>decisionWrites.length)).toBe(1);
+ await page.evaluate(()=>finishDecision({error:{message:'Listing is not available'}}));
+ await expect.poll(()=>page.evaluate(()=>tradeToasts.length)).toBeGreaterThan(0);
+ expect(await page.evaluate(()=>tradeToasts)).toEqual(['This trade or one of its items changed before your response went through. Refresh to see its latest status.']);
+ expect(await page.evaluate(()=>tradeToasts.some(message=>message.includes('Trade accepted')))).toBe(false);
+});
+
+test('closed counteroffer in Inbox gives refresh guidance without claiming acceptance',async({page})=>{
+ await fixture(page);
+ await page.evaluate(()=>{window.tradeToasts=[];toast=message=>tradeToasts.push(message)});
+ page.on('dialog',dialog=>dialog.accept());
+ await page.locator('#conversationThread [data-inbox-counter="accept"]').click();
+ await expect.poll(()=>page.evaluate(()=>decisionWrites.length)).toBe(1);
+ await page.evaluate(()=>finishDecision({error:{message:'Counteroffer is closed'}}));
+ await expect.poll(()=>page.evaluate(()=>tradeToasts.length)).toBeGreaterThan(0);
+ expect(await page.evaluate(()=>tradeToasts)).toEqual(['This trade or one of its items changed before your response went through. Refresh to see its latest status.']);
+ expect(await page.evaluate(()=>tradeToasts.some(message=>message.includes('Counteroffer accepted')))).toBe(false);
 });
