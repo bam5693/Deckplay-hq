@@ -45,3 +45,8 @@ Deployed app source: 3385fab5990b241379d2443b717cff31a64446ee; deployment run 41
 2026-11-04 SERIAL-18 T4.1 seller-follow recovery parity verification.
 Staging-only deploy succeeded at run 41917600245 using source/request SHA b6b8f133c20ceaee651f480deaddf5be53f47b92. The app fix is 408f2c2e96d7253b82c6e32a14e7c2474fd0ba23; focused regression passed 6/6 on exact staging source.
 Read-only verify all served assets match the staging build and anonymous access returns Basic Auth 401. No production, main, database writes, or data changes.
+
+
+2026-11-04 SERIAL-18 T4.1 seller-follow and profile-save recovery parity.
+Deployment succeeded at run 41918921795 with request/source SHA 220e2a6d4fbacc628420ad5ae8ca17fee8e948f3 (seller-follow source 408f2c2e96d7253b82c6e32a14e7c2474fd0ba23; profile-save source 70406a2fa6bd13bc6d629243554fc14a8f7f4f98). Exact-source focused recovery tests: 9/9; all five inline scripts pass node --check.
+Read-only verify every served asset matches the staging build and anonymous access returns Basic Auth 401. No production, main or data changes.
