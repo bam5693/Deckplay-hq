@@ -61,3 +61,7 @@ No production, main, database changes, payments, credentials, or customer data.
 
 2026-11-04 SERIAL-18 item #08 T1.6 price-offer modal handoff fix.
 Exact staging source: 0790aac7e989394fedab88c4d25feab5a585381c. Closes the listing-details modal before opening the price-offer form; prior signed run 41909028990 proved the underlying details layer intercepted offer-form taps. Deploy ONLY isolated Worker deckplay-hq-staging with Supabase prrrzeelltmyugssqnzk. Preserve Basic Auth, noindex and anonymous denial. After staging deployment, run the [price-live] signed buyer/seller acceptance journey and exact served-asset parity. No production, payments, credentials or customer data changes.
+
+
+2026-11-04 SERIAL-18 T1.6 signed offer card refresh fix.
+Exact application source: 3385fab5990b241379d2443b717cff31a64446ee. A successful signed acceptance had committed accepted/reserved DB state while the buyer UI card remained countered after a stale follow-up read. The accepted card now updates from the successful RPC response and removes response actions. Deploy ONLY private staging Worker deckplay-hq-staging and isolated Supabase prrrzeelltmyugssqnzk. Preserve Basic Auth, noindex and anonymous denial. Then run price-live signed lifecycle + exact asset parity. No production, schema, payment, credentials, or customer data change.
