@@ -1,0 +1,27 @@
+name: T8 private queue expiry and safe refresh focused
+on:
+  pull_request:
+    paths:
+      - 'moderation.js'
+      - 'moderation.html'
+      - 'tests/security/t8-private-queue-expiry.test.cjs'
+      - '.github/workflows/t8-private-queue-expiry-focused.yml'
+permissions:
+  contents: read
+concurrency:
+  group: t8-queue-expiry-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  private-queue-expiry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify syntax and timeout/visibility privacy behavior
+        run: |
+          node --check moderation.js
+          node --check tests/security/t8-private-queue-expiry.test.cjs
+          node --test tests/security/t8-private-queue-expiry.test.cjs
