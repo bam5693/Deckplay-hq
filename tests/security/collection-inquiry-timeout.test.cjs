@@ -35,7 +35,7 @@ function setup({rpcResults, inbox} = {}) {
     document:{getElementById:id=>byId[id],hidden:false},
     currentUser:{id:'buyer'},collectionInquiryOwner:'buyer',collectionInquiryRecipient:'seller',
     collectionInquiryMode:'trades',collectionInquiryDraft:null,collectionInquiryRequestVersion:0,
-    readMarketplaceRequest:request=>request,showInboxPage:inbox||async()=>{},closeModal:id=>{if(id==='collectionInquiryModal')modal.open=false},
+    readMarketplaceRequest:request=>request,showInboxPage:inbox||(async()=>{}),closeModal:id=>{if(id==='collectionInquiryModal')modal.open=false},
     toast(){},supabaseClient:{rpc(){calls++;const next=results.shift();return next instanceof Error?Promise.reject(next):Promise.resolve({error:null})}},
     console:{warn(){}}
   };
