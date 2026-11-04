@@ -71,3 +71,9 @@ Exact application source: 3385fab5990b241379d2443b717cff31a64446ee. A successful
 Exact staging app fix: 408f2c2e96d7253b82c6e32a14e7c2474fd0ba23; focused regression: 6/6 pass on exact staging source, including timeout status-check before retry, same-profile re-entry, in-flight re-entry, and login-epoch isolation.
 Deploy ONLY isolated Worker deckplay-hq-staging with Supabase prrrzeelltmyugssqnzk. Preserve Basic Auth, noindex, anonymous denial; verify exact served asset parity after deployment.
 No production, main, DB, credentials, payments, or customer data changes.
+
+
+2026-11-04 SERIAL-18 item #09 T4.1 profile-save timeout recovery.
+Exact source includes seller-follow recovery and profile-save readback through staging SHA bb0dc6632839d8c8abc306e571bb6278b0d9ce59. Focused exact-source recovery tests pass 9/9 (seller-follow recovery 6, profile-save verification 3).
+Deploy ONLY isolated Worker deckplay-hq-staging with Supabase prrrzeelltmyugssqnzk. Preserve Basic Auth, noindex, anonymous denial. Verify served asset parity after deployment.
+No production, main, DB, credentials, payments, or customer data changes.
