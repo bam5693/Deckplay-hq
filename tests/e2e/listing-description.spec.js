@@ -21,7 +21,10 @@ test('new deck listings save readable section breaks and preserve the supplied d
  const description=await page.evaluate(()=>savedDescription);
  expect(description).not.toContain('\\n');expect(description).toContain('\n\nSleeves included.\nShips in a deck box.');
  await page.evaluate(description=>showDetails({n:'Synthetic deck',p:40,description,imageUrls:[]}),description);
- const details=page.locator('.detail-description');await expect(details).toHaveText(description);
+ const details=page.locator('.detail-description');
+ // Stored description keeps the structured marker; customer detail view reads naturally.
+ await expect(details).toHaveText(description.replace(/^\[Complete Deck\](?=\n)/,'Complete deck'));
+ await expect(details).not.toContainText('[Complete Deck]');
  expect(await details.evaluate(el=>getComputedStyle(el).whiteSpace)).toMatch(/pre/);
 });
 
