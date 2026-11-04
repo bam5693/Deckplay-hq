@@ -1,0 +1,53 @@
+name: Favorites timeout and Saved refresh focused
+on:
+  pull_request:
+    paths:
+      - 'favorite-actions.js'
+      - 'index.html'
+      - 'tests/e2e/favorites-recovery.spec.js'
+      - 'tests/security/favorite-actions-regression.test.cjs'
+      - 'tests/security/integration-favorite-timeout.test.cjs'
+      - 'tests/security/integration-saved-refresh-race.test.cjs'
+      - '.github/workflows/favorites-focused.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: favorites-focused-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  favorites-focused:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - name: Focused account isolation and timeout source tests
+        run: >-
+          node --test
+          tests/security/favorite-actions-regression.test.cjs
+          tests/security/integration-favorite-timeout.test.cjs
+          tests/security/integration-saved-refresh-race.test.cjs
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: favorites-chromium-${{ hashFiles('package-lock.json') }}
+      - run: npx playwright install chromium --only-shell
+      - name: Verify Favorites customer journeys on desktop and mobile
+        run: >-
+          npx playwright test --config=playwright.local.config.js
+          tests/e2e/favorites-recovery.spec.js
+          --project=local-desktop --project=local-mobile --workers=2 --retries=0 --timeout=30000
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: favorites-focused-failure
+          path: |
+            playwright-report/
+            test-results/
+          if-no-files-found: ignore
+          retention-days: 3
