@@ -71,7 +71,7 @@ test('finishing a send does not pull the reader out of another conversation',asy
 });
 test('loaded listing timestamps drive oldest and newest sorting',async({page})=>{
  await ready(page);await page.evaluate(async()=>{
-  await supabaseClient.auth.getSession();supabaseClient.from=table=>{const data=table==='listings'?[{id:'new',title:'New listing',created_at:'2026-10-20',price:25,category:'trading_cards'},{id:'old',title:'Old listing',created_at:'2026-09-01',price:25,category:'trading_cards'}]:[];const q={then:r=>Promise.resolve({data,error:null}).then(r)};for(const key of ['select','eq','order','in'])q[key]=()=>q;return q};await loadListings();showMainMarketplace();
+  await supabaseClient.auth.getSession();supabaseClient.from=table=>{const data=table==='listings'?[{id:'new',title:'New listing',seller_id:'fixture-seller',created_at:'2026-10-20',price:25,category:'trading_cards'},{id:'old',title:'Old listing',seller_id:'fixture-seller',created_at:'2026-09-01',price:25,category:'trading_cards'}]:[];const q={then:r=>Promise.resolve({data,error:null}).then(r)};for(const key of ['select','eq','order','in'])q[key]=()=>q;return q};await loadListings();showMainMarketplace();
  });
  await page.locator('#marketSort').selectOption('oldest');await expect(page.locator('#grid h3').first()).toHaveText('Old listing');
  await page.locator('#marketSort').selectOption('newest');await expect(page.locator('#grid h3').first()).toHaveText('New listing');
@@ -101,13 +101,21 @@ test('refresh during a pending send clears the sent draft and shows errors on th
 test('an older listing response cannot replace newer marketplace results',async({page})=>{
  await ready(page);await page.evaluate(async()=>{
   window.pendingListingLoads=[];
-  supabaseClient.from=()=>{const q={then:(resolve,reject)=>new Promise(done=>pendingListingLoads.push(done)).then(resolve,reject)};for(const key of ['select','eq','order'])q[key]=()=>q;return q};
+  // Valid listings need a seller ID to exercise the real blocked-seller guard.
+  // Profile lookups are unrelated to the listing load ordering under test.
+  supabaseClient.from=table=>{
+   const q=table==='profiles'
+    ?{then:resolve=>Promise.resolve({data:[],error:null}).then(resolve)}
+    :{then:(resolve,reject)=>new Promise(done=>pendingListingLoads.push(done)).then(resolve,reject)};
+   for(const key of ['select','eq','order','in'])q[key]=()=>q;
+   return q;
+  };
   window.oldListingLoad=loadListings();window.newListingLoad=loadListings();
  });
  await expect.poll(()=>page.evaluate(()=>pendingListingLoads.length)).toBe(2);
- await page.evaluate(async()=>{pendingListingLoads[1]({data:[{id:'current',title:'Current listing',category:'trading_cards',price:10,created_at:'2026-10-27'}],error:null});await newListingLoad;showMainMarketplace()});
+ await page.evaluate(async()=>{pendingListingLoads[1]({data:[{id:'current',title:'Current listing',seller_id:'fixture-seller',category:'trading_cards',price:10,created_at:'2026-10-27'}],error:null});await newListingLoad;showMainMarketplace()});
  await expect(page.locator('#grid h3')).toHaveText(['Current listing']);
- await page.evaluate(async()=>{pendingListingLoads[0]({data:[{id:'stale',title:'Stale listing',category:'trading_cards',price:20,created_at:'2026-10-26'}],error:null});await oldListingLoad});
+ await page.evaluate(async()=>{pendingListingLoads[0]({data:[{id:'stale',title:'Stale listing',seller_id:'fixture-seller',category:'trading_cards',price:20,created_at:'2026-10-26'}],error:null});await oldListingLoad});
  await expect(page.locator('#grid h3')).toHaveText(['Current listing']);
 });
 test('inbox exposes price and trade offers without activity alerts',async({page})=>{
