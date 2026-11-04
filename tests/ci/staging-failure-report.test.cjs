@@ -82,3 +82,12 @@ test('unavailable job detail remains an explicit unclassified failure', () => {
 test('malformed run identity fails closed', () => {
   assert.throws(()=>prepareFailureReport({run:{...base,html_url:null},jobs}),/Missing required/);
 });
+
+test('private-staging has no second workflow-owned issue reporter', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const privateWorkflow = fs.readFileSync(path.resolve(__dirname, '../../.github/workflows/private-staging.yml'), 'utf8');
+  const centralWorkflow = fs.readFileSync(path.resolve(__dirname, '../../.github/workflows/report-staging-failures.yml'), 'utf8');
+  assert.doesNotMatch(privateWorkflow, /^  report-failure:/m);
+  assert.match(centralWorkflow, /Private staging feature bots/);
+});
