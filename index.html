@@ -2234,7 +2234,69 @@ document.getElementById("wantedForm").addEventListener("submit",async e=>{
  }catch(error){if(valid())status.textContent=error.message||"Could not publish. Try again."}
  finally{if(valid()){wantedPublishBusy=false;button.disabled=false;form.removeAttribute("aria-busy")}}
 });
-document.getElementById("wantedGrid").addEventListener("click",async e=>{if(e.target.closest("[data-wanted-signin]")){setAuthMode("signin");openModal("authModal");return}const match=e.target.closest("[data-wanted-match]");if(match){const item=items.find(x=>String(x.id)===match.dataset.wantedMatch);if(!item||blockedCollectorIds.has(item.sellerId)){toast("This listing is no longer available. Refresh wanted posts.");return}toggleWanted(false);showDetails(item);return}const button=e.target.closest("[data-delete-wanted]");if(!button||!currentUser)return;if(!confirm("Delete this wanted post?"))return;const {error}=await supabaseClient.from("wanted_posts").delete().eq("id",button.dataset.deleteWanted).eq("user_id",currentUser.id);if(error){toast(error.message);return}await loadWanted()});
+const wantedDeletePending=new Set(),wantedDeleteUncertain=new Set();
+async function deleteOwnedWantedPost(postId,owner,button){
+ if(!postId||!owner||!button||button.disabled)return;
+ const key=owner+":"+postId,checking=wantedDeleteUncertain.has(key);
+ if(wantedDeletePending.has(key))return;
+ if(!checking&&!confirm("Delete this wanted post?"))return;
+ wantedDeletePending.add(key);button.disabled=true;button.setAttribute("aria-busy","true");
+ const sameAccount=()=>currentUser?.id===owner;
+ try{
+  if(checking){
+   const {data,error}=await readMarketplaceRequest(supabaseClient.from("wanted_posts").select("id").eq("id",postId).eq("user_id",owner).maybeSingle(),12000);
+   if(!sameAccount())return;
+   if(error)throw error;
+   if(data===null){
+    wantedDeleteUncertain.delete(key);
+    toast("Wanted post is no longer present.");
+    await refreshOwnedWantedView(button);
+    return;
+   }
+   if(!data||String(data.id)!==String(postId))throw Error("Could not verify removal.");
+   wantedDeleteUncertain.delete(key);
+   toast("This wanted post still exists. Tap Delete again to retry.");
+   return;
+  }
+  const {error}=await readMarketplaceRequest(supabaseClient.from("wanted_posts").delete().eq("id",postId).eq("user_id",owner),12000);
+  if(!sameAccount())return;
+  if(error){
+   if(String(error.code||"")==="42501"||/permission denied|not authorized|forbidden|row.level security/i.test(String(error.message||""))) {
+    toast("Delete was rejected. Check your account and retry.","error");
+    return;
+   }
+   throw error;
+  }
+  wantedDeleteUncertain.delete(key);
+  await refreshOwnedWantedView(button);
+  if(sameAccount())toast("Wanted post deletion requested.");
+ }catch(error){
+  if(!sameAccount())return;
+  if(!checking)wantedDeleteUncertain.add(key);
+  toast(checking?"Could not check removal status. Reconnect and check again.":"Removal status uncertain. Check status before retrying.","error");
+ }finally{
+  wantedDeletePending.delete(key);
+  if(sameAccount()&&button.isConnected){
+   button.disabled=false;button.removeAttribute("aria-busy");
+   button.textContent=wantedDeleteUncertain.has(key)?"Check removal status":button.hasAttribute("data-own-wanted-delete")?"Delete wanted post":"Delete";
+  }
+ }
+}
+async function refreshOwnedWantedView(button){
+ if(button.hasAttribute("data-own-wanted-delete"))await showCollectorPage("wanted");
+ else await loadWanted();
+}
+document.getElementById("wantedGrid").addEventListener("click",async e=>{
+ if(e.target.closest("[data-wanted-signin]")){setAuthMode("signin");openModal("authModal");return}
+ const match=e.target.closest("[data-wanted-match]");
+ if(match){const item=items.find(x=>String(x.id)===match.dataset.wantedMatch);if(!item||blockedCollectorIds.has(item.sellerId)){toast("This listing is no longer available. Refresh wanted posts.");return}toggleWanted(false);showDetails(item);return}
+ const button=e.target.closest("[data-delete-wanted]");
+ if(!button||!currentUser||wantedView!=="mine")return;
+ const owner=currentUser.id,postId=button.dataset.deleteWanted;
+ const visible=button.closest(".wanted-card");
+ if(!visible||!document.getElementById("wantedGrid").contains(visible))return;
+ await deleteOwnedWantedPost(postId,owner,button);
+});
 let savedListingsLoadVersion=0,savedListingsOwnerId=null;
 function resetSavedListingsForAccount(userId){
  const owner=userId||null;
@@ -3735,21 +3797,10 @@ document.getElementById("profilePageContent").addEventListener("input",e=>{if(e.
 document.getElementById("profilePageContent").addEventListener("change",e=>{if(["inventoryStatus","inventoryCategory"].includes(e.target.id))filterProfileInventory()});
 document.getElementById("profilePageContent").addEventListener("click",async event=>{
  const button=event.target.closest("[data-own-wanted-delete]");
- if(!button||button.disabled||!currentUser)return;
+ if(!button||!currentUser||button.disabled)return;
  const owner=currentUser.id,postId=button.dataset.ownWantedDelete;
- if(!postId||!confirm("Delete this wanted post?"))return;
- button.disabled=true;
- try{
-  const {error}=await supabaseClient.from("wanted_posts").delete().eq("id",postId).eq("user_id",owner);
-  if(currentUser?.id!==owner)return;
-  if(error)throw error;
-  await showCollectorPage("wanted");
-  toast("Wanted post deleted.");
- }catch(error){
-  if(currentUser?.id!==owner)return;
-  button.disabled=false;
-  toast(error?.message||"Couldn't delete wanted post. Please retry.");
- }
+ if(!button.closest(".profile-item")||!document.getElementById("profilePageContent").contains(button))return;
+ await deleteOwnedWantedPost(postId,owner,button);
 });
 document.getElementById("profilePageContent").addEventListener("click",e=>{
  if(e.target.closest("[data-inventory-clear]")){const root=document.getElementById("profilePageContent");root.querySelector("#inventorySearch").value="";root.querySelector("#inventoryStatus").value="all";root.querySelector("#inventoryCategory").value="all";filterProfileInventory();root.querySelector("#inventorySearch").focus();return}
