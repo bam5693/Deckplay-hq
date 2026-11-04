@@ -1,1 +1,3 @@
 2026-11-04 manual G after PR #83 merged as 0f9e730bab8c5a63987abba6a551a69348ecb135. Execute one protected t1-ui-publish-edit-buyer-live: UI creation/photo, editor exact set restoration, separate mobile buyer, denied cross-account modification and exact staging fixture cleanup. Already verified deployed asset parity after isolated staging deploy. No production or new credentials.
+
+2026-11-04 rerun after Playwright staging testMatch allowlist fixed at c8028456b4096dd797e81debfde6daabc5beb955. Earlier protected run 41776623927 failed before launching browser with No tests found, not a customer-flow failure. Rerun one focused signed UI publish/edit/buyer test with exact marker cleanup.
