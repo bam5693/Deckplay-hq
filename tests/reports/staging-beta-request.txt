@@ -210,3 +210,6 @@ First run 41902372644 failed before synthetic listing creation because the test 
 
 
 [price-live] Verify the modal handoff and exact-offer acceptance readback against deployed application SHA 0790aac7e989394fedab88c4d25feab5a585381c. Signed UI test now waits on the fixture's own accepted offer card and polls the exact listing/offer state; run only price-lifecycle-live.spec.js and cleanup. No application deployment, broad suite, production access, or unrelated fixtures.
+
+
+[price-live] Diagnostic rerun distinguishes signed backend commit/readback from buyer UI refresh. Run only price-lifecycle-live.spec.js. First poll the exact accepted offer and reserved listing state, then assert that exact buyer offer card shows accepted; this isolates either backend or UI staleness. Deployed app source unchanged at 0790aac7e989394fedab88c4d25feab5a585381c. Clean up disposable synthetic fixture; no production or unrelated writes.
