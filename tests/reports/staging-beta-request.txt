@@ -213,3 +213,6 @@ First run 41902372644 failed before synthetic listing creation because the test 
 
 
 [price-live] Diagnostic rerun distinguishes signed backend commit/readback from buyer UI refresh. Run only price-lifecycle-live.spec.js. First poll the exact accepted offer and reserved listing state, then assert that exact buyer offer card shows accepted; this isolates either backend or UI staleness. Deployed app source unchanged at 0790aac7e989394fedab88c4d25feab5a585381c. Clean up disposable synthetic fixture; no production or unrelated writes.
+
+
+[price-live] Verify committed accepted-offer UI refresh fix against deployed staging app SHA 3385fab5990b241379d2443b717cff31a64446ee. Run only price-lifecycle-live.spec.js and required fixture cleanup. Check exact offer card shows accepted, and exact database readback shows offer accepted plus listing reserved. No deployment, broad suite, production, or unrelated data.
