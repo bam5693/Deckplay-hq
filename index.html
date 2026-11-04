@@ -2728,8 +2728,9 @@ async function showPublicProfile(id){
  content.textContent="Loading collector…";openModal("publicProfileModal");
  const [pResult,lResult,wResult,blockResult]=await Promise.all([supabaseClient.from("profiles").select("username,bio,favorite_tcg,location_label,avatar_url,collection_links,collection_inquiry_mode").eq("id",id).maybeSingle(),supabaseClient.from("listings").select("id,title,description,price,image_urls,condition,category,tcg_game,collectible_subcategory,accepts_trades,accepts_price_offers,created_at,seller_id").eq("seller_id",id).eq("status","active").order("created_at",{ascending:false}).order("id",{ascending:false}).limit(61),supabaseClient.from("wanted_posts").select("id,title,details,game").eq("user_id",id).order("created_at",{ascending:false}).limit(30),currentUser?supabaseClient.from("user_blocks").select("blocked_id").eq("blocker_id",currentUser.id).eq("blocked_id",id).maybeSingle():Promise.resolve({data:null})]);
  if(!current())return;
- if(viewer&&(blockResult.error||blockResult.data)){
-  content.textContent=blockResult.error?"Could not verify collector privacy. Please retry.":"This collector is blocked. Unblock them in Settings to view their profile.";
+ const blockRow=blockResult?.data,confirmedBlocked=blockRow?.blocked_id===id;
+ if(viewer&&(blockResult.error||blockRow===undefined||(blockRow!==null&&!confirmedBlocked)||confirmedBlocked)){
+  content.textContent=confirmedBlocked?"This collector is blocked. Unblock them in Settings to view their profile.":"Could not verify collector privacy. Please retry.";
   return "blocked";
  }
  if(pResult.error){content.textContent="Could not load collector profile. Please retry.";return "retry"}
