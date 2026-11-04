@@ -1,0 +1,62 @@
+name: Seller category contract focused verification
+# One bounded browser job for changed seller-category fixtures; do not fan out
+# the entire V1 browser suite on every draft PR.
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/seller-category-contract-focused.yml'
+      - 'tests/fixtures/category-catalog.json'
+      - 'tests/e2e/category-coverage.spec.js'
+      - 'tests/e2e/selling-category-matrix.spec.js'
+      - 'tests/e2e/every-option.spec.js'
+      - 'tests/e2e/listing-contents-preview.spec.js'
+      - 'tests/e2e/smoke.spec.js'
+      - 'tests/e2e/inbox-recovery.spec.js'
+permissions:
+  contents: read
+concurrency:
+  group: seller-category-contract-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  focused-seller-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install pinned dependencies
+        run: npm ci
+      - name: Check syntax of changed browser cases
+        run: |
+          node --check tests/e2e/every-option.spec.js
+          node --check tests/e2e/listing-contents-preview.spec.js
+          node --check tests/e2e/smoke.spec.js
+          node --check tests/e2e/inbox-recovery.spec.js
+          node --check tests/e2e/selling-category-matrix.spec.js
+          node --check tests/e2e/category-coverage.spec.js
+          node scripts/check-inline-js.cjs
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: seller-category-chromium-${{ hashFiles('package-lock.json') }}
+      - name: Install headless browser only
+        run: npx playwright install chromium --only-shell
+      - name: Check seller type and catalog journeys on desktop and mobile
+        run: |
+          npx playwright test --config=playwright.local.config.js             tests/e2e/category-coverage.spec.js             tests/e2e/selling-category-matrix.spec.js             tests/e2e/every-option.spec.js             tests/e2e/listing-contents-preview.spec.js             tests/e2e/smoke.spec.js             --retries=0 --max-failures=1
+      - name: Check listing response ordering with valid seller identifiers
+        run: |
+          npx playwright test --config=playwright.local.config.js             tests/e2e/inbox-recovery.spec.js             --grep 'loaded listing timestamps|an older listing response'             --retries=0 --max-failures=1
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: seller-category-contract-failures
+          path: |
+            test-results/local/
+            test-results/local-junit.xml
+            playwright-report/local/
+          if-no-files-found: ignore
+          retention-days: 3
