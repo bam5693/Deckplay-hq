@@ -50,3 +50,53 @@ test('Tanner and Jayden rotate hands-on sports/TCG trading and cash counteroffer
  }
 
 });
+
+
+test('buyer and seller can decline a pending trade without locking either listing',async({page,browser})=>{
+ const title=marker();page.setDefaultTimeout(12000);await signIn(page,'SELLER');
+ const context=await browser.newContext({baseURL:process.env.DECKPLAY_STAGING_URL,viewport:page.viewportSize(),httpCredentials:{username:'deckplay',password:process.env.DECKPLAY_STAGING_ACCESS_PASSWORD},ignoreHTTPSErrors:!!process.env.CODEX_NETWORK_PROXY_ACTIVE});
+ const buyer=await context.newPage();buyer.setDefaultTimeout(12000);let buyerSignedIn=false,originalFailure=null;
+ try{
+  const sellerListing=await seedListing(page,title,{description:'TEST ONLY seller collectible for decline-path verification',tcg_game:'one_piece'});
+  await signIn(buyer,'BUYER');buyerSignedIn=true;
+  const buyerListing=await seedListing(buyer,title,{description:'TEST ONLY buyer card offered for decline-path verification',tcg_game:'sports_cards'});
+  await buyer.reload({waitUntil:'domcontentloaded'});
+  await buyer.locator('[data-cat="Trading Cards"]').first().click();
+  await buyer.locator('#search').fill(title);
+  await expect.poll(()=>buyer.evaluate(()=>listingSource),{timeout:17000,intervals:[100,300,500,1000]}).toBe('live');
+  await expect(buyer.locator('[data-view="'+sellerListing+'"]')).toBeVisible({timeout:12000});
+  await buyer.locator('[data-view="'+sellerListing+'"]').click();
+  await buyer.locator('[data-trade-id]').click();
+  await expect(buyer.locator('#tradeOfferedListing option[value="'+buyerListing+'"]')).toBeAttached({timeout:15000});
+  await buyer.locator('#tradeOfferedListing').selectOption(buyerListing);
+  await buyer.locator('#tradeOfferNote').fill(title+' decline path');
+  const created=buyer.waitForResponse(r=>r.url().includes('/rest/v1/trade_offers')&&r.request().method()==='POST');
+  await buyer.locator('#tradeComposeForm button[type="submit"]').click();
+  expect((await created).ok()).toBe(true);
+  await menu(page,'myTrades');
+  const card=page.locator('.trade-offer-card').filter({hasText:title});
+  await expect(card).toHaveCount(1,{timeout:15000});
+  const offerId=await card.getAttribute('data-trade-offer-id');
+  expect(offerId).toBeTruthy();
+  page.once('dialog',dialog=>dialog.accept());
+  await card.locator('[data-trade-action="declined"]').click();
+  await expect(card.locator('[data-trade-action="declined"]')).toHaveCount(0,{timeout:15000});
+  const state=await page.evaluate(async({offerId,sellerListing,buyerListing})=>{
+   const offer=await supabaseClient.from('trade_offers').select('status').eq('id',offerId).single();
+   const seller=await supabaseClient.from('listings').select('status').eq('id',sellerListing).single();
+   const buyer=await supabaseClient.from('listings').select('status').eq('id',buyerListing).single();
+   return {offer:offer.data?.status,seller:seller.data?.status,buyer:buyer.data?.status,error:offer.error?.message||null};
+  },{offerId,sellerListing,buyerListing});
+  expect(state).toEqual({offer:'declined',seller:'active',buyer:'active',error:null});
+ }catch(error){originalFailure=error;throw error}
+ finally{
+  const cleanupFailures=[];
+  async function finish(tab){
+   if(tab.isClosed())return;
+   try{await cleanup(tab,title)}catch(error){cleanupFailures.push(error)}
+  }
+  try{if(buyerSignedIn)await finish(buyer);await finish(page)}
+  finally{await context.close().catch(error=>{if(!originalFailure)throw error})}
+  if(!originalFailure&&cleanupFailures.length)throw cleanupFailures[0];
+ }
+});
