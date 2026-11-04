@@ -28,7 +28,7 @@ window.privateMessagePhotos=(()=>{
  }
  function mount(form){
   if(!enabled())return;
-  const toolbar=document.createElement('div');toolbar.className='chat-photo-tools';toolbar.innerHTML='<button type="button" class="ghost" data-photo-picker="library">Add photos</button><button type="button" class="ghost" data-photo-picker="camera">Camera</button><small>Up to 3 · shared with this collector only</small><input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden data-photo-input="library"><input type="file" accept="image/jpeg" capture="environment" hidden data-photo-input="camera"><button type="button" class="ghost" data-photo-discard hidden>Discard photo draft</button><div class="chat-photo-drafts"></div>';
+  const toolbar=document.createElement('div');toolbar.className='chat-photo-tools';toolbar.innerHTML='<button type="button" class="ghost" data-photo-picker="library">Add photos</button><button type="button" class="ghost" data-photo-picker="camera">Camera</button><small>Up to 3 photos · JPEG, PNG or WebP · 15 MB max each · shared only with this collector</small><input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden data-photo-input="library"><input type="file" accept="image/jpeg" capture="environment" hidden data-photo-input="camera"><button type="button" class="ghost" data-photo-discard hidden>Discard photo draft</button><div class="chat-photo-drafts"></div>';
   form.append(toolbar);update(form);
   const d=get(form.dataset.chatRecipient);if(d?.payload){form.querySelector('textarea').value=d.caption;form.querySelector('.chat-send-status').textContent='Delivery not confirmed. Retry the same message or discard the photo draft.'}
  }
