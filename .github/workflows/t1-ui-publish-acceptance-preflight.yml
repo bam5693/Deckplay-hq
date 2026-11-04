@@ -1,0 +1,24 @@
+name: T1 signed UI publish acceptance preflight
+on:
+  pull_request:
+    paths:
+      - 'tests/e2e/t1-ui-publish-edit-buyer-live.spec.js'
+      - '.github/workflows/private-staging.yml'
+      - '.github/workflows/t1-ui-publish-acceptance-launch.yml'
+      - '.github/workflows/t1-ui-publish-acceptance-preflight.yml'
+permissions:
+  contents: read
+jobs:
+  safe-focus:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - name: Syntax, fixed project origin, cleanup contract and guarded test identities
+        run: |
+          node --check tests/e2e/t1-ui-publish-edit-buyer-live.spec.js
+          node --test tests/security/staging-browser-config.test.cjs tests/security/fixture-cleanup.test.cjs
