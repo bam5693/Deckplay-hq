@@ -27,11 +27,11 @@ test('new seller notes persist without obsolete generated block',()=>{const save
 test('seller custom bracketed notes remain',()=>{const text='[Hardware: Fantasy]\nCustom item.\n\n[Listing classification]\nCategory: Other\n[End classification]';assert.ok(buyer(text).includes('[Hardware: Fantasy]'))});
 
 test('seller-authored matching hardware and lot paragraphs survive edit',()=>{
- const note='[Hardware: Console]\\nBrand: Nintendo\\nModel: Switch OLED\\nStorage/version: 64 GB\\n\\n[Card Lot / Collection]\\nMy own comparison.';
- const raw=note+'\\n\\n[Listing classification]\\nCategory: Consoles\\nListing type: Console\\nHardware type: Controller\\nModel: Pro Controller\\n[End classification]';
+ const note='[Hardware: Console]\nBrand: Nintendo\nModel: Switch OLED\nStorage/version: 64 GB\n\n[Card Lot / Collection]\nMy own comparison.';
+ const raw=note+'\n\n[Listing classification]\nCategory: Consoles\nListing type: Console\nHardware type: Controller\nModel: Pro Controller\n[End classification]';
  assert.ok(seller(raw).includes('[Hardware: Console]'));
  assert.ok(seller(raw).includes('[Card Lot / Collection]'));
- const saved=f.listingEditorPreserveDescription(raw,seller(raw)+'\\nAdded seller note.');
+ const saved=f.listingEditorPreserveDescription(raw,seller(raw)+'\nAdded seller note.');
  assert.ok(saved.includes(note));
  assert.ok(saved.includes('Added seller note.'));
  assert.ok(buyer(saved).includes('Pro Controller'));
