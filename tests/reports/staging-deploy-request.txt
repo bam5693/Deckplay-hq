@@ -5,3 +5,8 @@ Deploy ONLY Worker deckplay-hq-staging using isolated Supabase prrrzeelltmyugssq
 Do not deploy to deckplayhq.com, alter production data/auth/storage, send invitations, enable payments, or certify signed acceptance without real tests.
 
 2026-11-04 Manual G staging-only deploy after PR #82 merge 456346a0a2e59f2d13a205e3c6d9b315d9932413; parity check run 41775981907 confirmed deployed staging assets stale. Use existing protected deckplay-staging environment and wrangler.staging.jsonc; verify private auth gate. NEVER deploy production, never mutate main/production Supabase.
+
+2026-11-04 Manual G staging-only deploy after T5.1 PR #88 merge.
+Exact application source: 0db9229ffa4eef8930e7d15dc9a9eca463c311d3 (current staging).
+Focused regression on current staging navigation code: 5/5 pass; baseline reproduced 4/5 failures.
+Deploy ONLY Worker deckplay-hq-staging with isolated Supabase prrrzeelltmyugssqnzk; retain Basic Auth, anonymous denial and noindex. Do not deploy production or certify physical Android/independent UX acceptance.
