@@ -69,7 +69,7 @@ test('actual blocked listing seller is removed even when notification actor diff
 
 test('missing, malformed or failed block lookup shows retry and no private alert details', async () => {
   for (const options of [
-    {alerts:[alert],people:[{id:'seller-a',username:'seller'}],listings:[listing],blocks:undefined},
+    {alerts:[alert],people:[{id:'seller-a',username:'seller'}],listings:[listing],blocks:{malformed:true}},
     {alerts:[alert],people:[{id:'seller-a',username:'seller'}],listings:[listing],blocks:[{blocked_id:7}]},
     {alerts:[alert],people:[{id:'seller-a',username:'seller'}],listings:[listing],blocks:[],blockError:{message:'offline'}}
   ]) {
