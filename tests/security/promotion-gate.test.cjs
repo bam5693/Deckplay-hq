@@ -23,3 +23,17 @@ test('blocks missing Favorites evidence on homepage',()=>{const x=fixture();x.ch
 test('blocks skipped CI checks',()=>{const x=fixture();x.checks[0].conclusion='skipped';assert.throws(()=>validate(x),/failed, pending/);});
 test('blocks database migrations in live hotfix',()=>{const x=fixture();x.files[1].filename='supabase/migrations/001.sql';assert.throws(()=>validate(x),/disallowed/);});
 test('blocks stale base and cross-repository PR',()=>{const x=fixture();x.pr.base.ref='test/staging-reporting';assert.throws(()=>validate(x),/target/);const y=fixture();y.pr.head.repo.full_name='someone/else';assert.throws(()=>validate(y),/Cross/);});
+
+test('staging lane accepts ordinary reviewed changes but blocks workflow edits',()=>{
+ const old=process.env.PROMOTION_LANE;
+ process.env.PROMOTION_LANE='staging';
+ delete require.cache[require.resolve('../../scripts/verify-promotion.cjs')];
+ const {validate:stagingValidate}=require('../../scripts/verify-promotion.cjs');
+ const x=fixture();
+ x.pr.base.ref='test/staging-reporting';
+ x.files=[{filename:'listing-editor.js'}];x.pr.changed_files=1;
+ assert.doesNotThrow(()=>stagingValidate(x));
+ x.files=[{filename:'.github/workflows/deploy.yml'}];
+ assert.throws(()=>stagingValidate(x),/Sensitive/);
+ process.env.PROMOTION_LANE=old;
+});
