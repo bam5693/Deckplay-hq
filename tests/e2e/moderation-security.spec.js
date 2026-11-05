@@ -58,3 +58,41 @@ test('report review requires a reason and sends the displayed status for concurr
  page.once('dialog',dialog=>dialog.accept());await page.getByRole('button',{name:'Resolve report',exact:true}).click();
  await expect.poll(()=>page.evaluate(()=>lastModerationPayload)).toEqual({p_report_id:'synthetic-report',p_status:'resolved',p_reason:'Reviewed synthetic counterfeit evidence.',p_expected_status:'open'});
 });
+
+test('private moderation queue times out without leaving stale report evidence or replaying a late response',async({page})=>{
+ await moderator(page);
+ await expect(page.locator('#reports')).toContainText('Private synthetic evidence');
+ await page.clock.install();
+ await page.evaluate(()=>{
+  moderationFixture.rpc=async name=>name==='moderation_report_queue'
+   ?new Promise(resolve=>{window.finishLateModerationQueue=resolve})
+   :{data:true,error:null};
+ });
+ await page.getByRole('button',{name:'Refresh private queue and verify access'}).click();
+ await expect.poll(()=>page.evaluate(()=>typeof finishLateModerationQueue)).toBe('function');
+ await expect(page.locator('#state')).toContainText('Loading private report queue');
+ await page.clock.fastForward(12001);
+ await expect(page.locator('#state')).toContainText('Private report queue took too long. Refresh to retry.');
+ await expect(page.locator('#reports')).toBeEmpty();
+ await page.evaluate(()=>finishLateModerationQueue({data:[{id:'late-report',details:'Unsafe late private evidence',status:'open'}],error:null}));
+ await expect(page.locator('#reports')).toBeEmpty();
+ expect(await page.evaluate(()=>moderationCalls)).not.toContain('review_deckplay_report');
+});
+
+test('timed-out MFA access cannot start a private queue read after a late response',async({page})=>{
+ await moderator(page);
+ await expect(page.locator('#reports')).toContainText('Private synthetic evidence');
+ await page.clock.install();
+ const before=await page.evaluate(()=>moderationCalls.filter(name=>name==='moderation_report_queue').length);
+ await page.evaluate(()=>{
+  moderationFixture.auth.getUser=async()=>new Promise(resolve=>{window.finishLateModeratorAuth=resolve});
+ });
+ await page.getByRole('button',{name:'Refresh private queue and verify access'}).click();
+ await expect.poll(()=>page.evaluate(()=>typeof finishLateModeratorAuth)).toBe('function');
+ await page.clock.fastForward(12001);
+ await expect(page.locator('#state')).toContainText('Private report queue took too long. Refresh to retry.');
+ await expect(page.locator('#reports')).toBeEmpty();
+ await page.evaluate(()=>finishLateModeratorAuth({data:{user:{id:'fixture-moderator'}},error:null}));
+ await expect.poll(()=>page.evaluate(()=>moderationCalls.filter(name=>name==='moderation_report_queue').length)).toBe(before);
+ await expect(page.locator('#reports')).toBeEmpty();
+});
