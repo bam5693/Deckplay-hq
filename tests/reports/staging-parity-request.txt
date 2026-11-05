@@ -80,3 +80,7 @@ Read-only exact served asset comparison and anonymous Basic Auth 401 only.
 2026-11-04 SERIAL-18 PR #10 final Wanted metadata/profile/inquiry recovery parity.
 Deployment succeeded at run 41924913740 using request SHA b8c36343f6a562cd568b4a04f4525231e30b68ca. Exact app SHA 143859e8a20800d1f0286d29e4b0dadf37881b0e; Wanted metadata regression 7/7, public-profile timeout/malformed-data 4/4, collection-inquiry actual-handler recovery 4/4, Wanted account-switch isolation 3/3, collection links 8/8; all five inline scripts and all five focused tests syntax-check clean.
 Read-only exact served-asset parity and anonymous HTTP Basic Auth 401 only. No production/main/DB/customer-data changes.
+
+
+2026-11-05 SERIAL-18 PR #119 T8 timeout recovery parity request.
+Staging code commit: 2de8fba7c32a832690fe718cc389d18f30b030fc. Isolated staging deploy workflow 41939535596 passed at branch head 072b49cdc29750b4b602abda292741c6954de8c6, including Basic Auth anonymous denial. Compare the served assets, private gate and staging branch bundle exactly. No production changes.
