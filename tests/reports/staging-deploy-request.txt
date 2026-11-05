@@ -102,3 +102,23 @@ Deploy ONLY the latest test/staging-reporting build to isolated Worker deckplay-
 2026-11-04 SERIAL-18 PR #10 T4.4 malformed public collection links.
 Exact app source: fa50c043211aa0db290396fc0aa6574bdc47fa73. Malformed legacy entries are skipped before the three-link cap, so null/invalid values no longer crash profile rendering or hide later valid links; ordinary contact visibility uses the valid-link count and inquiry consent/block restrictions remain enforced. Eight actual-helper assertions pass; public-profile timeout checks 3/3, all five inline scripts and the new collection regression spec syntax-check clean; staging browser workflow passed at 41921547134.
 Deploy ONLY isolated Worker deckplay-hq-staging with Supabase prrrzeelltmyugssqnzk; retain Basic Auth, noindex and anonymous denial. Afterward verify exact served asset parity. No production/main/DB/credentials/payments/customer-data changes.
+
+
+2026-11-04 SERIAL-18 PR #10 T4.6 ambiguous collection-inquiry recovery.
+Exact app source: 50f2f1e1b66fe0bf0cb7b60a3a50020b38884f06. A timed-out or lost network/5xx response preserves the draft and blocks another send until the user opens Inbox and separately confirms the earlier inquiry is absent; failed Inbox navigation keeps the lock. Definite permission rejection remains retryable. Exact-source mocked actual-handler suite passes 4/4; collection helper suite passed 8/8; five inline scripts and both focused regression files syntax-check clean.
+Deploy ONLY private Worker deckplay-hq-staging with isolated Supabase prrrzeelltmyugssqnzk; preserve Basic Auth, noindex and anonymous denial. Verify exact served asset parity after deploy. No production/main/DB/credentials/payments/customer-data changes.
+
+
+2026-11-04 SERIAL-18 PR #10 collection inquiry duplicate-send and profile responsiveness fixes.
+Exact app source: 768ee409854b68156941144c916581674054908f. Inquiry retries preserve an owner/recipient-scoped draft and lock after timeout/network loss/5xx until successful Inbox visit plus separate user confirmation; a confirmed rejection stays retryable. Actual-handler mocked recovery suite passes 4/4. Public profile block checks remain bounded; optional listing/Wanted reads now time out at 2s and show unavailable states, allowing the collection inquiry controls to become available despite stalled counts; public-profile focused suite passes 4/4. All five inline scripts parse; collection link actual-helper suite 8/8.
+Deploy ONLY private Worker deckplay-hq-staging with isolated Supabase prrrzeelltmyugssqnzk; preserve Basic Auth, noindex and anonymous denial. Run exact served-asset parity after deploy. No production/main/DB/credentials/payments/customer-data changes.
+
+
+2026-11-04 SERIAL-18 PR #10 combined profile/inquiry/Wanted recovery refresh.
+Latest exact app source: af93bc8fdba1b8499e9face07054ccbba7351d0e. Includes the verified public-profile read deadlines and malformed-data handling, collection-link validation, owner-scoped collection inquiry timeout/network recovery, and immediate Wanted-feed clearing on account switch/sign-out. Tests on exact source: collection-inquiry handler 4/4, public-profile 4/4, Wanted account isolation 3/3; collection-link helper 8/8; five inline scripts parse. Earlier staging-only deploy 41923962853 successfully deployed the immediately prior profile/inquiry source (768ee409854b68156941144c916581674054908f).
+Deploy ONLY the latest test/staging-reporting HEAD to Worker deckplay-hq-staging and isolated Supabase prrrzeelltmyugssqnzk. Preserve Basic Auth, noindex and anonymous denial. Then run exact asset parity. No production/main/DB/credential/payment/customer-data changes.
+
+
+2026-11-04 SERIAL-18 PR #10 T4.2 Wanted metadata correctness and account isolation.
+Exact staging source SHA: 143859e8a20800d1f0286d29e4b0dadf37881b0e. Wanted metadata now parses closing brackets inside JSON string values, selects only a valid final generated metadata block, preserves buyer notes that quote marker examples, strips legacy escaped newline separators, and matches the seller's latest complete classification. Focused security regression passes 7/7. Account switching/sign-out clears prior Wanted content and invalidates stale reads (3/3). Combined public profile/inquiry suite previously passed (profile 4/4; inquiry 4/4), collection links 8/8, and all five inline scripts plus all five focused test files syntax-check clean.
+Deploy ONLY current test/staging-reporting to isolated Worker deckplay-hq-staging and Supabase prrrzeelltmyugssqnzk; retain Basic Auth, noindex and anonymous denial. Follow with exact served-asset parity. No production/main/DB/credential/payment/customer-data changes.

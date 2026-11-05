@@ -2257,7 +2257,12 @@ void supabaseClient.auth.getSession().then(({data,error})=>{
  applyDeckplayAuthSession("INITIAL_SESSION_RECOVERY",data.session);
 }).catch(error=>console.warn("Could not restore this browser session",error));
 
-let wantedView="community",wantedLoadVersion=0;
+let wantedView="community",wantedLoadVersion=0,wantedVisiblePosts=new Map(),wantedVisibleOwner=null,wantedVisibleEpoch=0,wantedVisibleBlockedIds=new Set();
+function resetWantedForAccount(owner,epoch){
+ ++wantedLoadVersion;wantedVisiblePosts.clear();wantedVisibleOwner=owner||null;wantedVisibleEpoch=epoch;wantedVisibleBlockedIds=new Set();
+ const grid=document.getElementById("wantedGrid");if(!grid)return;
+ grid.innerHTML=owner?'<p class="muted" role="status">Checking Wanted privacy for this account…</p>':'<p class="muted">Sign in to view community Wanted posts.</p>';
+}
 function setWantedView(view){
  if(view!=="community"&&view!=="mine")return;
  wantedView=view;
@@ -2290,7 +2295,7 @@ async function loadWanted(){
    grid.innerHTML=view==="mine"?'<p class="muted">You have no wanted posts yet. Use Post a wanted item to start one.</p>':'<p class="muted">No community wanted posts yet. Be the first to post what you are looking for!</p>';
    return;
   }
-const ids=[...new Set(visiblePosts.map(p=>p.user_id))];const {data:people}=await supabaseClient.from("profiles").select("id,username,display_name").in("id",ids);if(!active())return;const names=new Map((people||[]).map(p=>[p.id,p.username?"@"+p.username:p.display_name]));grid.innerHTML=visiblePosts.map(p=>`<article class="wanted-card"><div class="kind">${escapeHtml(tcgNames[p.game]||[...document.getElementById("wantedGame").options].find(o=>o.value===p.game)?.textContent||p.game||"Collectibles")} · ${escapeHtml(p.offer_type==="either"?"Buy or trade":p.offer_type==="buy"?"Looking to buy":"Looking to trade")}</div><h3>${escapeHtml(p.title)}</h3><p>${escapeHtml((p.details||"").split("[DeckPlay match: ")[0].trim()||"No additional details")}</p>${(()=>{const matches=exactWantedMatches(p);return matches.length?`<div class="wanted-matches"><strong>${matches.length} matching listing${matches.length===1?"":"s"}</strong>${matches.map(m=>`<p><button type="button" class="ghost" data-wanted-match="${escapeHtml(m.id)}">View ${escapeHtml(m.n)} · $${Number(m.p).toFixed(2)}</button></p>`).join("")}<small>Exact card-number matches; verify condition and photos before buying.</small></div>`:""})()}<div class="wanted-bottom"><span>${escapeHtml(names.get(p.user_id)||"DeckPlay member")}${p.budget!=null?" · Budget $"+Number(p.budget).toFixed(2):""}</span>${view==="mine"&&p.user_id===owner?`<button type="button" class="ghost" data-delete-wanted="${escapeHtml(p.id)}">Delete</button>`:""}</div></article>`).join("")
+const ids=[...new Set(visiblePosts.map(p=>p.user_id))];const {data:people}=await supabaseClient.from("profiles").select("id,username,display_name").in("id",ids);if(!active())return;const names=new Map((people||[]).map(p=>[p.id,p.username?"@"+p.username:p.display_name]));grid.innerHTML=visiblePosts.map(p=>`<article class="wanted-card"><div class="kind">${escapeHtml(tcgNames[p.game]||[...document.getElementById("wantedGame").options].find(o=>o.value===p.game)?.textContent||p.game||"Collectibles")} · ${escapeHtml(p.offer_type==="either"?"Buy or trade":p.offer_type==="buy"?"Looking to buy":"Looking to trade")}</div><h3>${escapeHtml(p.title)}</h3><p>${escapeHtml(wantedPublicNotes(p)||"No additional details")}</p>${(()=>{const matches=exactWantedMatches(p);return matches.length?`<div class="wanted-matches"><strong>${matches.length} matching listing${matches.length===1?"":"s"}</strong>${matches.map(m=>`<p><button type="button" class="ghost" data-wanted-match="${escapeHtml(m.id)}">View ${escapeHtml(m.n)} · $${Number(m.p).toFixed(2)}</button></p>`).join("")}<small>Exact card-number matches; verify condition and photos before buying.</small></div>`:""})()}<div class="wanted-bottom"><span>${escapeHtml(names.get(p.user_id)||"DeckPlay member")}${p.budget!=null?" · Budget $"+Number(p.budget).toFixed(2):""}</span>${view==="mine"&&p.user_id===owner?`<button type="button" class="ghost" data-delete-wanted="${escapeHtml(p.id)}">Delete</button>`:""}</div></article>`).join("")
  }catch(error){if(active())grid.textContent="Wanted posts couldn't load. Please try again later."}
 }
 function toggleWanted(open){const panel=document.getElementById("wantedSection"),tab=document.getElementById("wantedNav"),backdrop=document.getElementById("wantedBackdrop");panel.classList.toggle("is-open",open);panel.setAttribute("aria-hidden",String(!open));tab.setAttribute("aria-expanded",String(open));document.getElementById("homeWantedBoard").setAttribute("aria-expanded",String(open));backdrop.hidden=!open;document.body.classList.toggle("wanted-open",open);if(open){wantedView="community";loadWanted()}}
@@ -2307,11 +2312,53 @@ function syncWantedCardFields(){syncWantedGameOptions();const game=document.getE
 document.getElementById("wantedGame").addEventListener("change",syncWantedCardFields);
 syncWantedCardFields();
 document.addEventListener("DOMContentLoaded",syncWantedGameOptions);
-function wantedMetadata(post){const details=post.details||"";const start=details.indexOf("[DeckPlay match: ");if(start<0)return null;const end=details.indexOf("]",start);if(end<0)return null;try{return JSON.parse(details.slice(start+17,end))}catch{return null}}
+function wantedMetadata(post){
+ const details=String(post.details||""),marker="[DeckPlay match: ";
+ // Match the generated final metadata block, not an example in the buyer's notes.
+ const start=details.lastIndexOf(marker);if(start<0)return null;
+ // Generated metadata is a final standalone block (or the only content).
+ // A buyer quoting a JSON example inside ordinary notes must not create
+ // an invented exact match or cause their remaining notes to disappear.
+ if(start>0&&details[start-1]!=="\n"&&details.slice(start-2,start)!=="\\n")return null;
+ const begin=start+marker.length;
+ let quoted=false,escaped=false;
+ for(let i=begin;i<details.length;i++){
+  const ch=details[i];
+  if(escaped){escaped=false;continue}
+  if(quoted&&ch==="\\"){escaped=true;continue}
+  if(ch==='"'){quoted=!quoted;continue}
+  // Set names and variants may contain ']' inside JSON strings.
+  if(ch==="]"&&!quoted){
+   // Reject a quoted example followed by more buyer prose.
+   if(details.slice(i+1).trim())return null;
+   try{
+    const metadata=JSON.parse(details.slice(begin,i));
+    return metadata&&typeof metadata==="object"&&!Array.isArray(metadata)?metadata:null;
+   }catch{return null}
+  }
+ }
+ return null;
+}
+function wantedPublicNotes(post){
+ const details=String(post.details||""),marker="[DeckPlay match: ";
+ const last=details.lastIndexOf(marker);
+ // Strip only the final generated metadata, never an example in buyer notes.
+ const notes=last>=0&&wantedMetadata(post)?details.slice(0,last):details;
+ // Existing posts may use a literal escaped newline separator; don't show it.
+ if(notes.endsWith("\\r\\n"))return notes.slice(0,-4).trim();
+ if(notes.endsWith("\\\\n"))return notes.slice(0,-3).trim();
+ if(notes.endsWith("\\n"))return notes.slice(0,-2).trim();
+ return notes.trim();
+}
 function wantedListingField(description,field){
  const prefix=field.toLowerCase()+":";
- const lines=String(description||"").replace(/\\r\\n|\\n|\r\n?/g,"\n").split("\n");
- const row=lines.find(line=>line.trimStart().toLowerCase().startsWith(prefix));
+ const normalized=String(description||"").replace(/\\r\\n|\\n|\r\n?/g,"\n");
+ // The latest seller-edited classification supersedes stale creation notes.
+ // Edits can leave earlier classification blocks in historical descriptions.
+ // Use the latest complete block so Wanted never matches a superseded variant.
+ const blocks=[...normalized.matchAll(/(?:^|\n)\[Listing classification\]\n([\s\S]*?)\n\[End classification\]/g)];
+ const source=blocks.length?blocks[blocks.length-1][1]:normalized;
+ const row=source.split("\n").find(line=>line.trimStart().toLowerCase().startsWith(prefix));
  return row?row.trimStart().slice(prefix.length).trim():"";
 }
 function exactWantedMatches(post){
@@ -2824,7 +2871,7 @@ document.getElementById("collectionInquiryForm").addEventListener("submit",async
  try{const {error}=await readMarketplaceRequest(supabaseClient.rpc("send_collection_inquiry",{p_recipient:recipient,p_item:item,p_intent:intent,p_body:body}),10000);if(!current())return;if(error)throw error;collectionInquiryDraft=null;form.reset();closeModal("collectionInquiryModal");await showInboxPage(recipient);toast("Inquiry sent. Continue in your inbox.")}
  catch(error){if(current()){
   const message=String(error?.message||"");
-  if(/timed out/i.test(message)){
+  if(/timed out|failed to fetch|networkerror|load failed|connection reset|econnreset|etimedout/i.test(message)||[502,503,504].includes(Number(error?.status))){
    form.dataset.deliveryUncertain="true";rememberCollectionInquiryDraft();
    status.textContent="We could not confirm whether your inquiry was sent. Check your Inbox before trying again. Your draft is preserved.";
    continueButton.textContent="Check inbox";continueButton.dataset.existingConversation="false";continueButton.hidden=false;continueButton.style.display="inline-flex";
@@ -2920,8 +2967,8 @@ async function showPublicProfile(id){
  try{
   [pResult,lResult,wResult,blockResult]=await Promise.all([
    readMarketplaceRequest(supabaseClient.from("profiles").select("username,bio,favorite_tcg,location_label,avatar_url,collection_links,collection_inquiry_mode").eq("id",id).maybeSingle(),10000),
-   readMarketplaceRequest(supabaseClient.from("listings").select("id,title,description,price,image_urls,condition,category,tcg_game,collectible_subcategory,accepts_trades,accepts_price_offers,created_at,seller_id").eq("seller_id",id).eq("status","active").order("created_at",{ascending:false}).order("id",{ascending:false}).limit(61),10000),
-   readMarketplaceRequest(supabaseClient.from("wanted_posts").select("id,title,details,game,user_id").eq("user_id",id).order("created_at",{ascending:false}).limit(30),10000),
+   readMarketplaceRequest(supabaseClient.from("listings").select("id,title,description,price,image_urls,condition,category,tcg_game,collectible_subcategory,accepts_trades,accepts_price_offers,created_at,seller_id").eq("seller_id",id).eq("status","active").order("created_at",{ascending:false}).order("id",{ascending:false}).limit(61),2000).catch(error=>({data:undefined,error})),
+   readMarketplaceRequest(supabaseClient.from("wanted_posts").select("id,title,details,game,user_id").eq("user_id",id).order("created_at",{ascending:false}).limit(30),2000).catch(error=>({data:undefined,error})),
    currentUser?readMarketplaceRequest(supabaseClient.from("user_blocks").select("blocked_id").eq("blocker_id",currentUser.id).eq("blocked_id",id).maybeSingle(),8000):Promise.resolve({data:null,error:null})
   ]);
  }catch(error){
@@ -3247,6 +3294,7 @@ function syncInboxDraftUser(){
  if(inboxDraftUser!==id){
   if(inboxDraftUser)try{sessionStorage.removeItem(inboxDraftStorageKey(inboxDraftUser));sessionStorage.removeItem(inboxTextRetryStorageKey(inboxDraftUser));sessionStorage.removeItem("deckplay-trade-retries-v1:"+inboxDraftUser);sessionStorage.removeItem("deckplay-trade-compose-v1:"+inboxDraftUser)}catch{}
   ++messageAccountVersion;
+  resetWantedForAccount(id,messageAccountVersion);
   resetWantedPublisher();closeModal("wantedModal");
   ++listingAccountVersion;++cloudDraftRequestVersion;cloudDraftBusy=false;cloudDraftControls(false);document.getElementById("listingCloudDraftStatus").textContent="";document.getElementById("listingForm").reset();document.getElementById("listingType").dispatchEvent(new Event("change"));listingSelectedPhotos=[];renderListingPhotos();syncCategoryFields();syncGradedCondition();document.getElementById("deckFields").hidden=true;document.getElementById("listingStatus").textContent="";closeModal("sellModal");
   profileInventoryFilter={search:"",status:"all",category:"all"};window.listingEditor?.reset?.();window.sellerOverview?.reset?.();window.privateMessagePhotos?.reset?.();inboxDrafts.clear();messageSendAttempts.clear();tradeSendAttempts.clear();inboxOlderMessages.clear();inboxOlderExhausted.clear();inboxNegotiationPages.clear();inboxConversationCursor=null;inboxConversationExhausted=false;inboxOlderPriceOffers.clear();inboxOlderTradeOffers.clear();inboxPriceCursor=null;inboxTradeCursor=null;inboxPriceExhausted=false;inboxTradeExhausted=false;inboxConversationFilter={search:"",unread:false,negotiations:false};inboxDraftUser=id;if(id)restoreInboxDrafts(id);++tradePickerVersion;tradeTargetId=null;tradeRecipientId=null;document.getElementById("tradeComposeForm").reset();document.getElementById("tradeCashAmount").disabled=true;document.getElementById("tradeOfferStatus").textContent="";closeModal("tradeComposeModal");tradeBundleSelection=[];document.getElementById("tradeBundleItems").replaceChildren();document.getElementById("tradeBundleCount").textContent="";

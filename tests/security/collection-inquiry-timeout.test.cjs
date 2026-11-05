@@ -36,7 +36,7 @@ function setup({rpcResults, inbox} = {}) {
     currentUser:{id:'buyer'},collectionInquiryOwner:'buyer',collectionInquiryRecipient:'seller',
     collectionInquiryMode:'trades',collectionInquiryDraft:null,collectionInquiryRequestVersion:0,
     readMarketplaceRequest:request=>request,showInboxPage:inbox||(async()=>{}),closeModal:id=>{if(id==='collectionInquiryModal')modal.open=false},
-    toast(){},supabaseClient:{rpc(){calls++;const next=results.shift();return next instanceof Error?Promise.reject(next):Promise.resolve({error:null})}},
+    toast(){},supabaseClient:{rpc(){calls++;const next=results.shift();return next instanceof Error?Promise.reject(next):Promise.resolve(next&&typeof next==="object"?next:{error:null})}},
     console:{warn(){}}
   };
   vm.runInNewContext(helpers+'\n'+handlers,context);
@@ -78,4 +78,15 @@ test('successful Inbox review requires a separate confirmation before retry', as
   assert.equal(s.submitButton.disabled,false);
   await submit(s);
   assert.equal(s.calls(),2);
+});
+
+test('lost network response locks sending, while a definite rejection remains retryable', async()=>{
+  const network=setup({rpcResults:[Error('Failed to fetch')]});
+  await submit(network);
+  assert.equal(network.form.dataset.deliveryUncertain,'true');
+  assert.equal(network.submitButton.disabled,true);
+  const rejected=setup({rpcResults:[{error:{message:'Permission denied',status:403}}]});
+  await submit(rejected);
+  assert.equal(rejected.form.dataset.deliveryUncertain,undefined);
+  assert.equal(rejected.submitButton.disabled,false);
 });
