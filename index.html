@@ -3513,7 +3513,7 @@ function syncInboxDraftUser(){
  const id=currentUser?.id||null;
  if(inboxDraftUser!==id){
   if(inboxDraftUser)try{sessionStorage.removeItem(inboxDraftStorageKey(inboxDraftUser));sessionStorage.removeItem(inboxTextRetryStorageKey(inboxDraftUser));sessionStorage.removeItem("deckplay-trade-retries-v1:"+inboxDraftUser);sessionStorage.removeItem("deckplay-trade-compose-v1:"+inboxDraftUser)}catch{}
-  ++messageAccountVersion;priceOffersHistory=null;
+  ++messageAccountVersion;priceOffersHistory=null;tradeOffersOlderCursor=null;tradeOffersPaginationOwner=null;
   resetWantedForAccount(id,messageAccountVersion);
   resetWantedPublisher();closeModal("wantedModal");
   ++listingAccountVersion;++listingsLoadVersion;marketplaceCatalogState=null;items=[];listingSource="loading";listingPublishRetry.clear();document.getElementById("checkListingSubmission").disabled=false;document.getElementById("checkListingSubmission").hidden=true;document.getElementById("listingForm").classList.remove("busy");document.getElementById("publishButton").disabled=false;document.getElementById("publishButton").textContent="Post listing";++cloudDraftRequestVersion;cloudDraftBusy=false;cloudDraftControls(false);document.getElementById("listingCloudDraftStatus").textContent="";document.getElementById("listingForm").reset();document.getElementById("listingType").dispatchEvent(new Event("change"));listingSelectedPhotos=[];renderListingPhotos();syncCategoryFields();syncGradedCondition();document.getElementById("deckFields").hidden=true;document.getElementById("listingStatus").textContent="";closeModal("sellModal");
@@ -4291,29 +4291,56 @@ document.getElementById("tradeComposeForm").addEventListener("submit",async e=>{
 });
 document.getElementById("myTrades").addEventListener("click",async()=>{closeAccountMenu();if(!currentUser)return;openModal("tradesModal");await loadTradeOffers()});
 let activeCounterOffer=null,activeCounterpartyId=null,counterComposeVersion=0;
-async function loadTradeOffers(focusOfferId=null){
- const requestId=++tradeOffersLoadVersion,userId=currentUser?.id;
- const el=document.getElementById("tradeOffersList");el.textContent="Loading offers…";if(!userId){el.replaceChildren();return}
- let {data,error}=await supabaseClient.from("trade_offers").select("id,listing_id,offered_listing_id,offered_listing_ids,item_snapshots,initial_terms,sender_id,recipient_id,offer_note,cash_amount,cash_direction,status,created_at").order("created_at",{ascending:false}).limit(100);
+// Cursor-scoped older trade browsing; refresh resets to newest offers.
+let tradeOffersOlderCursor=null,tradeOffersPaginationOwner=null;
+async function loadTradeOffers(focusOfferId=null,loadOlder=false){
+ const requestId=++tradeOffersLoadVersion,userId=currentUser?.id,el=document.getElementById("tradeOffersList");
+ if(!userId){el.replaceChildren();tradeOffersOlderCursor=null;tradeOffersPaginationOwner=null;return}
+ if(!loadOlder||tradeOffersPaginationOwner!==userId){
+  loadOlder=false;tradeOffersOlderCursor=null;tradeOffersPaginationOwner=userId;el.textContent="Loading offers…";
+ }else if(!tradeOffersOlderCursor)return;
+ const moreButton='<button type="button" class="ghost" data-trade-load-older>Load older trades</button>';
+ const columns="id,listing_id,offered_listing_id,offered_listing_ids,item_snapshots,initial_terms,sender_id,recipient_id,offer_note,cash_amount,cash_direction,status,created_at";
+ let query=supabaseClient.from("trade_offers").select(columns).order("created_at",{ascending:false}).order("id",{ascending:false}).limit(101);
+ if(loadOlder)query=query.or(inboxActivityBefore("created_at",tradeOffersOlderCursor));
+ const {data:page,error}=await query;
  if(requestId!==tradeOffersLoadVersion||currentUser?.id!==userId)return;
- if(error){el.textContent=error.message;return}
+ if(error||!Array.isArray(page)||page.some(o=>!o?.id||!o.created_at||![o.sender_id,o.recipient_id].includes(userId))){
+  if(loadOlder){const button=el.querySelector("[data-trade-load-older]");if(button){button.disabled=false;button.textContent="Could not load older trades. Retry";}}
+  else el.textContent=error?.message||"Trade history could not load. Refresh to retry.";
+  return;
+ }
+ const pageRows=(page||[]).slice(0,100),hasMore=(page||[]).length>100,oldest=pageRows.at(-1);
+ const nextCursor=oldest?{date:oldest.created_at,id:oldest.id}:null;
+ const existingIds=loadOlder?new Set([...el.querySelectorAll("[data-trade-offer-id]")].map(node=>node.dataset.tradeOfferId)):new Set();
+ let data=pageRows.filter(row=>!existingIds.has(row.id));
  // Deep links remain usable even when the trade has fallen outside the latest 100.
- if(focusOfferId&&!(data||[]).some(o=>o.id===focusOfferId)){
+ if(!loadOlder&&focusOfferId&&!(data||[]).some(o=>o.id===focusOfferId)){
   const focused=await supabaseClient.from("trade_offers").select("id,listing_id,offered_listing_id,offered_listing_ids,item_snapshots,initial_terms,sender_id,recipient_id,offer_note,cash_amount,cash_direction,status,created_at").eq("id",focusOfferId).maybeSingle();
   if(requestId!==tradeOffersLoadVersion||currentUser?.id!==userId)return;
   if(focused.error){el.textContent="Could not load the selected trade: "+focused.error.message;return}
-  if(focused.data)data=[focused.data,...(data||[])];
+  if(focused.data&&[focused.data.sender_id,focused.data.recipient_id].includes(userId))data=[focused.data,...(data||[])];
  }
- if(!data?.length){el.innerHTML='<p class="muted">No trade offers yet. Find a listing that accepts trades to get started.</p>';return}
+ if(!data?.length){
+  if(loadOlder){el.querySelector("[data-trade-load-older]")?.remove();tradeOffersOlderCursor=hasMore?nextCursor:null;if(hasMore)el.insertAdjacentHTML("beforeend",moreButton);return}
+  el.innerHTML='<p class="muted">No trade offers yet. Find a listing that accepts trades to get started.</p>';return
+ }
  const ids=[...new Set(data.flatMap(o=>[o.sender_id,o.recipient_id]))],listingIds=[...new Set(data.flatMap(o=>[o.listing_id,o.offered_listing_id,...(o.offered_listing_ids||[])]).filter(Boolean))];
  const [peopleResult,listingResult,counterResult]=await Promise.all([supabaseClient.from("profiles").select("id,username").in("id",ids),supabaseClient.from("listings").select("id,title,description,price,image_urls").in("id",listingIds),supabaseClient.from("trade_counteroffers").select("id,trade_offer_id,proposer_id,recipient_id,cash_amount,cash_direction,offer_note,status,created_at").in("trade_offer_id",data.map(o=>o.id)).order("created_at",{ascending:false})]);
  if(requestId!==tradeOffersLoadVersion||currentUser?.id!==userId)return;
- if(counterResult.error||listingResult.error){el.textContent="Trade terms could not load. Refresh before responding.";return}
+ if(counterResult.error||listingResult.error){
+  if(loadOlder){const button=el.querySelector("[data-trade-load-older]");if(button){button.disabled=false;button.textContent="Could not load older trade terms. Retry";}}
+  else el.textContent="Trade terms could not load. Refresh before responding.";
+  return;
+ }
  const names=new Map((peopleResult.data||[]).map(p=>[p.id,p.username])),listings=new Map((listingResult.data||[]).map(l=>[l.id,l])),counters=counterResult.data||[];
  const cashLabel=(amount,direction)=>Number(amount)>0?`<div class="trade-cash">+${Number(amount).toFixed(2)} cash · ${direction==="sender_pays"?"Original buyer pays":"Listing owner pays"}</div>`:'<div class="muted">No cash added</div>';
  const itemCard=(id,caption)=>{const l=listings.get(id),img=safeImageUrl(l?.image_urls?.[0]);return `<div class="trade-compare-item"><small>${caption}</small>${img?`<img src="${escapeHtml(img)}" alt="">`:""}<strong>${escapeHtml(l?.title||"Item described in offer")}</strong>${l?.price!=null?`<span>Listed $ ${Number(l.price).toFixed(2)}</span>`:""}</div>`};
- el.innerHTML=data.map(o=>{const incoming=o.recipient_id===currentUser.id,otherId=incoming?o.sender_id:o.recipient_id,blocked=blockedCollectorIds.has(otherId),who=names.get(otherId)||"collector",related=counters.filter(c=>c.trade_offer_id===o.id),pending=related.find(c=>c.status==="pending"),latest=related[0];return `<article class="trade-offer-card" data-trade-offer-id="${escapeHtml(o.id)}" data-trade-counterparty="${escapeHtml(otherId||"")}"><div class="kind">${incoming?"Received from":"Sent to"} @${escapeHtml(who)} · ${new Date(o.created_at).toLocaleDateString()}</div>${tradeInventoryHtml(o,listings)}<p><small>${o.initial_terms?.note?"Original proposal":"Proposal terms"}</small><br>${escapeHtml(originalTradeTerms(o).offer_note)}</p>${cashLabel(originalTradeTerms(o).cash_amount,originalTradeTerms(o).cash_direction)}<p><strong>Original offer: ${escapeHtml(o.status)}</strong></p>${otherId?`<button type="button" class="ghost" data-trade-conversation="${escapeHtml(otherId)}">Open conversation with @${escapeHtml(who)}</button>`:""}${latest?`<div class="counter-summary"><strong>Counteroffer · ${escapeHtml(latest.status)}</strong><p>${escapeHtml(latest.offer_note)}</p>${cashLabel(latest.cash_amount,latest.cash_direction)}${!blocked&&pending&&pending.recipient_id===currentUser.id?`<div class="trade-actions"><button class="primary" data-counter-response="accept" data-counter-id="${escapeHtml(pending.id)}" data-parent-offer="${escapeHtml(o.id)}">Accept counter</button><button class="ghost" data-counter-response="decline" data-counter-id="${escapeHtml(pending.id)}" data-parent-offer="${escapeHtml(o.id)}">Decline counter</button></div>`:""}</div>`:""}${blocked&&o.status==="pending"?'<p role="status" class="muted">You blocked this collector. Unblock them in Settings to respond.</p>':""}${!blocked&&o.status==="pending"&&!pending?`<div class="trade-actions">${incoming?`<button type="button" class="primary" aria-label="Accept trade offer and reserve items" data-trade-action="accepted" data-offer-id="${escapeHtml(o.id)}">Accept</button><button type="button" class="ghost" aria-label="Propose different terms for this trade" data-counter-start="${escapeHtml(o.id)}">Counteroffer</button><button type="button" class="ghost" data-trade-action="declined" data-offer-id="${escapeHtml(o.id)}">Decline</button>`:`<button type="button" class="ghost" data-trade-action="cancelled" data-offer-id="${escapeHtml(o.id)}">Cancel offer</button>`}</div>`:""}</article>`}).join("");
- if(counterResult.error)toast("Counteroffers could not load: "+counterResult.error.message);
+ const cardsHtml=data.map(o=>{const incoming=o.recipient_id===currentUser.id,otherId=incoming?o.sender_id:o.recipient_id,blocked=blockedCollectorIds.has(otherId),who=names.get(otherId)||"collector",related=counters.filter(c=>c.trade_offer_id===o.id),pending=related.find(c=>c.status==="pending"),latest=related[0];return `<article class="trade-offer-card" data-trade-offer-id="${escapeHtml(o.id)}" data-trade-counterparty="${escapeHtml(otherId||"")}"><div class="kind">${incoming?"Received from":"Sent to"} @${escapeHtml(who)} · ${new Date(o.created_at).toLocaleDateString()}</div>${tradeInventoryHtml(o,listings)}<p><small>${o.initial_terms?.note?"Original proposal":"Proposal terms"}</small><br>${escapeHtml(originalTradeTerms(o).offer_note)}</p>${cashLabel(originalTradeTerms(o).cash_amount,originalTradeTerms(o).cash_direction)}<p><strong>Original offer: ${escapeHtml(o.status)}</strong></p>${otherId?`<button type="button" class="ghost" data-trade-conversation="${escapeHtml(otherId)}">Open conversation with @${escapeHtml(who)}</button>`:""}${latest?`<div class="counter-summary"><strong>Counteroffer · ${escapeHtml(latest.status)}</strong><p>${escapeHtml(latest.offer_note)}</p>${cashLabel(latest.cash_amount,latest.cash_direction)}${!blocked&&o.status==="pending"&&pending&&pending.recipient_id===currentUser.id?`<div class="trade-actions"><button class="primary" data-counter-response="accept" data-counter-id="${escapeHtml(pending.id)}" data-parent-offer="${escapeHtml(o.id)}">Accept counter</button><button class="ghost" data-counter-response="decline" data-counter-id="${escapeHtml(pending.id)}" data-parent-offer="${escapeHtml(o.id)}">Decline counter</button></div>`:""}</div>`:""}${blocked&&o.status==="pending"?'<p role="status" class="muted">You blocked this collector. Unblock them in Settings to respond.</p>':""}${!blocked&&o.status==="pending"&&!pending?`<div class="trade-actions">${incoming?`<button type="button" class="primary" aria-label="Accept trade offer and reserve items" data-trade-action="accepted" data-offer-id="${escapeHtml(o.id)}">Accept</button><button type="button" class="ghost" aria-label="Propose different terms for this trade" data-counter-start="${escapeHtml(o.id)}">Counteroffer</button><button type="button" class="ghost" data-trade-action="declined" data-offer-id="${escapeHtml(o.id)}">Decline</button>`:`<button type="button" class="ghost" data-trade-action="cancelled" data-offer-id="${escapeHtml(o.id)}">Cancel offer</button>`}</div>`:""}</article>`}).join("");
+ if(loadOlder){el.querySelector("[data-trade-load-older]")?.remove();el.insertAdjacentHTML("beforeend",cardsHtml);}
+ else el.innerHTML=cardsHtml;
+ tradeOffersOlderCursor=hasMore?nextCursor:null;
+ if(hasMore)el.insertAdjacentHTML("beforeend",moreButton);
  if(focusOfferId){
   const card=[...el.querySelectorAll("[data-trade-offer-id]")].find(node=>node.dataset.tradeOfferId===focusOfferId);
   if(card){card.classList.add("trade-offer-focused");card.tabIndex=-1;card.focus({preventScroll:true});card.scrollIntoView({block:"nearest"})}
@@ -4329,6 +4356,8 @@ function tradeResponseErrorMessage(error){
 document.getElementById("tradeOffersList").addEventListener("click",async e=>{
  const userId=currentUser?.id,accountVersion=messageAccountVersion;if(!userId)return;
  const sameCollector=()=>currentUser?.id===userId&&messageAccountVersion===accountVersion;
+ const older=e.target.closest("[data-trade-load-older]");
+ if(older){if(older.disabled)return;older.disabled=true;older.textContent="Loading older trades…";await loadTradeOffers(null,true);return}
  const conversation=e.target.closest("[data-trade-conversation]");
  if(conversation){
   // Prevent the modal's outer click handlers from undoing Inbox navigation.
