@@ -2394,6 +2394,9 @@ document.getElementById("listingForm").addEventListener("submit",async event=>{
 // stale startup response after a sign-in, sign-out, or account switch.
 let authSessionGeneration=0;
 function applyDeckplayAuthSession(event,session){
+ // Same-account token rotation is not an account transition: preserve drafts,
+ // profile operations, and active subscriptions while updating the user object.
+ if(event==="TOKEN_REFRESHED"&&currentUser?.id&&currentUser.id===session?.user?.id){currentUser=session.user;return;}
  if(event!=="INITIAL_SESSION")++authSessionGeneration;
  // A late empty INITIAL_SESSION must not erase a newer, verified UI session.
  if(event==="INITIAL_SESSION"&&!session?.user&&currentUser?.id)return;
@@ -2411,9 +2414,10 @@ function applyDeckplayAuthSession(event,session){
  // Clear the previous account's saved state before asynchronous block-list checks.
  resetSavedListingsForAccount(currentUser?.id||null);
  syncInboxDraftUser();updateAccountUI();startMessageUpdates();startNotificationUpdates();
- const expectedUserId=currentUser?.id||null;
- loadBlockedCollectors().then(ready=>{
-  if((currentUser?.id||null)!==expectedUserId)return;
+ const expectedUserId=currentUser?.id||null,expectedEpoch=messageAccountVersion;
+ const blockedRead=loadBlockedCollectors(),expectedBlockVersion=blockedCollectorsLoadVersion;
+ blockedRead.then(ready=>{
+  if((currentUser?.id||null)!==expectedUserId||messageAccountVersion!==expectedEpoch||blockedCollectorsLoadVersion!==expectedBlockVersion)return;
   if(!ready){
    // Fail closed instead of leaking blocked-seller listings or spinning forever.
    items=[];listingSource="error";render();return;
