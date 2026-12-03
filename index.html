@@ -1400,8 +1400,9 @@ document.getElementById("priceOfferForm").addEventListener("submit",async e=>{
  e.preventDefault();if(!currentUser||!priceOfferListingId||priceOfferPending)return;
  const status=document.getElementById("priceOfferStatus"),input=document.getElementById("priceOfferAmount"),button=e.currentTarget.querySelector('button[type="submit"]');
  const amount=Number(input.value);if(!Number.isFinite(amount)||amount<0.01||amount>100000){status.textContent="Enter a valid price between $0.01 and $100,000.";return}
- const userId=currentUser.id,listingId=priceOfferListingId,contextVersion=priceOfferContextVersion,draftVersion=priceOfferDraftVersion;
- const current=()=>currentUser?.id===userId&&priceOfferListingId===listingId&&priceOfferContextVersion===contextVersion;
+ const userId=currentUser.id,epoch=messageAccountVersion,listingId=priceOfferListingId,contextVersion=priceOfferContextVersion,draftVersion=priceOfferDraftVersion;
+ const sameAccount=()=>currentUser?.id===userId&&messageAccountVersion===epoch;
+ const current=()=>sameAccount()&&priceOfferListingId===listingId&&priceOfferContextVersion===contextVersion;
  priceOfferPending=true;button.disabled=true;button.textContent="Sending…";status.textContent="Sending offer…";
  try{
   const {data:offerId,error}=await supabaseClient.rpc("submit_price_offer",{p_listing_id:listingId,p_amount:amount});
@@ -1410,7 +1411,7 @@ document.getElementById("priceOfferForm").addEventListener("submit",async e=>{
   else status.textContent="Offer sent for $"+amount.toFixed(2)+". Your edited amount has been kept.";
   void sendCollectorEmailForSource(offerId);
  }catch(error){if(current())status.textContent=error.message||"Could not send your offer. Check your connection and try again."}
- finally{priceOfferPending=false;button.disabled=false;button.textContent="Send offer"}
+ finally{if(sameAccount()){priceOfferPending=false;button.disabled=false;button.textContent="Send offer"}}
 });
 let priceOffersLoadVersion=0,tradeOffersLoadVersion=0;
 const pendingPriceResponses=new Set();
