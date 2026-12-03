@@ -1,0 +1,16 @@
+import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import vm from 'node:vm';
+const html=fs.readFileSync('index.html','utf8'),a=html.indexOf('const listingPublishRetry='),b=html.indexOf('document.getElementById("listingForm").addEventListener("submit"',a);
+assert.ok(a>=0&&b>a);
+const id='10000000-0000-4000-8000-000000000001';
+function harness({storage=new Map(),mode='ok'}={}){
+ let writes=[],uploads=0,stored=null,active=true,readError=false;
+ const env={document:{getElementById:()=>({addEventListener(){}})},sessionStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v),removeItem:k=>storage.delete(k)},crypto:{randomUUID:()=>id},uploadPhotos:async()=>{uploads++;return ['photo']},readMarketplaceRequest:async op=>op,supabaseClient:{from(){return {select(){return this},eq(){return this},maybeSingle(){return Promise.resolve(readError?{error:'offline'}:{data:stored})},insert(row){writes.push(row);return {select(){return this},single(){if(mode==='lost'){stored={id:row.id,seller_id:row.seller_id};return Promise.reject(Error('lost'))}if(mode==='failed')return Promise.reject(Error('offline'));stored={id:row.id,seller_id:row.seller_id};return Promise.resolve({data:stored})}}}}}}};
+ const ctx=vm.createContext(env);vm.runInContext(html.slice(a,b),ctx);
+ return {storage,writes,uploads:()=>uploads,active:x=>active=x,readError:x=>readError=x,mode:x=>mode=x,setStored:x=>stored=x,call:(owner='A',files=['file'])=>vm.runInContext('publishListingOnce',ctx)(owner,{title:'Card',price:5},files,()=>active),price:vm.runInContext('listingPriceAmount',ctx)};
+}
+test('lost committed response recovers same ID without a second upload or insert',async()=>{const h=harness({mode:'lost'});await assert.rejects(h.call(),/uncertain/);const result=await h.call();assert.equal(result.recovered,true);assert.equal(h.writes.length,1);assert.equal(h.uploads(),1);assert.equal(h.storage.size,0)});
+test('failed first delivery retries same UUID and photos, never upserts',async()=>{const h=harness({mode:'failed'});await assert.rejects(h.call(),/uncertain/);h.mode('ok');await h.call();assert.equal(h.writes.length,2);assert.equal(h.writes[0].id,h.writes[1].id);assert.equal(h.uploads(),1)});
+test('uncertain read fails closed without another insert',async()=>{const h=harness({mode:'failed'});await assert.rejects(h.call(),/uncertain/);h.readError(true);await assert.rejects(h.call(),/could not be checked/);assert.equal(h.writes.length,1)});
+test('reload with owner retry token confirms earlier listing without upload',async()=>{const h=harness({mode:'lost'});await assert.rejects(h.call(),/uncertain/);const next=harness({storage:h.storage});next.setStored({id,seller_id:'A'});const result=await next.call('A',[]);assert.equal(result.recovered,true);assert.equal(next.writes.length,0);assert.equal(next.uploads(),0)});
+test('account invalidation prevents new upload or write',async()=>{const h=harness();h.active(false);await assert.rejects(h.call(),/Account changed/);assert.equal(h.uploads(),0);assert.equal(h.writes.length,0)});
+test('strict cents and range validation avoids implicit money rounding',()=>{const h=harness();for(const v of ['','0','1.001','1e2','-4','100000.01'])assert.equal(h.price(v),null,v);assert.equal(h.price('0.01'),.01);assert.equal(h.price('100000.00'),100000)});
