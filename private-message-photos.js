@@ -4,7 +4,7 @@ window.privateMessagePhotos=(()=>{
  const current=()=>document.querySelector('#messageInbox .chat-composer');
  const get=id=>drafts.get(id);
  async function api(method,id,recipient,message,body){
-  const user=currentUser?.id,{data,error}=await supabaseClient.auth.getSession();if(error||!user||data.session?.user.id!==user)throw Error('Sign in again before sharing photos');
+  const user=currentUser?.id,version=generation,{data,error}=await supabaseClient.auth.getSession();if(error||!user||data.session?.user.id!==user||currentUser?.id!==user||generation!==version)throw Error('Sign in again before sharing photos');
   const headers={apikey:SUPABASE_PUBLISHABLE_KEY,Authorization:'Bearer '+data.session.access_token,'x-attachment-id':id};
   if(body){headers['content-type']='image/jpeg';headers['x-recipient-id']=recipient;headers['x-message-id']=message}
   const response=await fetch(SUPABASE_URL+'/functions/v1/message-photos',{method,headers,body,signal:AbortSignal.timeout(45000)});
@@ -35,8 +35,32 @@ window.privateMessagePhotos=(()=>{
  async function select(input){
   const form=input.closest('form'),recipient=form.dataset.chatRecipient,owner=currentUser?.id,version=generation;
   let d=get(recipient);if(!d){d={files:[],preparing:0};drafts.set(recipient,d)}if(d.payload)return;
-  d.preparing++;const status=form.querySelector('.chat-send-status');status.textContent='Preparing photos…';update(form);
-  try{for(const file of input.files){if(d.files.length>=3)throw Error('Choose up to three photos');const blob=await convert(file);if(generation!==version||currentUser?.id!==owner||get(recipient)!==d)return;if(d.payload)throw Error('Wait for this message to finish sending');d.files.push({id:crypto.randomUUID(),blob,url:URL.createObjectURL(blob)})}status.textContent='Photos stay on this device until you send.'}catch(error){status.textContent=error.message}finally{d.preparing--;input.value='';if(version===generation&&current()?.dataset.chatRecipient===recipient)update(current())}
+  const incoming=Array.from(input.files||[]);
+  const status=form.querySelector('.chat-send-status');
+  if(d.preparing){status.textContent='Wait for photo preparation to finish.';input.value='';return;}
+  d.preparing++;status.textContent='Preparing photos…';update(form);
+  try{
+   // Validate the whole picker batch before converting anything. A failed
+   // batch must not leave half-selected photos attached to a message draft.
+   if(d.files.length+incoming.length>3)throw Error('Choose up to three photos');
+   const staged=[];
+   for(const file of incoming){
+    const blob=await convert(file);
+    if(generation!==version||currentUser?.id!==owner||get(recipient)!==d)return;
+    if(d.payload)throw Error('Wait for this message to finish sending');
+    staged.push({id:crypto.randomUUID(),blob});
+   }
+   if(generation!==version||currentUser?.id!==owner||get(recipient)!==d)return;
+   if(d.payload)throw Error('Wait for this message to finish sending');
+   // Only publish previews after every selected photo was processed.
+   const previewed=[];
+   try{
+    for(const photo of staged){photo.url=URL.createObjectURL(photo.blob);previewed.push(photo);}
+   }catch(error){for(const photo of previewed)URL.revokeObjectURL(photo.url);throw error;}
+   d.files.push(...staged);
+   status.textContent='Photos stay on this device until you send.';
+  }catch(error){status.textContent=error.message||'Could not prepare photos. Try again.';}
+  finally{d.preparing--;input.value='';if(version===generation&&current()?.dataset.chatRecipient===recipient)update(current());}
  }
  async function prepare(recipient,caption){
   const d=get(recipient);if(d?.preparing)throw Error('Wait for photo preparation to finish');if(!d?.files.length)return null;
@@ -47,16 +71,31 @@ window.privateMessagePhotos=(()=>{
  }
  function clear(recipient){const d=get(recipient);for(const f of d?.files||[])URL.revokeObjectURL(f.url);drafts.delete(recipient)}
  async function discard(recipient){const d=get(recipient);if(!d)return;clear(recipient);update();for(const f of d.files)if(d.payload)api('DELETE',f.id).catch(()=>{});const form=current();if(form?.dataset.chatRecipient===recipient)form.querySelector('.chat-send-status').textContent='Photo draft discarded. A message already delivered stays in the conversation.'}
- function reset(){generation++;for(const id of drafts.keys())clear(id);}
+ function reset(){generation++;for(const id of drafts.keys())clear(id);
+  // Remove already-rendered private URLs immediately on session invalidation.
+  root.querySelectorAll?.('[data-message-photos]').forEach(node=>{node.querySelectorAll('a').forEach(a=>a.remove());const button=node.querySelector('[data-load-message-photos]');if(button){button.disabled=false;button.textContent='View private photos'}const status=node.querySelector('[role="status"]');if(status)status.textContent='';});
+ }
  function messageHtml(message){return enabled()&&message.attachment_ids?.length?`<div class="chat-private-photos" data-message-photos="${escapeHtml(message.id)}"><button type="button" class="ghost" data-load-message-photos="${escapeHtml(message.id)}">View ${message.attachment_ids.length} private photo${message.attachment_ids.length===1?'':'s'}</button><span role="status"></span></div>`:''}
+ // A Supabase read or signed-link fetch can hang on unreliable mobile data.
+ // Never leave the private-photo button permanently disabled; late replies
+ // after timeout must never paint an earlier user's images into a new session.
+ async function boundedPrivatePhotoRead(promise,ms=12000){
+  let timer;
+  try{return await Promise.race([promise,new Promise((_,reject)=>{
+   timer=setTimeout(()=>reject(Error('Private photos took too long. Check your connection and retry.')),ms);
+  })])}
+  finally{if(timer!==undefined)clearTimeout(timer)}
+ }
  async function loadPhotos(button){
   const node=button.closest('[data-message-photos]'),owner=currentUser?.id,version=generation,id=node.dataset.messagePhotos;button.disabled=true;
   const valid=()=>generation===version&&currentUser?.id===owner&&node.isConnected;
+  if(valid()){node.querySelectorAll('a').forEach(a=>a.remove());node.querySelector('[role="status"]').textContent='Loading private photos…';}
   try{
-   const {data,error}=await supabaseClient.from('message_photo_attachments').select('id,object_path').eq('message_id',id);if(error||!data?.length)throw Error('Photos could not load. Retry');
-   const results=await Promise.all(data.map(async p=>{const r=await supabaseClient.storage.from('conversation-photos').createSignedUrl(p.object_path,60);if(r.error||!r.data?.signedUrl)throw Error('Photos could not load. Retry');return {...p,url:r.data.signedUrl}}));
+   const {data,error}=await boundedPrivatePhotoRead(supabaseClient.from('message_photo_attachments').select('id,object_path').eq('message_id',id));if(!valid())return;
+   if(error||!data?.length)throw Error('Photos could not load. Retry');
+   const results=await boundedPrivatePhotoRead(Promise.all(data.map(async p=>{const r=await supabaseClient.storage.from('conversation-photos').createSignedUrl(p.object_path,60);if(r.error||!r.data?.signedUrl)throw Error('Photos could not load. Retry');return {...p,url:r.data.signedUrl}})));
    if(!valid())return;node.querySelectorAll('a').forEach(a=>a.remove());for(const p of results){const a=document.createElement('a');a.href=p.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Open full photo';const img=document.createElement('img');img.src=p.url;img.alt='Private conversation photo';img.referrerPolicy='no-referrer';a.prepend(img);node.append(a)}button.textContent='Refresh photo access';node.querySelector('[role="status"]').textContent='Photo links expire after one minute. Refresh to reopen.';
-  }catch(error){if(valid())node.querySelector('[role="status"]').textContent=error.message}finally{if(valid())button.disabled=false}
+  }catch(error){if(valid())node.querySelector('[role="status"]').textContent=error.message||'Photos could not load. Retry.'}finally{if(valid())button.disabled=false}
  }
  const root=document.getElementById('messageInbox');root.addEventListener('click',e=>{
   const picker=e.target.closest('[data-photo-picker]');if(picker){picker.closest('form').querySelector('[data-photo-input="'+picker.dataset.photoPicker+'"]').click();return}
