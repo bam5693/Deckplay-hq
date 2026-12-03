@@ -3200,7 +3200,7 @@ async function sendTradeProposalOnce(payload){
  const confirmed=async()=>{
   if(!current())return null;
   try{
-   const {data:row,error}=await supabaseClient.from("trade_offers").select("id,sender_id,recipient_id,listing_id,offered_listing_id,offered_listing_ids,initial_terms,offer_note,cash_amount,cash_direction").eq("id",id).eq("sender_id",payload.sender_id).maybeSingle();
+   const {data:row,error}=await boundedInboxMessageRequest(supabaseClient.from("trade_offers").select("id,sender_id,recipient_id,listing_id,offered_listing_id,offered_listing_ids,initial_terms,offer_note,cash_amount,cash_direction").eq("id",id).eq("sender_id",payload.sender_id).maybeSingle(),8000,"Trade");
    const terms=row?.initial_terms?.note!=null?row.initial_terms:{note:row?.offer_note,cash_amount:row?.cash_amount,cash_direction:row?.cash_direction};
    if(!current()||error||row?.id!==id||row.sender_id!==payload.sender_id||row.recipient_id!==payload.recipient_id||row.listing_id!==payload.listing_id||(row.offered_listing_id||null)!==(payload.offered_listing_id||null)||JSON.stringify(row.offered_listing_ids||[])!==JSON.stringify(payload.offered_listing_ids||[])||terms.note!==payload.offer_note||Number(terms.cash_amount)!==payload.cash_amount||terms.cash_direction!==payload.cash_direction)return null;
    return {data:{id},error:null};
@@ -3212,7 +3212,7 @@ async function sendTradeProposalOnce(payload){
  if(!current())throw Error("Your account changed. Reopen the trade before sending.");
  let failure;
  try{
-  const result=await supabaseClient.from("trade_offers").insert({...payload,id}).select("id").single();
+  const result=await boundedInboxMessageRequest(supabaseClient.from("trade_offers").insert({...payload,id}).select("id").single(),20000,"Trade");
   if(!result.error&&result.data?.id)return finish(result);
   failure=result.error||Error("Trade delivery could not be confirmed. Retry to check the same proposal.");
  }catch(error){failure=error}
@@ -3242,7 +3242,25 @@ function clearInboxTextRetry(owner,hash,storageKey=inboxTextRetryStorageKey(owne
   else sessionStorage.removeItem(storageKey);
  }catch{}
 }
+async function boundedInboxMessageRequest(request,timeoutMs,kind="Message"){
+ let timer;
+ try{
+  return await Promise.race([request,new Promise((_,reject)=>{
+   timer=setTimeout(()=>reject(Error(kind+" request timed out. Retry to check earlier delivery.")),timeoutMs);
+  })]);
+ }finally{if(timer!==undefined)clearTimeout(timer)}
+}
+const inboxMessageInflight=new Map();
 async function sendCollectorMessageOnce(payload){
+ const owner=payload.sender_id,epoch=messageAccountVersion;
+ if(currentUser?.id!==owner)throw Error("Your account changed. Reopen the conversation before sending.");
+ const key=JSON.stringify([epoch,owner,payload.recipient_id,payload.listing_id||null,payload.body,payload.attachment_ids||[]]);
+ const existing=inboxMessageInflight.get(key);if(existing)return existing;
+ const work=deliverCollectorMessageOnce(payload);
+ inboxMessageInflight.set(key,work);
+ try{return await work}finally{if(inboxMessageInflight.get(key)===work)inboxMessageInflight.delete(key)}
+}
+async function deliverCollectorMessageOnce(payload){
  const key=JSON.stringify([payload.sender_id,payload.recipient_id,payload.listing_id||null,payload.body,payload.attachment_ids||[]]);
  const owner=payload.sender_id,version=messageAccountVersion,active=()=>currentUser?.id===owner&&messageAccountVersion===version;
  let fingerprint=null;
@@ -3267,7 +3285,7 @@ async function sendCollectorMessageOnce(payload){
  const confirmed=async()=>{
   if(!active())return null;
   try{
-   const {data:row,error}=await supabaseClient.from("collector_messages").select("id,sender_id,recipient_id,listing_id,body,attachment_ids").eq("id",id).eq("sender_id",owner).maybeSingle();
+   const {data:row,error}=await boundedInboxMessageRequest(supabaseClient.from("collector_messages").select("id,sender_id,recipient_id,listing_id,body,attachment_ids").eq("id",id).eq("sender_id",owner).maybeSingle(),8000);
    if(!active()||error||row?.id!==id||row.sender_id!==owner||row.recipient_id!==payload.recipient_id||(row.listing_id||null)!==(payload.listing_id||null)||row.body!==payload.body||JSON.stringify(row.attachment_ids||[])!==JSON.stringify(payload.attachment_ids||[]))return null;
    return {data:{id},error:null};
   }catch{return null}
@@ -3277,11 +3295,12 @@ async function sendCollectorMessageOnce(payload){
  if(!active())throw Error("Your account changed. Reopen the conversation before sending.");
  let failure;
  try{
-  const result=await supabaseClient.from("collector_messages").insert({...payload,id}).select("id").single();
-  if(!result.error&&result.data?.id)return finish(result);
+  const result=await boundedInboxMessageRequest(supabaseClient.from("collector_messages").insert({...payload,id}).select("id").single(),20000);
+  if(!active())throw Error("Your account changed. Reopen the conversation before sending.");
+  if(!result.error&&result.data?.id===id)return finish(result);
   failure=result.error||new Error("Message delivery could not be confirmed. Retry to check the same message.");
  }catch(error){failure=error}
- const found=await confirmed();if(found)return finish(found);
+ const found=await confirmed();if(!active())throw Error("Your account changed. Reopen the conversation before sending.");if(found)return finish(found);
  throw failure;
 }
 let inboxConversationCursor=null,inboxConversationExhausted=false;
@@ -3297,7 +3316,7 @@ function syncInboxDraftUser(){
   resetWantedForAccount(id,messageAccountVersion);
   resetWantedPublisher();closeModal("wantedModal");
   ++listingAccountVersion;++cloudDraftRequestVersion;cloudDraftBusy=false;cloudDraftControls(false);document.getElementById("listingCloudDraftStatus").textContent="";document.getElementById("listingForm").reset();document.getElementById("listingType").dispatchEvent(new Event("change"));listingSelectedPhotos=[];renderListingPhotos();syncCategoryFields();syncGradedCondition();document.getElementById("deckFields").hidden=true;document.getElementById("listingStatus").textContent="";closeModal("sellModal");
-  profileInventoryFilter={search:"",status:"all",category:"all"};window.listingEditor?.reset?.();window.sellerOverview?.reset?.();window.privateMessagePhotos?.reset?.();inboxDrafts.clear();messageSendAttempts.clear();tradeSendAttempts.clear();inboxOlderMessages.clear();inboxOlderExhausted.clear();inboxNegotiationPages.clear();inboxConversationCursor=null;inboxConversationExhausted=false;inboxOlderPriceOffers.clear();inboxOlderTradeOffers.clear();inboxPriceCursor=null;inboxTradeCursor=null;inboxPriceExhausted=false;inboxTradeExhausted=false;inboxConversationFilter={search:"",unread:false,negotiations:false};inboxDraftUser=id;if(id)restoreInboxDrafts(id);++tradePickerVersion;tradeTargetId=null;tradeRecipientId=null;document.getElementById("tradeComposeForm").reset();document.getElementById("tradeCashAmount").disabled=true;document.getElementById("tradeOfferStatus").textContent="";closeModal("tradeComposeModal");tradeBundleSelection=[];document.getElementById("tradeBundleItems").replaceChildren();document.getElementById("tradeBundleCount").textContent="";
+  profileInventoryFilter={search:"",status:"all",category:"all"};window.listingEditor?.reset?.();window.sellerOverview?.reset?.();window.privateMessagePhotos?.reset?.();inboxDrafts.clear();messageSendAttempts.clear();inboxMessageInflight.clear();tradeSendAttempts.clear();inboxOlderMessages.clear();inboxOlderExhausted.clear();inboxNegotiationPages.clear();inboxConversationCursor=null;inboxConversationExhausted=false;inboxOlderPriceOffers.clear();inboxOlderTradeOffers.clear();inboxPriceCursor=null;inboxTradeCursor=null;inboxPriceExhausted=false;inboxTradeExhausted=false;inboxConversationFilter={search:"",unread:false,negotiations:false};inboxDraftUser=id;if(id)restoreInboxDrafts(id);++tradePickerVersion;tradeTargetId=null;tradeRecipientId=null;document.getElementById("tradeComposeForm").reset();document.getElementById("tradeCashAmount").disabled=true;document.getElementById("tradeOfferStatus").textContent="";closeModal("tradeComposeModal");tradeBundleSelection=[];document.getElementById("tradeBundleItems").replaceChildren();document.getElementById("tradeBundleCount").textContent="";
   ++blockedCollectorsLoadVersion;blockedCollectorIds.clear();document.getElementById("blockedUsersList").replaceChildren();document.getElementById("settingsBlockCount").textContent="";
   ++reportDialogVersion;reportTargetUser=null;reportTargetListing=null;reportTargetBlocked=false;document.getElementById("reportForm").reset();document.getElementById("reportStatus").textContent="";document.querySelector('#reportForm button[type="submit"]').disabled=false;closeModal("reportModal");
   ++notificationSettingsVersion;notificationSettingsOwner=null;notificationSettingsLoading=false;notificationPreferenceControls(true);document.querySelectorAll("[data-notify-pref]").forEach(input=>input.checked=false);document.getElementById("notificationSettingsStatus").textContent="";++inboxLoadVersion;++profileLoadVersion;++priceOffersLoadVersion;++tradeOffersLoadVersion;++unreadCountLoadVersion;++profileEditorLoadVersion;selectedInboxCollector=null;
