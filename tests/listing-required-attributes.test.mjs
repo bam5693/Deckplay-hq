@@ -1,0 +1,10 @@
+import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import vm from 'node:vm';
+const html=fs.readFileSync('index.html','utf8');
+const start=html.indexOf('function listingMissingRequiredAttribute('),end=html.indexOf('function listingPriceAmount(',start);assert.ok(start>0&&end>start);
+const ctx=vm.createContext({});vm.runInContext(html.slice(start,end),ctx);const check=vm.runInContext('listingMissingRequiredAttribute',ctx);
+const fields={category:'trading_cards',listingType:'single',tcgGame:'one_piece',cardCondition:'near_mint',condition:'used',sportsSport:'Baseball',sportsBrand:'Topps',sportsYear:'2024',sportsPlayer:'Player',gradingCompany:'PSA',gradingScore:'10',consoleBrand:'Nintendo',consoleModel:'Switch',gamePlatform:'Nintendo Switch',collectibleSubcategory:'figures_statues',deckLeader:'Leader',deckCardCount:'50',deckList:'50x Cards'};
+const verify=o=>check(k=>({...fields,...o})[k]);
+test('all marketplace categories with valid required attributes pass',()=>{for(const category of ['trading_cards','video_games','consoles','controllers','accessories','collectibles','other'])assert.equal(verify({category}),null,category)});
+test('missing or whitespace-only category attributes stop publication',()=>{for(const [category,key] of [['trading_cards','tcgGame'],['video_games','gamePlatform'],['consoles','consoleModel'],['controllers','consoleBrand'],['accessories','consoleModel'],['collectibles','collectibleSubcategory'],['other','condition']])assert.equal(verify({category,[key]:'  '}),key)});
+test('sports graded and deck required attributes are conditional',()=>{assert.equal(verify({tcgGame:'sports_cards',sportsPlayer:''}),'sportsPlayer');assert.equal(verify({cardCondition:'graded',gradingScore:''}),'gradingScore');assert.equal(verify({listingType:'deck',deckList:''}),'deckList');assert.equal(verify({listingType:'sealed',cardCondition:''}),null)});
+test('earlier submission status button bypasses fresh required field validation',()=>{assert.match(html,/class="ghost" type="button" id="checkListingSubmission"/);assert.match(html,/if\(await readPostedListing\(owner,record,current\)\)/)});
