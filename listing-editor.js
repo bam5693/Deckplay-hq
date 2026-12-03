@@ -4,7 +4,16 @@ window.listingEditor=(()=>{
  const modal=document.getElementById('editListingModal'),form=document.getElementById('editListingForm'),status=document.getElementById('editListingStatus');
  const classification=createListingEditorClassification(document.getElementById('editListingClassification'),status);
  const photos=createListingEditorPhotos(document.getElementById('editListingPhotos'),status);
- let version=0,record=null,busy=false,cleanSnapshot="";
+ let version=0,record=null,busy=false,cleanSnapshot="",saveUnconfirmed=false,saveAttempt=0;
+ // A request timeout does not prove the server canceled an in-flight write.
+ async function boundedListingRequest(request,ms,label){
+  let timer;
+  try{return await Promise.race([Promise.resolve(request),new Promise((_,reject)=>{
+   timer=setTimeout(()=>reject(Object.assign(Error(label+' timed out'),{code:'DECKPLAY_REQUEST_TIMEOUT'})),ms);
+  })]);}
+  finally{if(timer!==undefined)clearTimeout(timer)}
+ }
+ const unknownSaveMessage='Save status is unconfirmed. Some photos or edits may have been saved. Copy your changes, close this editor, and reopen the listing to verify before trying again.';
  // Read the saved disclosure until classification editing is enabled; never
  // announce an unvalidated quantity as fact.
  function updatePriceScope(){
@@ -36,7 +45,7 @@ window.listingEditor=(()=>{
   reset();
  }
  const discardEditorState=()=>{
-  version++;record=null;cleanSnapshot='';form.reset();
+  version++;saveAttempt++;saveUnconfirmed=false;record=null;cleanSnapshot='';form.reset();
   photos.reset();classification.reset();status.textContent='';lock(false);
  };
  // The central page history handler must call this BEFORE closing the
@@ -52,12 +61,12 @@ window.listingEditor=(()=>{
  async function open(id){
   if(!currentUser)return;const owner=currentUser.id,epoch=listingAccountVersion,request=++version;
   const valid=()=>currentUser?.id===owner&&listingAccountVersion===epoch&&version===request;
-  record=null;form.reset();photos.reset();classification.reset();lock(true);status.textContent='Loading current listing…';openModal('editListingModal')
+  saveAttempt++;saveUnconfirmed=false;record=null;form.reset();photos.reset();classification.reset();lock(true);status.textContent='Loading current listing…';openModal('editListingModal')
   try{
-   const {data,error}=await supabaseClient.from('listings').select('id,seller_id,title,description,price,accepts_trades,accepts_price_offers,updated_at,status,image_urls,category,tcg_game,collectible_subcategory,product_type,condition').eq('id',id).eq('seller_id',owner).eq('status','active').maybeSingle();
+   const {data,error}=await boundedListingRequest(supabaseClient.from('listings').select('id,seller_id,title,description,price,accepts_trades,accepts_price_offers,updated_at,status,image_urls,category,tcg_game,collectible_subcategory,product_type,condition').eq('id',id).eq('seller_id',owner).eq('status','active').maybeSingle(),12000,'Loading listing');
    if(!valid())return;if(error)throw error;if(!data||data.seller_id!==owner||data.status!=='active'||!data.updated_at)throw Error('This listing is no longer available to edit. Refresh your listings.');
    record={...data,owner,epoch};photos.reset(data.image_urls||[]);classification.reset(data);document.getElementById('editListingTitle').value=data.title;document.getElementById('editListingDescription').value=classification.strip(data.description);document.getElementById('editListingPrice').value=Number(data.price).toFixed(2);document.getElementById('editListingOffers').checked=data.accepts_price_offers!==false;document.getElementById('editListingTrades').checked=!!data.accepts_trades;updatePriceScope();status.textContent='';lock(false);cleanSnapshot=formSnapshot();document.getElementById('editListingTitle').focus();
-  }catch(error){if(valid()){status.textContent=error.message||'Could not load this listing. Close and try again.';document.querySelectorAll('[data-close-editor]').forEach(el=>el.disabled=false)}}
+  }catch(error){if(valid()){status.textContent=error?.code==='DECKPLAY_REQUEST_TIMEOUT'?'Listing could not be loaded in time. Close this editor and try again.':error.message||'Could not load this listing. Close and try again.';document.querySelectorAll('[data-close-editor]').forEach(el=>el.disabled=false)}}
  }
  // Capture first so the global backdrop handler cannot silently close this editor.
  modal.addEventListener('click',e=>{
@@ -76,24 +85,32 @@ window.listingEditor=(()=>{
  document.getElementById('grid').addEventListener('click',e=>{const edit=e.target.closest('[data-edit-listing]');if(edit){const item=items.find(x=>x.id===edit.dataset.editListing);if(item?.sellerId===currentUser?.id&&item.databaseId)void open(item.databaseId)}});
  form.addEventListener('submit',async e=>{
   e.preventDefault();if(busy||!record||!currentUser)return;
-  const saved=record,request=version;
-  const valid=()=>currentUser?.id===saved.owner&&listingAccountVersion===saved.epoch&&version===request;
+  if(saveUnconfirmed){status.textContent=unknownSaveMessage;return;}
+  const saved=record,request=version,attempt=++saveAttempt;
+  const sessionValid=()=>currentUser?.id===saved.owner&&listingAccountVersion===saved.epoch&&version===request&&saveAttempt===attempt;
+  const valid=()=>sessionValid()&&!saveUnconfirmed;
   if(!valid())return;
-  const price=Number(document.getElementById('editListingPrice').value),title=document.getElementById('editListingTitle').value.trim();
-  if(!title||!Number.isFinite(price)||price<0.01||price>100000||Math.abs(price*100-Math.round(price*100))>0.00001){status.textContent='Enter an item name and a price with no more than two decimal places.';return}
+  const price=listingPriceAmount(document.getElementById('editListingPrice').value),title=document.getElementById('editListingTitle').value.trim();
+  if(!title||price===null){status.textContent='Enter an item name and a price with no more than two decimal places.';return}
   const changes={updated_at:new Date().toISOString(),title,description:document.getElementById('editListingDescription').value.trim()||null,price,accepts_price_offers:document.getElementById('editListingOffers').checked,accepts_trades:document.getElementById('editListingTrades').checked};
   try{const attributes=classification.values(document.getElementById('editListingDescription').value);if(attributes)Object.assign(changes,attributes);else changes.description=classification.preserve(saved.description,changes.description)}catch(error){status.textContent=error.message;return}
   lock(true);status.textContent='Saving listing…';
   try{
-   const uploaded=await photos.upload(saved.owner,valid);if(!valid())return;if(uploaded)changes.image_urls=uploaded;
+   const uploaded=await boundedListingRequest(photos.upload(saved.owner,valid),30000,'Uploading listing photos');if(!valid())return;if(uploaded)changes.image_urls=uploaded;
    let update=supabaseClient.from('listings').update(changes).eq('id',saved.id).eq('seller_id',saved.owner).eq('status','active').eq('updated_at',saved.updated_at);
    for(const key of ['title','description','price','accepts_price_offers','accepts_trades','category','tcg_game','collectible_subcategory','product_type','condition'])if(saved[key]!==undefined)update=saved[key]==null?update.is(key,null):update.eq(key,saved[key]);
    if(saved.image_urls)update=update.eq('image_urls','{'+saved.image_urls.map(url=>JSON.stringify(url)).join(',')+'}');
-   const {data,error}=await update.select('id').maybeSingle();
+   const {data,error}=await boundedListingRequest(update.select('id').maybeSingle(),20000,'Saving listing');
    if(!valid())return;if(error)throw error;if(!data)throw Error('This listing changed or was reserved. Your edits are kept here; copy them, then reopen the listing to review the latest details.');
    reset();toast('Listing details updated');await loadListings();if(!document.getElementById('collectorPage').hidden&&profileTab==='listings')await showCollectorPage('listings');else void window.sellerOverview?.refresh();
-  }catch(error){if(valid())status.textContent=error.message||'Save could not be confirmed. Your edits are kept. Reopen the listing before trying again.'}
-  finally{if(valid())lock(false)}
+  }catch(error){
+   if(sessionValid()){
+    if(error?.code==='DECKPLAY_REQUEST_TIMEOUT'){
+     saveUnconfirmed=true;status.textContent=unknownSaveMessage;
+    }else status.textContent=error.message||'Save could not be confirmed. Your edits are kept. Reopen the listing before trying again.';
+   }
+  }
+  finally{if(sessionValid())lock(false)}
  });
  return {open,reset,confirmHistoryClose};
 })();
