@@ -1985,7 +1985,28 @@ async function deckplaySignOut(){if(!currentUser)return;if(!window.confirm("Sign
 document.getElementById("signOutButton").addEventListener("click",deckplaySignOut);
 document.getElementById("profileSignOut").addEventListener("click",deckplaySignOut);
 document.getElementById("settingsSignOut").addEventListener("click",deckplaySignOut);
-document.getElementById("settingsChangePasswordForm").addEventListener("submit",async e=>{e.preventDefault();const form=e.currentTarget,status=document.getElementById("settingsSecurityStatus");if(form.dataset.pending)return;const p=document.getElementById("settingsNewPassword").value,c=document.getElementById("settingsConfirmPassword").value;if(p!==c){status.textContent="Passwords do not match.";return}if(p.length<8||!/[A-Z]/.test(p)||!/[0-9]/.test(p)||!/[^A-Za-z0-9]/.test(p)){status.textContent="Use 8+ characters, an uppercase letter, number and symbol.";return}form.dataset.pending="true";const button=form.querySelector('[type="submit"]');button.disabled=true;status.textContent="Updating password…";try{const {data,error:sessionError}=await supabaseClient.auth.getSession();if(sessionError)throw sessionError;if(!data.session)throw new Error("Session expired. Sign in again.");const {error}=await supabaseClient.auth.updateUser({password:p});if(error)throw error;form.reset();status.textContent="Password updated successfully."}catch(error){status.textContent=error.message||"Unable to change password."}finally{delete form.dataset.pending;button.disabled=false}});
+async function changePasswordForAccount(owner,epoch,password){
+ const active=()=>currentUser?.id===owner&&listingAccountVersion===epoch;
+ if(!owner||!active())throw Error("Account changed. Sign in again.");
+ const {data,error:sessionError}=await readMarketplaceRequest(supabaseClient.auth.getSession(),8000);
+ if(sessionError)throw sessionError;
+ if(!active()||data?.session?.user?.id!==owner)throw Error("Session expired or account changed. Sign in again.");
+ const {error}=await readMarketplaceRequest(supabaseClient.auth.updateUser({password}),15000);
+ if(!active())throw Error("Account changed. Check your password after signing in again.");
+ if(error)throw error;
+}
+document.getElementById("settingsChangePasswordForm").addEventListener("submit",async e=>{
+ e.preventDefault();const form=e.currentTarget,status=document.getElementById("settingsSecurityStatus");
+ const owner=currentUser?.id,epoch=listingAccountVersion,active=()=>currentUser?.id===owner&&listingAccountVersion===epoch;
+ if(!owner||form.dataset.pending)return;
+ const p=document.getElementById("settingsNewPassword").value,c=document.getElementById("settingsConfirmPassword").value;
+ if(p!==c){status.textContent="Passwords do not match.";return}
+ if(p.length<8||!/[A-Z]/.test(p)||!/[0-9]/.test(p)||!/[^A-Za-z0-9]/.test(p)){status.textContent="Use 8+ characters, an uppercase letter, number and symbol.";return}
+ form.dataset.pending="true";const button=form.querySelector('[type="submit"]');button.disabled=true;status.textContent="Updating password…";
+ try{await changePasswordForAccount(owner,epoch,p);if(active()){form.reset();status.textContent="Password updated successfully."}}
+ catch(error){if(active()){status.textContent=/timed out/i.test(error.message||"")?"Password update could not be confirmed. Sign in again before retrying.":error.message||"Unable to change password.";form.reset()}}
+ finally{if(active()){delete form.dataset.pending;button.disabled=false}}
+});
 document.getElementById("myProfile").addEventListener("click",()=>{closeAccountMenu();showCollectorPage()});
 let profileEditorLoadVersion=0,profileSaveVersion=0;
 function setProfileInterest(value){
@@ -3538,6 +3559,7 @@ function syncInboxDraftUser(){
   closeModal("notificationModal");
   if(!document.getElementById("inboxPage").hidden)selectInboxMessages();
   for(const name of ["profilePageContent","ownSellerRatings"])document.getElementById(name).replaceChildren();
+  const passwordForm=document.getElementById("settingsChangePasswordForm");passwordForm.reset();delete passwordForm.dataset.pending;passwordForm.querySelector('[type="submit"]').disabled=false;document.getElementById("settingsResetPassword").disabled=false;
   for(const name of ["pageHandle","pageBio","pageMeta","settingsAccountEmail","settingsSecurityStatus","composeStatus"])document.getElementById(name).textContent="";
   collectionInquiryDraft=null;++collectionInquiryRequestVersion;const oldInquiryForm=document.getElementById("collectionInquiryForm");oldInquiryForm.reset();delete oldInquiryForm.dataset.pending;delete oldInquiryForm.dataset.deliveryUncertain;oldInquiryForm.querySelectorAll("input,textarea,select,button").forEach(x=>x.disabled=false);document.getElementById("collectionInquiryStatus").textContent="";closeModal("collectionInquiryModal");collectionInquiryRecipient=null;collectionInquiryOwner=null;++publicProfileVersion;document.getElementById("publicProfileContent").replaceChildren();closeModal("publicProfileModal");document.getElementById("profileForm").reset();setProfileInterest("");document.getElementById("collectorAvatar").textContent="C";document.getElementById("collectorHandle").textContent="";
   document.getElementById("pageAvatar").textContent="C";document.getElementById("composeBody").value="";
@@ -4274,13 +4296,19 @@ document.getElementById("detailContent").addEventListener("click",async e=>{
  finally{if(current()){select.disabled=false;renderTradeBundle()}}
 });
 document.getElementById("tradeCashDirection").addEventListener("change",e=>{const field=document.getElementById("tradeCashAmount");field.disabled=e.target.value==="none";field.required=e.target.value!=="none";if(field.disabled)field.value="0";else if(Number(field.value)===0)field.value=""});
+function validTradeCashAmount(amount,direction){
+ if(!["none","sender_pays","recipient_pays"].includes(direction))return false;
+ if(!Number.isFinite(amount)||amount<0||amount>100000)return false;
+ if(Math.abs(amount*100-Math.round(amount*100))>0.0000001)return false;
+ return direction==="none"?amount===0:amount>=0.01;
+}
 document.getElementById("tradeComposeForm").addEventListener("submit",async e=>{
  e.preventDefault();const form=e.currentTarget,status=document.getElementById("tradeOfferStatus");
  if(form.dataset.pending||!currentUser||!tradeTargetId)return;
  const input=document.getElementById("tradeOfferNote"),draft=input.value,note=draft.trim();
  if(!note){status.textContent="Describe your offer.";return}
  const cashDirection=document.getElementById("tradeCashDirection").value,cashAmount=Number(document.getElementById("tradeCashAmount").value);
- if(!Number.isFinite(cashAmount)||cashAmount<0||cashAmount>100000||(cashDirection!=="none"&&cashAmount<=0)){status.textContent="Enter a valid cash amount.";return}
+ if(!validTradeCashAmount(cashAmount,cashDirection)){status.textContent="Enter a cash amount in dollars and cents, no more than two decimal places.";return}
  const userId=currentUser.id,targetId=tradeTargetId,recipientId=tradeRecipientId,offeredIds=selectedTradeInventory(),offeredId=offeredIds[0]||"",accountVersion=messageAccountVersion;
  if(blockedCollectorIds.has(recipientId)){status.textContent="Unblock this collector in Settings before sending a trade.";return}
  if(offeredIds.length>5){status.textContent="Choose up to five listed items.";return}
@@ -4404,7 +4432,7 @@ document.getElementById("counterForm").addEventListener("submit",async e=>{
  const direction=directionInput.value,rawAmount=amountInput.value,rawNote=noteInput.value,amount=direction==="none"?0:Number(rawAmount),note=rawNote.trim();
  if(activeCounterpartyId&&blockedCollectorIds.has(activeCounterpartyId)){status.textContent="Unblock this collector in Settings before sending a counteroffer.";return}
  if(!note){status.textContent="Describe your counterproposal.";return}
- if(!Number.isFinite(amount)||amount<0||amount>100000||(direction!=="none"&&amount<=0)){status.textContent="Enter a valid cash amount.";return}
+ if(!validTradeCashAmount(amount,direction)){status.textContent="Enter a cash amount in dollars and cents, no more than two decimal places.";return}
  const ownerId=currentUser.id,offerId=activeCounterOffer,version=counterComposeVersion,button=form.querySelector('button[type="submit"]');
  const current=()=>currentUser?.id===ownerId&&activeCounterOffer===offerId&&counterComposeVersion===version;
  form.dataset.pending="true";form.setAttribute("aria-busy","true");button.disabled=true;status.textContent="Sending counteroffer…";
