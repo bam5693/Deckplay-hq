@@ -89,6 +89,11 @@ function listingEditorRestoreCatalogChoice(options,saved){
  const known=value&&Array.from(options||[]).some(option=>option.value===value);
  return {selected:known?value:'',custom:known?'':value};
 }
+// Changing a card game invalidates its deck, card and grading identity,
+// but must never erase the seller's actual included-item quantities or contents.
+function listingEditorClearGameIdentity(clear){
+ for(const field of ['tcgEra','tcgSet','tcgCustomSet','tcgCardNumber','tcgVariant','tcgCustomVariant','tcgRarity','tcgEdition','tcgLanguage','sportsSport','sportsBrand','sportsBrandCustom','sportsProductLine','sportsYear','sportsPlayer','gradingCompany','gradingScore','gradingCert','deckLeader','deckCardCount','deckList'])clear(field);
+}
 /* Independent editor controls clone the real seller catalog, without touching creation drafts. */
 window.createListingEditorClassification=(container,status)=>{
  container.innerHTML='<details><summary>Category, condition and item details</summary><label class="check-row"><input type="checkbox" id="editClassificationEnabled"> Change classification and item details</label><p class="file-help">Review your description when changing category. Your existing disclosures are preserved.</p><fieldset id="editClassificationFields" disabled style="border:0;padding:0;min-width:0;max-width:100%"></fieldset></details>';
@@ -128,9 +133,9 @@ window.createListingEditorClassification=(container,status)=>{
    if(previous&&previous!==next){
     lastSelectedEra='';lastSelectedSet='';
     // A card from another game must not inherit its old set, printing or slab.
-    for(const field of ['tcgEra','tcgSet','tcgCustomSet','tcgVariant','tcgCustomVariant','tcgCardNumber','tcgRarity','tcgEdition','sportsSport','sportsBrand','sportsBrandCustom','sportsProductLine','sportsYear','sportsPlayer','gradingCompany','gradingScore','gradingCert'])set(field,'');
+    listingEditorClearGameIdentity(field=>set(field,''));
     lastSelectedSport='';
-    status.textContent='Card game changed. Review the set, card number, printing and grading before saving.';
+    status.textContent='Card game changed. Previous deck, set, card number, printing and grading cleared. Review before saving.';
    }
   }
   if(id==='sportsBrand'){
