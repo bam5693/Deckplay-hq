@@ -68,7 +68,7 @@ window.favoriteActions=(()=>{
    }}
   finally{pending.delete(requestKey);pendingDesired.delete(requestKey);if(valid()){++savedListingsLoadVersion;render()}}
  }
- return {toggle,pending:id=>pending.has(key(id)),uncertain:id=>unconfirmed.has(key(id)),
+ return {toggle,reset(){pending.clear();pendingDesired.clear();unconfirmed.clear()},pending:id=>pending.has(key(id)),uncertain:id=>unconfirmed.has(key(id)),
   reconcile:(owner,epoch)=>{
    // A general Saved refresh may finish before a timed-out write commits.
    // Its snapshot cannot prove whether that particular write succeeded.
