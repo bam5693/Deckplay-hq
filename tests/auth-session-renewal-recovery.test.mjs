@@ -7,11 +7,11 @@ const start=html.indexOf('function applyDeckplayAuthSession(');
 const end=html.indexOf('// Supabase warns',start);
 assert.ok(start>=0&&end>start);
 function harness(){
- const calls=[],pending=[];
+ const calls=[],pending=[];let draftOwner='A';
  const element={classList:{contains:()=>false},replaceChildren(){},textContent:''};
  const ctx=vm.createContext({currentUser:{id:'A'},authSessionGeneration:5,messageAccountVersion:1,blockedCollectorsLoadVersion:0,publicProfileVersion:0,wantedLoadVersion:0,wantedView:'community',
  document:{getElementById:()=>element},window:{},closeModal(){},
- resetSavedListingsForAccount(){calls.push('reset saved')},syncInboxDraftUser(){calls.push('sync drafts');ctx.messageAccountVersion++},
+ resetSavedListingsForAccount(){calls.push('reset saved')},syncInboxDraftUser(){calls.push('sync drafts');const owner=ctx.currentUser?.id||null;if(owner!==draftOwner){draftOwner=owner;ctx.messageAccountVersion++}},
  updateAccountUI(){calls.push('account UI')},startMessageUpdates(){calls.push('messages')},startNotificationUpdates(){calls.push('notifications')},
  loadBlockedCollectors(){ctx.blockedCollectorsLoadVersion++;return new Promise(resolve=>pending.push(resolve))},
  loadSavedListings(){calls.push('saved')},loadListings(){calls.push('listings')},loadWanted(){calls.push('wanted')},render(){calls.push('render')},items:[],listingSource:'ready'});
