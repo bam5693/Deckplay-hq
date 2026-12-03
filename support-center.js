@@ -144,11 +144,126 @@
   const el = id => document.getElementById(id);
   const status = (id, message) => { el(id).textContent = message || ""; };
   const date = value => new Date(value).toLocaleString();
+  // Read-only Support Center queries must settle on mobile connections. A
+  // timeout never means an empty private inbox; late responses are ignored.
+  async function boundedSupportRead(request, timeoutMs = 12000) {
+    let timer;
+    try {
+      return await Promise.race([
+        Promise.resolve(request),
+        new Promise((_,reject) => {
+          timer = setTimeout(() => reject(Error("Support request timed out. Refresh to retry.")), timeoutMs);
+        })
+      ]);
+    } finally {
+      if(timer !== undefined)clearTimeout(timer);
+    }
+  }
+
+  // A timed-out mutation may still finish on the server. Never label an
+  // uncertain ticket/reply/status write as failed or silently retry it.
+  async function boundedSupportWrite(request,timeoutMs=20000) {
+    let timer;
+    try {
+      return await Promise.race([
+        Promise.resolve(request),
+        new Promise((_,reject)=>{
+          timer=setTimeout(()=>reject(Object.assign(
+            Error("Support write status is unconfirmed."),{code:"DECKPLAY_WRITE_UNCONFIRMED"}
+          )),timeoutMs);
+        })
+      ]);
+    } finally {
+      if(timer!==undefined)clearTimeout(timer);
+    }
+  }
+  // The database migration must be deployed and reviewed BEFORE enabling this
+  // switch in an approved release. No auto-detection or unsafe RPC fallback.
+  // Default false preserves legacy staging/production until the rollout gate.
+  // A failed transport is not proof that the server rolled back the write.
+  // Known SQL/PostgREST rejections are still retryable; ambiguous network loss
+  // must keep the submitted draft and prevent blind duplicates even in legacy.
+  function supportWriteOutcomeUnknown(error){
+    if(error?.code==="DECKPLAY_WRITE_UNCONFIRMED")return true;
+    const code=String(error?.code||"").toUpperCase();
+    if(["ECONNRESET","ETIMEDOUT","ERR_NETWORK","NETWORK_ERROR","ABORT_ERR"].includes(code))
+      return true;
+    const message=String(error?.message||"");
+    return /failed to fetch|fetch failed|network request failed|networkerror|connection reset|connection lost|request timed out|network timeout/i.test(message)
+      && !(Number(error?.status)>0);
+  }
+  const supportRequestIdsEnabled=()=>typeof window!=="undefined"
+    && window.DECKPLAY_SUPPORT_REQUEST_IDS_V1===true;
+  const supportRpcNames=Object.freeze({
+    create_support_ticket:"create_support_ticket_once",
+    reply_support_ticket:"reply_support_ticket_once",
+    set_support_ticket_status:"set_support_ticket_status_once"
+  });
+  // In-tab only: preserve each logical request ID for a safe exact-payload
+  // retry after network errors. No private support contents go to browser storage.
+  const supportWriteKeys=new Map();
+  const supportWriteScope=(name,params)=>
+    userId+":"+name+":"+(params.p_ticket_id||"new");
+  function supportWriteRpc(name,params){
+    if(!Object.prototype.hasOwnProperty.call(supportRpcNames,name))
+      throw Error("Unsupported support write operation.");
+    if(!supportRequestIdsEnabled())return supabaseClient.rpc(name,params);
+    const scope=supportWriteScope(name,params),payload=JSON.stringify(params);
+    let entry=supportWriteKeys.get(scope);
+    if(!entry||entry.payload!==payload){
+      // No legacy fallback if secure UUID generation is unavailable.
+      const uuid=typeof crypto!=="undefined"&&typeof crypto.randomUUID==="function"
+        ?crypto.randomUUID():null;
+      if(!uuid||!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(uuid))
+        throw Error("Secure support request IDs are unavailable. Nothing was submitted.");
+      entry={owner:userId,payload,uuid};
+      supportWriteKeys.set(scope,entry);
+    }
+    return supabaseClient.rpc(supportRpcNames[name],{...params,p_request_id:entry.uuid});
+  }
+  // A deliberate user retry is safe only if the backend request-key feature
+  // is enabled AND the submitted content exactly matches the original RPC.
+  // Otherwise the user must inspect history before initiating a new action.
+  function canReplaySupportWrite(name,params){
+    if(!supportRequestIdsEnabled()||!userId)return false;
+    const entry=supportWriteKeys.get(supportWriteScope(name,params));
+    return entry?.owner===userId&&entry.payload===JSON.stringify(params);
+  }
+  // Track writes independently of the shared modal buttons. A write can be
+  // accepted by the server after its view is closed or reopened; never let
+  // stale completion silently make the old operation look unsent.
+  const pendingSupportWrites=new Map();
+  const pendingSupportScope=(name,id)=>name+":"+(id||"new");
+  function markSupportUnconfirmed(name,id){
+    if(name==="create_support_ticket")createUnconfirmed=true;
+    else if(name==="reply_support_ticket"&&id)replyUnconfirmed.add(id);
+    else if(name==="set_support_ticket_status"&&id)statusUnconfirmed.add(id);
+  }
+  function beginPendingSupportWrite(name,id,owner,token,view){
+    pendingSupportWrites.set(pendingSupportScope(name,id),{name,id,owner,token,view});
+  }
+  function finishPendingSupportWrite(name,id,owner,token){
+    const scope=pendingSupportScope(name,id),pending=pendingSupportWrites.get(scope);
+    if(!pending||pending.owner!==owner||pending.token!==token)return;
+    pendingSupportWrites.delete(scope);
+    // Completion outside the original modal visit cannot prove that the UI
+    // saw the outcome. Requiring verification prevents a blind duplicate.
+    if(userId===owner&&(viewGeneration!==pending.view||!modal.classList.contains("open")))
+      markSupportUnconfirmed(name,id);
+  }
+  function confirmSupportWrite(name,params,owner){
+    if(!supportRequestIdsEnabled()||userId!==owner)return;
+    const scope=supportWriteScope(name,params),entry=supportWriteKeys.get(scope);
+    if(entry?.owner===owner&&entry.payload===JSON.stringify(params))
+      supportWriteKeys.delete(scope);
+  }
   const labels = {open:"Open",waiting_on_staff:"Waiting on support",waiting_on_user:"Waiting on collector",resolved:"Resolved"};
   const nextSteps = {open:"Your ticket has been recorded. Check My tickets for updates; no response time is guaranteed.",waiting_on_staff:"Your ticket is waiting on support. You can check this page for replies.",waiting_on_user:"Support is waiting for your response. Read the replies below and respond if more information is needed.",resolved:"This ticket is marked resolved. If the problem continues, open a new support ticket."};
   let userId = null, generation = 0, isStaff = false, staffView = false, staffSafetyOnly = false, staffSort = "newest", ticketFilter = "all", ticketCategory = "all", feedbackQueueSubject = null, selected = null, tickets = [], ticketOffset = 0, ticketListRequest = 0, loadingTickets = false, moreTickets = false, replyOffset = 0, moreReplies = false, loadingReplies = false, replyRequest = 0, returnToFeedback = false, returnTopic = "feedback", feedbackMode = false, tradeConcernMode = false, listingReportId = null, pendingReportId = null, viewGeneration = 0, createRequest = 0, replySubmitRequest = 0, statusSubmitRequest = 0;
   // Drafts are tab-memory only, keyed by ticket and purged on account/view reset.
   const replyDrafts = new Map();
+  let createUnconfirmed=false;
+  const replyUnconfirmed=new Set(),statusUnconfirmed=new Set();
   // Unsaved beta feedback stays only in this tab and only for the same account.
   // Do not use localStorage: shared devices must not retain private feedback.
   let feedbackDraft = null;
@@ -287,7 +402,18 @@
   // Read refreshes increment generation. Writes must instead survive unrelated
   // ticket-list refreshes, while still being discarded after account/view changes.
   const validWrite = (v,u) => v === viewGeneration && userId === u && modal.classList.contains("open");
-  function clearPrivate() {
+  function clearPrivate(retainUnconfirmed=false) {
+    // Reopening for the SAME owner must not erase evidence of an ambiguous
+    // server write. An account change always purges all private warning state.
+    if(!retainUnconfirmed){
+      createUnconfirmed=false;replyUnconfirmed.clear();statusUnconfirmed.clear();
+      supportWriteKeys.clear();pendingSupportWrites.clear();
+    } else {
+      // A still-running write from the previous visit is unconfirmed.
+      // Preserve only the current owner's state and drafts.
+      for(const pending of pendingSupportWrites.values())
+        if(pending.owner===userId)markSupportUnconfirmed(pending.name,pending.id);
+    }
     ++createRequest; // A stale request must never unlock another account's submit button.
     el("supportNewForm").querySelector('button[type="submit"]').disabled = false;
     ++replySubmitRequest; // Invalidate any previous account's pending reply.
@@ -296,7 +422,10 @@
     el("supportSetStatus").disabled = false;
     ++ticketListRequest; loadingTickets = false; moreTickets = false; ticketOffset = 0;
     el("supportLoadMore").hidden = true; el("supportLoadMore").disabled = false;
-    selected = null; tickets = []; replyDrafts.clear(); isStaff = false; staffView = false; staffSafetyOnly = false; staffSort = "newest"; ticketFilter = "all"; ticketCategory = "all";
+    selected = null; tickets = [];
+    if(!retainUnconfirmed)replyDrafts.clear();
+    else for(const id of replyDrafts.keys())if(!replyUnconfirmed.has(id))replyDrafts.delete(id);
+    isStaff = false; staffView = false; staffSafetyOnly = false; staffSort = "newest"; ticketFilter = "all"; ticketCategory = "all";
     el("supportStaffSort").value = "newest";el("supportStaffSortWrap").hidden = true;
     el("supportTicketCategory").value = "all"; el("supportTicketCategory").disabled = false;
     feedbackQueueSubject=null;el("supportFeedbackQueueNotice").hidden=true;el("supportFeedbackQueueLabel").textContent="";
@@ -465,15 +594,21 @@
   modal.addEventListener("click",e=>{if(e.target===modal)closeModal(modal.id)});
   async function show() {
     ++viewGeneration;
-    userId = currentUser?.id || null;
-    clearPrivate();
-    // Ordinary support opens blank; the feedback action may restore only the
-    // same account's tab-memory draft, never a previous collector's.
+    const nextOwner=currentUser?.id||null;
+    const retainUnconfirmed=!!nextOwner&&nextOwner===userId;
+    userId=nextOwner;
+    clearPrivate(retainUnconfirmed);
+    // Keep an unresolved ticket request visible for the same account. Ordinary
+    // opening remains blank; account changes always purge all private drafts.
     if(feedbackDraft && feedbackDraft.owner!==userId)feedbackDraft=null;
-    el("supportNewForm").reset();
-    setTradeConcernMode(false);
-    setFeedbackMode(false);
-    setListingReportMode(null);
+    if(!retainUnconfirmed||!createUnconfirmed){
+      el("supportNewForm").reset();
+      setTradeConcernMode(false);
+      setFeedbackMode(false);
+      setListingReportMode(null);
+    }
+    if(createUnconfirmed)
+      status("supportCreateStatus","Ticket creation is unconfirmed. Check My tickets before retrying. Your draft is preserved.");
     el("supportPrivate").hidden = !userId;
     el("supportSignIn").hidden = !!userId;
     openModal(modal.id);
@@ -485,7 +620,7 @@
     const v=viewGeneration,u=userId;
     void loadTickets();
     try{
-      const {data,error}=await supabaseClient.rpc("is_deckplay_moderator");
+      const {data,error}=await boundedSupportRead(supabaseClient.rpc("is_deckplay_moderator"),8000);
       if(error)throw error;
       if(!validWrite(v,u))return;
       isStaff=data===true;
@@ -509,10 +644,10 @@
     el("supportStaffSafetyCount").textContent="—";
     status("supportStaffOverviewStatus","Loading live queue totals…");
     try{
-      const [open,safety]=await Promise.all([
+      const [open,safety]=await boundedSupportRead(Promise.all([
         supabaseClient.from("support_tickets").select("id",{count:"exact",head:true}).neq("status","resolved"),
         supabaseClient.from("support_tickets").select("id",{count:"exact",head:true}).eq("category","safety").neq("status","resolved")
-      ]);
+      ]),12000);
       if(!current())return;
       if(open.error||safety.error||!Number.isSafeInteger(open.count)||!Number.isSafeInteger(safety.count)||open.count<0||safety.count<0)throw Error("Queue totals unavailable");
       el("supportStaffOpenCount").textContent=String(open.count);
@@ -534,8 +669,8 @@
     status("supportFeedbackOverviewStatus","Loading opt-in feedback counts…");
     try{
       const subjects=Object.values(feedbackQueueSubjects);
-      const results=await Promise.all(subjects.map(subject=>supabaseClient.from("support_tickets")
-        .select("id",{count:"exact",head:true}).eq("category","other").eq("subject",subject)));
+      const results=await boundedSupportRead(Promise.all(subjects.map(subject=>supabaseClient.from("support_tickets")
+        .select("id",{count:"exact",head:true}).eq("category","other").eq("subject",subject))),12000);
       if(!current())return;
       if(results.some(result=>result.error||!Number.isSafeInteger(result.count)||result.count<0))throw Error("Feedback totals unavailable");
       results.forEach((result,index)=>{el(ids[index]).textContent=String(result.count)});
@@ -548,6 +683,27 @@
   }
   // Load older tickets in 40-row pages. The extra row detects whether another
   // page exists; all filters run on the server before pagination.
+  // Do not retain any privileged ticket contents after role verification fails.
+  function revokeStaffTicketView(){
+    ++generation;++viewGeneration;++ticketListRequest;++replyRequest;++replySubmitRequest;++statusSubmitRequest;
+    isStaff=false;staffView=false;staffSafetyOnly=false;selected=null;tickets=[];moreTickets=false;loadingTickets=false;loadingReplies=false;ticketOffset=0;replyOffset=0;
+    for(const pending of pendingSupportWrites.values())if(pending.owner===userId&&pending.name==="create_support_ticket")createUnconfirmed=true;
+    replyDrafts.clear();supportWriteKeys.clear();pendingSupportWrites.clear();replyUnconfirmed.clear();statusUnconfirmed.clear();
+    for(const name of ["supportTicketList","supportReplies"])el(name).replaceChildren();
+    for(const name of ["supportTicketTitle","supportTicketBody","supportTicketState","supportTicketNextStep","supportReplyStatus","supportRepliesStatus","supportStaffStatusHint"])el(name).textContent="";
+    el("supportReplyBody").value="";el("supportTicketDetail").hidden=true;
+    for(const name of ["supportStaff","supportStaffSafety","supportStaffOverview","supportStaffControls","supportLoadMore","supportRepliesLoadMore","supportRepliesRetry","supportStaffSortWrap"])el(name).hidden=true;
+    for(const name of ["supportStaffOpenCount","supportStaffSafetyCount","supportFeedbackEmptyCount","supportFeedbackDiscoveryCount","supportFeedbackContactCount"])el(name).textContent="—";
+    status("supportListStatus","Staff access could not be verified. Private queue cleared. Select My tickets to continue.");
+  }
+  async function verifyStaffTicketView(v,u){
+    try{
+      const {data,error}=await boundedSupportRead(supabaseClient.rpc("is_deckplay_moderator"),8000);
+      if(!valid(v,u))return false;
+      if(error||data!==true){revokeStaffTicketView();return false}
+      return true;
+    }catch(error){if(valid(v,u))revokeStaffTicketView();return false}
+  }
   async function loadTickets(append = false) {
     if (!userId || (append && (loadingTickets || !moreTickets))) return;
     const request = ++ticketListRequest, v = ++generation, u = userId;
@@ -560,6 +716,8 @@
     // A transient network failure must not erase readable ticket history.
     status("supportListStatus", append ? "Loading older tickets…" : "Loading private tickets…");
     try {
+      if(staffView&&(!isStaff||!await verifyStaffTicketView(v,u)))return;
+      if(!valid(v,u)||request!==ticketListRequest)return;
       let query = supabaseClient.from("support_tickets")
         .select("id,owner_id,category,subject,body,status,created_at,updated_at")
         .order("updated_at",{ascending:staffView && isStaff && staffSort === "oldest"}).order("id",{ascending:staffView && isStaff && staffSort === "oldest"})
@@ -572,10 +730,16 @@
       if (ticketCategory !== "all") query = query.eq("category",ticketCategory);
       // Staff-only drill-down: a fixed subject filter runs before pagination.
       if (staffView && isStaff && feedbackQueueSubject) query = query.eq("subject",feedbackQueueSubject);
-      const {data,error} = await query;
+      const {data,error} = await boundedSupportRead(query,12000);
       if (error) throw error;
       if (!valid(v,u) || request !== ticketListRequest) return;
-      const rows = data || [];
+      // Missing/malformed private data is NOT an empty inbox. Reject even an
+      // apparently successful response if it contains another owner's ticket.
+      if(!Array.isArray(data) || data.some(row =>
+        !row || typeof row.id !== "string" || typeof row.subject !== "string" ||
+        (!staffView && row.owner_id !== u)
+      ))throw Error("Private ticket response could not be verified.");
+      const rows = data;
       const page = rows.slice(0,40);
       moreTickets = rows.length > 40;
       ticketOffset = offset + page.length;
@@ -606,6 +770,7 @@
       }
     } catch (error) {
       if (valid(v,u) && request === ticketListRequest) {
+        if(staffView){revokeStaffTicketView();return}
         if (append) {
           loadMore.hidden = false;
           status("supportListStatus", "Could not load older tickets. Retry.");
@@ -624,7 +789,8 @@
   el("supportLoadMore").addEventListener("click", () => { void loadTickets(true); });
   async function showTicket(id){
     const ticket=tickets.find(t=>t.id===id);
-    if(!ticket)return;
+    if(!ticket||(!staffView&&ticket.owner_id!==userId))return;
+    if(staffView){const v=generation,u=userId;if(!await verifyStaffTicketView(v,u)||!valid(v,u))return;}
     // A pending reply belongs to its original ticket. Switching tickets must
     // unlock the new composer without allowing the old response to unlock it.
     if(selected!==id){
@@ -652,7 +818,11 @@
     el("supportRepliesRetry").hidden = true;
     el("supportReplies").textContent="Loading replies…";
     status("supportRepliesStatus","");
-    status("supportReplyStatus","");
+    status("supportReplyStatus",replyUnconfirmed.has(id)
+      ?"Reply status is unconfirmed. Check this ticket's replies before retrying. Your draft is preserved."
+      :statusUnconfirmed.has(id)
+        ?"Ticket status change is unconfirmed. Refresh and verify the current status before changing it again."
+        :"");
     await loadReplies(id, false, viewGeneration, u);
 
   }
@@ -669,13 +839,15 @@
     status("supportRepliesStatus", append ? "Loading earlier replies…" : "");
     if (!append) el("supportRepliesRetry").hidden = true;
     try {
-      const {data,error}=await supabaseClient.from("support_ticket_replies")
+      const {data,error}=await boundedSupportRead(supabaseClient.from("support_ticket_replies")
         .select("id,author_id,is_staff,body,created_at")
         .eq("ticket_id",id).order("created_at",{ascending:false}).order("id",{ascending:false})
-        .range(offset,offset+40);
+        .range(offset,offset+40),12000);
       if(error)throw error;
       if(!validWrite(v,u)||selected!==id||request!==replyRequest)return;
-      const rows=data||[];
+      if(!Array.isArray(data)||data.some(row=>!row||typeof row.id!=="string"||typeof row.body!=="string"))
+        throw Error("Private replies could not be verified.");
+      const rows=data;
       const page=rows.slice(0,40);
       replyOffset=offset+page.length;
       moreReplies=rows.length>40;
@@ -827,14 +999,23 @@
       feedbackMode,tradeConcernMode,listingReportId];
     const sentDraft=JSON.stringify(draftState()),request=++createRequest;
     if(feedbackMode)captureFeedbackDraft();
-    button.disabled=true;status("supportCreateStatus","Submitting…");
+    const createArgs={
+      p_category:reportId?"safety":feedbackMode?"other":tradeKind?tradeKind.category:el("supportCategory").value,
+      p_subject:subject,p_body:body
+    };
+    if(createUnconfirmed&&!canReplaySupportWrite("create_support_ticket",createArgs)){
+      status("supportCreateStatus","Ticket status is unconfirmed. Check My tickets before any new submission. To safely retry in request-ID mode, restore your exact original ticket details.");
+      return;
+    }
+    const resumingCreate=createUnconfirmed;
+    button.disabled=true;status("supportCreateStatus",resumingCreate?"Checking previous ticket request…":"Submitting…");
+    beginPendingSupportWrite("create_support_ticket",null,u,request,v);
     try{
-      const {data,error}=await supabaseClient.rpc("create_support_ticket",{
-        p_category:reportId?"safety":feedbackMode?"other":tradeKind?tradeKind.category:el("supportCategory").value,p_subject:subject,
-        p_body:body
-      });
+      const {data,error}=await boundedSupportWrite(supportWriteRpc("create_support_ticket",createArgs),20000);
       if(error)throw error;
       if(!validWrite(v,u))return;
+      confirmSupportWrite("create_support_ticket",createArgs,u);
+      createUnconfirmed=false;
       const newerDraft=JSON.stringify(draftState())!==sentDraft;
       if(!newerDraft){
         if(feedbackMode){feedbackDraft=null;el("supportFeedbackDiscard").hidden=true;}
@@ -852,8 +1033,20 @@
       modal.querySelectorAll("[data-support-filter]").forEach(item => item.setAttribute("aria-pressed", String(item.dataset.supportFilter === "all")));
       status("supportCreateStatus",newerDraft?"Ticket created. Your newer draft is preserved.":"Ticket created. You can follow replies below.");
       await loadTickets();
-    }catch(error){if(validWrite(v,u))status("supportCreateStatus",error.message||"Could not create ticket. Try again.")}
-    finally{if(request===createRequest)button.disabled=false}
+    }catch(error){
+      if(validWrite(v,u)){
+        if(supportWriteOutcomeUnknown(error)){
+          createUnconfirmed=true;
+          status("supportCreateStatus",supportRequestIdsEnabled()
+            ?"Ticket creation is unconfirmed. Check My tickets. You may manually retry with identical details; the original request ID will be reused."
+            :"Ticket creation is unconfirmed. Check My tickets before attempting another submission. Your draft is preserved.");
+        }else status("supportCreateStatus",error.message||"Could not create ticket. Try again.");
+      }
+    }
+    finally{
+      finishPendingSupportWrite("create_support_ticket",null,u,request);
+      if(request===createRequest)button.disabled=false;
+    }
   });
   const updateReplyCount=()=>{el("supportReplyCount").textContent=el("supportReplyBody").value.length+" / 3000 characters";};
   updateReplyCount();
@@ -866,7 +1059,8 @@
     if(!selected||!userId)return;
     const form=e.currentTarget,button=form.querySelector('button[type="submit"]');
     if(button.disabled)return;
-    const id=selected,u=userId,v=viewGeneration,request=++replySubmitRequest;
+    const id=selected,u=userId,v=viewGeneration;
+    const request=++replySubmitRequest;
     // Snapshot the submitted text. Collectors may keep typing while the RPC is in flight.
     // Never erase a newer draft just because an older version was accepted.
     const submittedRaw=el("supportReplyBody").value;
@@ -881,32 +1075,68 @@
       el("supportReplyBody").focus();
       return;
     }
-    button.disabled=true;status("supportReplyStatus","Sending…");
+    // Snapshot the submitted body even if autofill or an accessibility tool
+    // updated the input without firing an input event. A late edit replaces
+    // this snapshot, and only exact successful submissions remove it.
+    replyDrafts.set(id,submittedRaw);
+    const replyArgs={p_ticket_id:id,p_body:submittedBody};
+    if(replyUnconfirmed.has(id)&&!canReplaySupportWrite("reply_support_ticket",replyArgs)){
+      status("supportReplyStatus","Reply status is unconfirmed. Check the replies before sending. Request-ID retries require the exact original reply text.");
+      return;
+    }
+    const resumingReply=replyUnconfirmed.has(id);
+    button.disabled=true;status("supportReplyStatus",resumingReply?"Checking previous reply request…":"Sending…");
+    beginPendingSupportWrite("reply_support_ticket",id,u,request,v);
     try{
-      const {error}=await supabaseClient.rpc("reply_support_ticket",{p_ticket_id:id,p_body:submittedBody});
+      const {error}=await boundedSupportWrite(supportWriteRpc("reply_support_ticket",replyArgs),20000);
       if(error)throw error;
       if(!validWrite(v,u))return;
+      confirmSupportWrite("reply_support_ticket",replyArgs,u);
+      replyUnconfirmed.delete(id);
       if(replyDrafts.get(id)===submittedRaw)replyDrafts.delete(id);
       if(selected!==id)return; // Never erase or overwrite the other ticket's draft.
       if(el("supportReplyBody").value===submittedRaw){el("supportReplyBody").value="";updateReplyCount();}
       const newerDraftSaved=replyDrafts.has(id);
       await loadTickets(); // Refresh reopens the ticket and clears the previous status line.
       if(validWrite(v,u)&&selected===id)status("supportReplyStatus",newerDraftSaved?"Reply sent. Your newer draft is saved.":"Reply sent.");
-    }catch(error){if(validWrite(v,u)&&selected===id)status("supportReplyStatus",error.message||"Reply failed. Your text is preserved.")}
-    finally{if(request===replySubmitRequest)button.disabled=false}
+    }catch(error){
+      if(validWrite(v,u)){
+        if(supportWriteOutcomeUnknown(error)){
+          replyUnconfirmed.add(id);
+          if(selected===id)status("supportReplyStatus",supportRequestIdsEnabled()
+            ?"Reply unconfirmed. Check this ticket's replies. An identical manual retry will reuse the original request ID."
+            :"Reply status is unconfirmed. Check this ticket's replies before sending again. Your text is preserved.");
+        }else if(selected===id)status("supportReplyStatus",error.message||"Reply failed. Your text is preserved.");
+      }
+    }
+    finally{
+      finishPendingSupportWrite("reply_support_ticket",id,u,request);
+      if(request===replySubmitRequest)button.disabled=false;
+    }
   });
   el("supportSetStatus").addEventListener("click",async e=>{
     if(!isStaff||!selected||!userId)return;
     const button=e.currentTarget,id=selected,u=userId,v=viewGeneration;
     if(button.disabled)return;
     const request=++statusSubmitRequest, nextStatus=el("supportStatusSelect").value;
+    const statusArgs={p_ticket_id:id,p_status:nextStatus};
+    if(statusUnconfirmed.has(id)&&!canReplaySupportWrite("set_support_ticket_status",statusArgs)){
+      status("supportReplyStatus","Ticket status change is unconfirmed. Verify its current status. An exact request-ID replay requires the original status choice.");
+      return;
+    }
+    const resumingStatus=statusUnconfirmed.has(id);
     // Status updates are tied to the original ticket and account, not the
     // shared button. A delayed response must not unlock another pending save.
     button.disabled=true;
-    status("supportReplyStatus","Saving ticket status…");
+    status("supportReplyStatus",resumingStatus?"Checking previous status change…":"Saving ticket status…");
+    beginPendingSupportWrite("set_support_ticket_status",id,u,request,v);
     try{
-      const {error}=await supabaseClient.rpc("set_support_ticket_status",{p_ticket_id:id,p_status:nextStatus});
+      const {error}=await boundedSupportWrite(supportWriteRpc("set_support_ticket_status",statusArgs),20000);
       if(error)throw error;
+      if(validWrite(v,u)){
+        confirmSupportWrite("set_support_ticket_status",statusArgs,u);
+        statusUnconfirmed.delete(id);
+      }
       if(validWrite(v,u)&&selected===id&&request===statusSubmitRequest){
         await loadTickets();
         if(validWrite(v,u)&&selected===id&&request===statusSubmitRequest){
@@ -915,15 +1145,22 @@
         }
       }
     }catch(error){
-      if(validWrite(v,u)&&selected===id&&request===statusSubmitRequest)
-        status("supportReplyStatus",error.message||"Could not update ticket status.");
+      if(validWrite(v,u)&&request===statusSubmitRequest){
+        if(supportWriteOutcomeUnknown(error)){
+          statusUnconfirmed.add(id);
+          if(selected===id)status("supportReplyStatus",supportRequestIdsEnabled()
+            ?"Ticket status unconfirmed. Refresh the ticket; an identical manual retry reuses the original request ID."
+            :"Ticket status is unconfirmed. Refresh and verify the ticket before changing status again.");
+        }else if(selected===id)status("supportReplyStatus",error.message||"Could not update ticket status.");
+      }
     }finally{
+      finishPendingSupportWrite("set_support_ticket_status",id,u,request);
       if(request===statusSubmitRequest)button.disabled=false;
     }
   });
   supabaseClient.auth.onAuthStateChange((_event,session)=>{
     const next=session?.user?.id||null;
-    if(next===userId)return;
+    if(next===userId){if(isStaff&&modal.classList.contains("open")){revokeStaffTicketView();}return;}
     userId=next;++generation;++viewGeneration;feedbackDraft=null;clearPrivate();
     el("supportFeedbackDiscard").hidden=true;
     el("supportNewForm").reset(); // Never carry a private draft into another account.
