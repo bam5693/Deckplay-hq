@@ -22,17 +22,44 @@ window.createListingEditorPhotos=(container,status)=>{
   if(replace){if(replaceIndex==null||!entries[replaceIndex]){fresh.forEach(release);return}release(entries[replaceIndex]);entries.splice(replaceIndex,1,fresh[0]);fresh.slice(1).forEach(release)}else entries.push(...fresh);
   status.textContent='Photo changes are ready to save.';render();
  }
+ // Rebuilding photo tiles detaches the clicked button. Restore a useful
+ // keyboard destination rather than sending focus back to the page body.
+ function focusPhotoButton(action,index){
+  const button=container.querySelector('[data-edit-photo="'+action+'"][data-photo-index="'+index+'"]');
+  if(button&&!button.disabled)button.focus();
+ }
  container.addEventListener('click',e=>{
   if(locked)return;
-  if(e.target.closest('[data-edit-add]'))container.querySelector('#editListingPhotoInput').click();
-  if(e.target.closest('[data-edit-camera]'))container.querySelector('#editListingCameraInput').click();
-  const button=e.target.closest('[data-edit-photo]');if(!button)return;const i=Number(button.dataset.photoIndex);if(!entries[i])return;
-  if(button.dataset.editPhoto==='remove'){release(entries[i]);entries.splice(i,1)}
-  if(button.dataset.editPhoto==='cover')entries.unshift(...entries.splice(i,1));
-  if(button.dataset.editPhoto==='replace'){replaceIndex=i;container.querySelector('#editListingReplaceInput').click()}
-  render();
+  if(e.target.closest('[data-edit-add]')){container.querySelector('#editListingPhotoInput').click();return}
+  if(e.target.closest('[data-edit-camera]')){container.querySelector('#editListingCameraInput').click();return}
+  const button=e.target.closest('[data-edit-photo]');if(!button)return;
+  const i=Number(button.dataset.photoIndex);if(!Number.isInteger(i)||!entries[i])return;
+  if(button.dataset.editPhoto==='remove'){
+   release(entries[i]);entries.splice(i,1);render();
+   status.textContent=entries.length?'Photo removed. Save changes to publish.':'Add at least one photo before saving.';
+   if(entries.length)focusPhotoButton('remove',Math.min(i,entries.length-1));
+   else container.querySelector('[data-edit-add]')?.focus();
+   return;
+  }
+  if(button.dataset.editPhoto==='cover'){
+   entries.unshift(...entries.splice(i,1));render();
+   status.textContent='Cover photo updated. Save changes to publish.';
+   // The new Cover button is disabled. Focus the enabled Replace button.
+   focusPhotoButton('replace',0);
+   return;
+  }
+  if(button.dataset.editPhoto==='replace'){
+   replaceIndex=i;
+   // Do not replace the focused tile before the native file picker returns.
+   container.querySelector('#editListingReplaceInput').click();
+  }
  });
- container.addEventListener('change',e=>{if(e.target.type==='file'){add(e.target.files,e.target.id==='editListingReplaceInput');e.target.value=''}});
+ container.addEventListener('change',e=>{
+  if(e.target.type!=='file')return;
+  const replacing=e.target.id==='editListingReplaceInput',index=replaceIndex;
+  add(e.target.files,replacing);e.target.value='';
+  if(replacing&&index!=null&&entries[index])focusPhotoButton('replace',index);
+ });
  async function upload(owner,valid){
   if(!dirty())return null;if(entries.length<1||entries.length>5)throw Error('Keep at least one photo and no more than five.');
   const selection=[...entries];
