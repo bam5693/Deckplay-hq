@@ -1310,7 +1310,7 @@ function updateAccountUI(){
  const button=document.getElementById("accountButton"),label=document.getElementById("accountLabel"),avatar=document.getElementById("headerAvatar");
  const user=currentUser;
  label.textContent=user?(user.user_metadata?.username?"@"+user.user_metadata.username:user.user_metadata?.display_name||user.email?.split("@")[0]||"My account")+" ▾":"Sign in";
- avatar.hidden=!user;if(!user){document.getElementById("headerUnread").hidden=true;document.getElementById("menuUnread").hidden=true;document.getElementById("menuTradeUnread").hidden=true;}
+ avatar.hidden=!user;if(!user){avatar.textContent="";avatar.style.backgroundImage="none";document.getElementById("headerUnread").hidden=true;document.getElementById("menuUnread").hidden=true;document.getElementById("menuTradeUnread").hidden=true;}
  if(user){avatar.textContent=(user.user_metadata?.username||user.email||"C").charAt(0).toUpperCase();avatar.style.backgroundImage="none";refreshHeaderAvatar(user.id)}
  document.getElementById("accountMenu").hidden=true;button.setAttribute("aria-expanded","false");
  button.title=user?"Open your account and profile":"Sign in or create an account";
@@ -3551,7 +3551,7 @@ function syncInboxDraftUser(){
   for(const name of ["messageInbox","inboxNotificationList","notificationList","priceOffersList","tradeOffersList"])document.getElementById(name).replaceChildren();
   // Never show the former collector's unread counts or activity sheet during an account switch.
   ++notificationCenterLoadVersion;++notificationCountLoadVersion;
-  for(const name of ["headerUnread","menuUnread","menuTradeUnread","notificationBadge","dockNotifications"]){
+  for(const name of ["headerUnread","menuUnread","menuTradeUnread","notificationBadge","dockNotifications","dockUnread"]){
    const badge=document.getElementById(name);if(!badge)continue;
    badge.hidden=true;badge.textContent="";badge.removeAttribute("aria-label");
   }
@@ -3559,6 +3559,8 @@ function syncInboxDraftUser(){
   closeModal("notificationModal");
   if(!document.getElementById("inboxPage").hidden)selectInboxMessages();
   for(const name of ["profilePageContent","ownSellerRatings"])document.getElementById(name).replaceChildren();
+  priceOfferListingId=null;priceOfferPending=false;++priceOfferContextVersion;++priceOfferDraftVersion;
+  const priceOfferButton=document.getElementById("priceOfferForm").querySelector('button[type="submit"]');priceOfferButton.disabled=false;priceOfferButton.textContent="Send offer";document.getElementById("priceOfferForm").reset();document.getElementById("priceOfferContext").textContent="";document.getElementById("priceOfferStatus").textContent="";document.getElementById("detailContent").replaceChildren();closeModal("detailModal");
   const passwordForm=document.getElementById("settingsChangePasswordForm");passwordForm.reset();delete passwordForm.dataset.pending;passwordForm.querySelector('[type="submit"]').disabled=false;document.getElementById("settingsResetPassword").disabled=false;
   for(const name of ["pageHandle","pageBio","pageMeta","settingsAccountEmail","settingsSecurityStatus","composeStatus"])document.getElementById(name).textContent="";
   collectionInquiryDraft=null;++collectionInquiryRequestVersion;const oldInquiryForm=document.getElementById("collectionInquiryForm");oldInquiryForm.reset();delete oldInquiryForm.dataset.pending;delete oldInquiryForm.dataset.deliveryUncertain;oldInquiryForm.querySelectorAll("input,textarea,select,button").forEach(x=>x.disabled=false);document.getElementById("collectionInquiryStatus").textContent="";closeModal("collectionInquiryModal");collectionInquiryRecipient=null;collectionInquiryOwner=null;++publicProfileVersion;document.getElementById("publicProfileContent").replaceChildren();closeModal("publicProfileModal");document.getElementById("profileForm").reset();setProfileInterest("");document.getElementById("collectorAvatar").textContent="C";document.getElementById("collectorHandle").textContent="";
@@ -3575,11 +3577,11 @@ function rememberInboxDraft(){
 function resizeInboxComposer(input){if(!input)return;input.style.height="auto";const full=input.scrollHeight;input.style.height=Math.min(full,130)+"px";input.style.overflowY=full>130?"auto":"hidden"}
 function updateInboxLengthHint(input){const hint=input?.closest(".chat-composer")?.querySelector(".chat-length-hint");if(!hint)return;const remaining=input.maxLength-input.value.length;hint.hidden=remaining>200;hint.textContent=remaining===0?"Message limit reached":remaining+" "+(remaining===1?"character":"characters")+" remaining"}
 document.getElementById("messageInbox").addEventListener("input",e=>{if(e.target.matches(".chat-composer textarea")){rememberInboxDraft();resizeInboxComposer(e.target);updateInboxLengthHint(e.target);const send=e.target.closest("form")?.querySelector('button[type="submit"]');if(send&&!e.target.readOnly)send.disabled=!e.target.value.trim()}});
-function inboxTradeCounterHtml(x,userId){
+function inboxTradeCounterHtml(x,userId,parentStatus){
  const amount=Number(x.cash_amount)||0;
  const direction=x.cash_direction==="sender_pays"?"Original buyer pays":"Listing owner pays";
  const cash=amount>0?"$"+amount.toFixed(2)+" cash · "+direction:"No cash added";
- return `<div class="message-bubble inbox-offer chat-event ${x.proposer_id===userId?"inbox-mine":""}"><strong>↩ Trade counteroffer · ${escapeHtml(x.status)}</strong><p>${escapeHtml(x.offer_note||"No additional note")}</p><p>${escapeHtml(cash)}</p><small>${new Date(x.date).toLocaleString()}</small>${x.status==="pending"&&x.recipient_id===userId?`<p class="price-offer-actions"><button type="button" class="primary" data-inbox-trade-review="${escapeHtml(x.trade_offer_id)}">Review and respond</button></p>`:""}</div>`;
+ return `<div class="message-bubble inbox-offer chat-event ${x.proposer_id===userId?"inbox-mine":""}"><strong>↩ Trade counteroffer · ${escapeHtml(x.status)}</strong><p>${escapeHtml(x.offer_note||"No additional note")}</p><p>${escapeHtml(cash)}</p><small>${new Date(x.date).toLocaleString()}</small>${x.status==="pending"&&parentStatus==="pending"&&x.recipient_id===userId?`<p class="price-offer-actions"><button type="button" class="primary" data-inbox-trade-review="${escapeHtml(x.trade_offer_id)}">Review and respond</button></p>`:""}</div>`;
 }
 function tradeCashHtml(amount,direction,offer){
  if(!Number(amount))return '<p class="muted">No cash added</p>';
@@ -3636,22 +3638,27 @@ function filterInboxConversations(){
  const status=el.querySelector("[data-conversation-filter-status]");if(status)status.textContent=visible?visible+" conversation"+(visible===1?"":"s") :"No matching conversations. Clear filters or load earlier offers and trades.";
 }
 
+async function readInboxInitialPages(requests){
+ return Promise.all(requests.map(request=>readMarketplaceRequest(request,10000)
+  .then(result=>result&&Array.isArray(result.data)&&!result.error?result:{error:result?.error||Error("Invalid inbox response")})
+  .catch(error=>({error}))));
+}
 async function loadInbox(targetCollectorId=null){
  const el=document.getElementById("messageInbox");if(!currentUser)return;
  rememberInboxDraft();
- const requestId=++inboxLoadVersion,userId=currentUser.id;
+ const requestId=++inboxLoadVersion,userId=currentUser.id,epoch=messageAccountVersion;
  const previous=selectedInboxCollector||el.querySelector(".conversation-contact.active")?.dataset.conversationId;
  const requestedTarget=targetCollectorId||(document.getElementById("inboxPage").classList.contains("thread-open")?previous:null);
  // Preserve the interactive conversation list during background and manual refreshes.
  if(!el.querySelector(".conversation-layout"))el.textContent="Loading inbox…";
- const [mr,pr,tr,hr,cr]=await Promise.all([
+ const [mr,pr,tr,hr,cr]=await readInboxInitialPages([
  supabaseClient.from("collector_messages").select("id,sender_id,recipient_id,body,created_at,read_at,attachment_ids").order("created_at",{ascending:false}).order("id",{ascending:false}).limit(500),
  supabaseClient.from("price_offers").select("id,buyer_id,seller_id,amount,status,last_actor_id,updated_at").order("updated_at",{ascending:false}).order("id",{ascending:false}).limit(200),
  supabaseClient.from("trade_offers").select("id,listing_id,offered_listing_id,offered_listing_ids,item_snapshots,initial_terms,sender_id,recipient_id,status,offer_note,cash_amount,cash_direction,created_at").order("created_at",{ascending:false}).order("id",{ascending:false}).limit(200),
  supabaseClient.from("price_offer_history").select("id,offer_id,buyer_id,seller_id,actor_id,action,amount,created_at").order("created_at",{ascending:false}).limit(700),
  supabaseClient.from("trade_counteroffers").select("id,trade_offer_id,proposer_id,recipient_id,cash_amount,cash_direction,offer_note,status,created_at").order("created_at",{ascending:false}).limit(700)
- ]).catch(error=>Array.from({length:5},()=>({error})));
- if(requestId!==inboxLoadVersion||currentUser?.id!==userId)return;
+ ]);
+ if(requestId!==inboxLoadVersion||currentUser?.id!==userId||messageAccountVersion!==epoch)return;
  if(mr.error||pr.error||tr.error){
   const retry='<section role="alert" class="inbox-recovery" data-inbox-refresh-error><p>Conversations could not refresh. The messages shown below may be out of date. Check your connection and retry.</p><button type="button" class="secondary" data-inbox-retry>Retry inbox</button></section>';
   if(el.querySelector(".conversation-layout")){
@@ -3698,14 +3705,14 @@ async function loadInbox(targetCollectorId=null){
  for(const o of priceRows)if(!historyOffers.has(o.id))add(o.buyer_id===currentUser.id?o.seller_id:o.buyer_id,{type:"price",date:o.updated_at,action:o.status,amount:o.amount,actor_id:o.last_actor_id,offer_id:o.id,currentOffer:o});
  const tradeListingIds=[...new Set(tradeRows.flatMap(o=>[o.listing_id,o.offered_listing_id,...(o.offered_listing_ids||[])]).filter(Boolean))];
  const tradeListingResult=tradeListingIds.length?await supabaseClient.from("listings").select("id,title,description,image_urls,price").in("id",tradeListingIds):{data:[]};
- if(requestId!==inboxLoadVersion||currentUser?.id!==userId)return;
+ if(requestId!==inboxLoadVersion||currentUser?.id!==userId||messageAccountVersion!==epoch)return;
  const tradeListings=new Map((tradeListingResult.data||[]).map(l=>[l.id,l]));
  for(const o of tradeRows)add(o.sender_id===currentUser.id?o.recipient_id:o.sender_id,{type:"trade",date:o.created_at,...o});
  const tradeById=new Map(tradeRows.map(o=>[o.id,o]));
 const pendingTradeCounterByOffer=new Map();
 if(tradeById.size){
 
- if(requestId!==inboxLoadVersion||currentUser?.id!==userId)return;
+ if(requestId!==inboxLoadVersion||currentUser?.id!==userId||messageAccountVersion!==epoch)return;
 
  for(const c of allTradeCounters){
   const offer=tradeById.get(c.trade_offer_id);if(!offer||![offer.sender_id,offer.recipient_id].includes(c.proposer_id)||![offer.sender_id,offer.recipient_id].includes(c.recipient_id))continue;
@@ -3716,7 +3723,7 @@ if(tradeById.size){
  // A collector may have no recent messages yet; a profile contact should still open a real, private composer.
  if(requestedTarget&&requestedTarget!==userId&&!blockedCollectorIds.has(requestedTarget)&&!groups.has(requestedTarget)){
   const {data:recipient,error:recipientError}=await supabaseClient.from("profiles").select("id").eq("id",requestedTarget).maybeSingle();
-  if(requestId!==inboxLoadVersion||currentUser?.id!==userId)return;
+  if(requestId!==inboxLoadVersion||currentUser?.id!==userId||messageAccountVersion!==epoch)return;
   if(!recipientError&&recipient?.id===requestedTarget)groups.set(requestedTarget,[]);
  }
  async function loadOlderInboxActivity(e){
@@ -3729,7 +3736,7 @@ if(tradeById.size){
   const tradeQuery=!inboxTradeExhausted&&inboxTradeCursor
    ?supabaseClient.from("trade_offers").select("id,listing_id,offered_listing_id,offered_listing_ids,item_snapshots,initial_terms,sender_id,recipient_id,status,offer_note,cash_amount,cash_direction,created_at").or(inboxActivityBefore("created_at",inboxTradeCursor)).order("created_at",{ascending:false}).order("id",{ascending:false}).limit(200)
    :Promise.resolve({data:[],error:null});
-  const [olderPrice,olderTrade]=await Promise.all([Promise.resolve(priceQuery).catch(error=>({error})),Promise.resolve(tradeQuery).catch(error=>({error}))]);
+  const [olderPrice,olderTrade]=await readInboxInitialPages([priceQuery,tradeQuery]);
   if(requestId!==inboxLoadVersion||currentUser?.id!==userId)return;
   if(olderPrice.error||olderTrade.error){status.textContent="Could not load older offers or trades. Try again.";button.disabled=false;button.removeAttribute("aria-busy");return}
   if(!inboxPriceExhausted){const rows=olderPrice.data||[],oldest=rows.at(-1);if(oldest)inboxPriceCursor={date:oldest.updated_at,id:oldest.id};inboxPriceExhausted=rows.length<200;for(const row of rows)inboxOlderPriceOffers.set(row.id,row)}
@@ -3816,7 +3823,7 @@ if(tradeById.size){
  // A stale load can replace an expanded panel with a new collapsed element.
  const dealPanelKey=userId+":"+id;
  const wasDealOpen=dealPanelExpanded.has(dealPanelKey)||thread.querySelector('.chat-deal-panel')?.open===true;
- thread.innerHTML=`<div class="chat-person"><span class="chat-avatar">${escapeHtml((person?.username||"C")[0].toUpperCase())}</span><div><h3>@${escapeHtml(person?.username||"collector")}</h3><p class="muted">${entries.length} conversation updates</p></div></div>${entries.some(x=>(x.type==="price"&&x.currentOffer?.status==="accepted")||(x.type==="trade"&&x.status==="accepted"))?`<details class="chat-deal-panel" ${wasDealOpen?"open":""}><summary>✓ Accepted deal <span>View progress & details</span></summary><div data-deal-details>Open to view transaction progress.</div><details class="deal-guidance"><summary>Exchange tips <span>Safety & shipping</span></summary><div class="deal-guidance-body"><p>DeckPlay does not process payments, issue shipping labels, or verify delivery yet.</p><ol><li>Agree on the item, price and shipping method.</li><li>Share tracking details in messages.</li><li>Confirm completion only when your part is finished.</li></ol><p>Never share passwords or verification codes.</p></div></details></details>`:""}${inboxOlderExhausted.has(id)?`<p class="muted" role="status">Beginning of conversation</p>`:(mr.data||[]).length>=500?`<div class="conversation-history-tools"><button type="button" class="ghost" data-inbox-older="${escapeHtml(id)}">Load earlier messages</button><span class="muted" data-inbox-older-status role="status" aria-live="polite"></span></div>`:""}${inboxNegotiationPages.get(id)?.priceDone&&inboxNegotiationPages.get(id)?.tradeDone?'<p class="muted" role="status">All available negotiation history loaded.</p>':`<div class="conversation-history-tools"><button type="button" class="ghost" data-inbox-older-negotiations>${entries.some(x=>["price","trade","trade_counter"].includes(x.type))?"Load earlier offer &amp; trade updates":"Check earlier offers &amp; trades"}</button><span class="muted" data-inbox-negotiation-status role="status" aria-live="polite"></span></div>`}<div class="conversation-bubbles" role="log" tabindex="-1" aria-label="Conversation history">${!entries.length?'<p class="muted">No messages yet. Introduce yourself or ask about a collectible.</p>':entries.map((x,i)=>inboxDaySeparator(x,entries[i-1])+(x.type==="message"?`<div class="message-bubble chat-text ${x.sender_id===currentUser.id?"mine":"theirs"}"><p>${escapeHtml(x.body)}</p>${window.privateMessagePhotos?.messageHtml(x)||""}<small>${new Date(x.date).toLocaleString([], {hour:"numeric",minute:"2-digit"})}</small></div>`:x.type==="price"?`<div class="message-bubble inbox-offer chat-event ${x.actor_id===currentUser.id?"inbox-mine":""}"><strong>${x.action==="offered"?"💵 Offer made":x.action==="countered"?"↩️ Counteroffer":x.action==="accepted"?"✓ Offer accepted":x.action==="declined"?"✕ Offer declined":x.action==="withdrawn"?"↩ Offer withdrawn":"💵 Offer update"} · $${Number(x.amount).toFixed(2)}</strong><p>${x.actor_id===currentUser.id?"You":"@"+escapeHtml(person?.username||"collector")} · ${escapeHtml(x.action)}</p><small>${new Date(x.date).toLocaleString()}</small>${x.isLatest&&["pending","countered"].includes(x.currentOffer.status)?`<p class="price-offer-actions">${x.currentOffer.last_actor_id!==currentUser.id?`<button type="button" class="primary" data-inbox-price="accept" data-offer="${escapeHtml(x.offer_id)}" data-current-amount="${Number(x.currentOffer.amount).toFixed(2)}">Accept</button><button type="button" class="ghost" data-inbox-price="counter" data-offer="${escapeHtml(x.offer_id)}" data-current-amount="${Number(x.currentOffer.amount).toFixed(2)}">Counter</button><button type="button" class="ghost" data-inbox-price="decline" data-offer="${escapeHtml(x.offer_id)}">Decline</button>`:`<span class="muted">Waiting for their reply</span><button type="button" class="ghost" data-inbox-price="withdraw" data-offer="${escapeHtml(x.offer_id)}">Withdraw offer</button>`}</p>`:""}</div>`:x.type==="trade_counter"?inboxTradeCounterHtml(x,userId):inboxTradeHtml(x,tradeListings,allTradeCounters,cr.error))).join("")}</div><button type="button" class="ghost chat-jump-latest" hidden aria-label="Jump to latest conversation update">↓ Latest updates</button><form class="chat-composer" data-chat-recipient="${escapeHtml(id)}"><label class="sr-only" for="chatInput">Message</label><textarea id="chatInput" name="message" rows="1" maxlength="2000" required placeholder="Message @${escapeHtml(person?.username||"collector")}…" aria-label="Write a message"></textarea><button class="primary" type="submit" aria-label="Send message" disabled>Send ➤</button><span class="chat-length-hint" aria-live="polite" hidden></span><p class="chat-send-status" aria-live="polite"></p></form>`;
+ thread.innerHTML=`<div class="chat-person"><span class="chat-avatar">${escapeHtml((person?.username||"C")[0].toUpperCase())}</span><div><h3>@${escapeHtml(person?.username||"collector")}</h3><p class="muted">${entries.length} conversation updates</p></div></div>${entries.some(x=>(x.type==="price"&&x.currentOffer?.status==="accepted")||(x.type==="trade"&&x.status==="accepted"))?`<details class="chat-deal-panel" ${wasDealOpen?"open":""}><summary>✓ Accepted deal <span>View progress & details</span></summary><div data-deal-details>Open to view transaction progress.</div><details class="deal-guidance"><summary>Exchange tips <span>Safety & shipping</span></summary><div class="deal-guidance-body"><p>DeckPlay does not process payments, issue shipping labels, or verify delivery yet.</p><ol><li>Agree on the item, price and shipping method.</li><li>Share tracking details in messages.</li><li>Confirm completion only when your part is finished.</li></ol><p>Never share passwords or verification codes.</p></div></details></details>`:""}${inboxOlderExhausted.has(id)?`<p class="muted" role="status">Beginning of conversation</p>`:(mr.data||[]).length>=500?`<div class="conversation-history-tools"><button type="button" class="ghost" data-inbox-older="${escapeHtml(id)}">Load earlier messages</button><span class="muted" data-inbox-older-status role="status" aria-live="polite"></span></div>`:""}${inboxNegotiationPages.get(id)?.priceDone&&inboxNegotiationPages.get(id)?.tradeDone?'<p class="muted" role="status">All available negotiation history loaded.</p>':`<div class="conversation-history-tools"><button type="button" class="ghost" data-inbox-older-negotiations>${entries.some(x=>["price","trade","trade_counter"].includes(x.type))?"Load earlier offer &amp; trade updates":"Check earlier offers &amp; trades"}</button><span class="muted" data-inbox-negotiation-status role="status" aria-live="polite"></span></div>`}<div class="conversation-bubbles" role="log" tabindex="-1" aria-label="Conversation history">${!entries.length?'<p class="muted">No messages yet. Introduce yourself or ask about a collectible.</p>':entries.map((x,i)=>inboxDaySeparator(x,entries[i-1])+(x.type==="message"?`<div class="message-bubble chat-text ${x.sender_id===currentUser.id?"mine":"theirs"}"><p>${escapeHtml(x.body)}</p>${window.privateMessagePhotos?.messageHtml(x)||""}<small>${new Date(x.date).toLocaleString([], {hour:"numeric",minute:"2-digit"})}</small></div>`:x.type==="price"?`<div class="message-bubble inbox-offer chat-event ${x.actor_id===currentUser.id?"inbox-mine":""}"><strong>${x.action==="offered"?"💵 Offer made":x.action==="countered"?"↩️ Counteroffer":x.action==="accepted"?"✓ Offer accepted":x.action==="declined"?"✕ Offer declined":x.action==="withdrawn"?"↩ Offer withdrawn":"💵 Offer update"} · $${Number(x.amount).toFixed(2)}</strong><p>${x.actor_id===currentUser.id?"You":"@"+escapeHtml(person?.username||"collector")} · ${escapeHtml(x.action)}</p><small>${new Date(x.date).toLocaleString()}</small>${x.isLatest&&["pending","countered"].includes(x.currentOffer.status)?`<p class="price-offer-actions">${x.currentOffer.last_actor_id!==currentUser.id?`<button type="button" class="primary" data-inbox-price="accept" data-offer="${escapeHtml(x.offer_id)}" data-current-amount="${Number(x.currentOffer.amount).toFixed(2)}">Accept</button><button type="button" class="ghost" data-inbox-price="counter" data-offer="${escapeHtml(x.offer_id)}" data-current-amount="${Number(x.currentOffer.amount).toFixed(2)}">Counter</button><button type="button" class="ghost" data-inbox-price="decline" data-offer="${escapeHtml(x.offer_id)}">Decline</button>`:`<span class="muted">Waiting for their reply</span><button type="button" class="ghost" data-inbox-price="withdraw" data-offer="${escapeHtml(x.offer_id)}">Withdraw offer</button>`}</p>`:""}</div>`:x.type==="trade_counter"?inboxTradeCounterHtml(x,userId,tradeById.get(x.trade_offer_id)?.status):inboxTradeHtml(x,tradeListings,allTradeCounters,cr.error))).join("")}</div><button type="button" class="ghost chat-jump-latest" hidden aria-label="Jump to latest conversation update">↓ Latest updates</button><form class="chat-composer" data-chat-recipient="${escapeHtml(id)}"><label class="sr-only" for="chatInput">Message</label><textarea id="chatInput" name="message" rows="1" maxlength="2000" required placeholder="Message @${escapeHtml(person?.username||"collector")}…" aria-label="Write a message"></textarea><button class="primary" type="submit" aria-label="Send message" disabled>Send ➤</button><span class="chat-length-hint" aria-live="polite" hidden></span><p class="chat-send-status" aria-live="polite"></p></form>`;
  const blockedConversation=blockedCollectorIds.has(id);
  const composer=thread.querySelector(".chat-composer"),input=composer.querySelector("textarea"),sending=inboxSending.has(userId+":"+id);
  input.value=inboxDrafts.get(id)||"";resizeInboxComposer(input);updateInboxLengthHint(input);input.readOnly=sending;composer.querySelector("button").disabled=sending||!input.value.trim();
