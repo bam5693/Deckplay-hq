@@ -7,3 +7,17 @@ test('late delivery after account change is not reported as successful to new ac
 test('inbox pages use independent bounded waits and keep successful optional history',async()=>{const calls=[];const ctx=vm.createContext({readMarketplaceRequest:async(req,ms)=>{calls.push(ms);if(req==='hang')throw Error('timeout');return req}});vm.runInContext(part('async function readInboxInitialPages(','async function loadInbox('),ctx);const r=await vm.runInContext('readInboxInitialPages',ctx)([{data:[{id:1}]},'hang',{data:null},{data:[]}]);assert.equal(r[0].data.length,1);assert.match(r[1].error.message,/timeout/);assert.ok(r[2].error);assert.equal(r[3].data.length,0);assert.deepEqual(calls,[10000,10000,10000,10000])});
 test('inbox initial page reads and account epoch are checked before applying results',()=>{const s=part('async function loadInbox(','async function loadOlderInboxActivity(');assert.match(s,/epoch=messageAccountVersion/);assert.match(s,/await readInboxInitialPages/);assert.match(s,/messageAccountVersion!==epoch/);});
 test('account switch invalidates price offer context and clears the previous listing detail',()=>{const s=part('function syncInboxDraftUser(','function rememberInboxDraft(');assert.match(s,/priceOfferListingId=null;priceOfferPending=false;\+\+priceOfferContextVersion;\+\+priceOfferDraftVersion/);assert.match(s,/getElementById\("priceOfferForm"\)\.reset\(\)/);assert.match(s,/getElementById\("detailContent"\)\.replaceChildren\(\)/);assert.match(s,/"dockUnread"/);});
+
+test('late price offer completion cannot release the next account’s pending submission',async()=>{
+ let submit;const requests=[],button={disabled:false,textContent:''},status={textContent:''},input={value:'10.00'};
+ const form={addEventListener(name,fn){assert.equal(name,'submit');submit=fn},querySelector(){return button}};
+ const ctx=vm.createContext({currentUser:{id:'A'},messageAccountVersion:1,priceOfferListingId:'listing-A',priceOfferPending:false,priceOfferContextVersion:1,priceOfferDraftVersion:0,
+ document:{getElementById(id){return {priceOfferForm:form,priceOfferStatus:status,priceOfferAmount:input}[id]}},
+ supabaseClient:{rpc(){return new Promise(resolve=>requests.push(resolve))}},closeModal(){},toast(){},sendCollectorEmailForSource(){}});
+ vm.runInContext(part('document.getElementById("priceOfferForm").addEventListener("submit"','let priceOffersLoadVersion'),ctx);
+ const event={preventDefault(){},currentTarget:form};const first=submit(event);assert.equal(requests.length,1);
+ Object.assign(ctx,{currentUser:{id:'B'},messageAccountVersion:2,priceOfferListingId:'listing-B',priceOfferPending:false,priceOfferContextVersion:2});
+ const second=submit(event);assert.equal(requests.length,2);assert.equal(button.disabled,true);
+ requests[0]({data:'old-offer'});await first;assert.equal(ctx.priceOfferPending,true);assert.equal(button.disabled,true);
+ requests[1]({data:'new-offer'});await second;assert.equal(ctx.priceOfferPending,false);assert.equal(button.disabled,false);
+});
