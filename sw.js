@@ -9,7 +9,7 @@ self.addEventListener('fetch',event=>{
  // Only navigations receive a friendly offline page. API calls and resources
  // stay network-only; never replay a stale account-specific response.
  if(request.mode!=='navigate')return;
- event.respondWith(fetch(request).catch(()=>new Response(OFFLINE_HTML,{
+ event.respondWith(fetch(request,{cache:'no-store'}).catch(()=>new Response(OFFLINE_HTML,{
   status:503,headers:{
    'Content-Type':'text/html; charset=utf-8',
    'Cache-Control':'no-store',
