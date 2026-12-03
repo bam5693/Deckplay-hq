@@ -1222,7 +1222,7 @@ function render(){
  const feedbackButton=document.getElementById("marketSearchFeedback");
  if(feedbackButton){const visible=listingSource==="live"&&list.length>0&&!onlyMyListings&&!onlySavedListings;feedbackButton.hidden=!visible;feedbackButton.style.display=visible?"inline-flex":"none";}
  document.getElementById("count").textContent=listingSource==="error"?"Live listings unavailable.":listingSource==="loading"?"Loading live listings...":onlyMyListings?list.length+" of your active listing(s) shown.":list.length+" live listing(s) shown.";document.querySelector("#market h2").textContent=onlyMyListings?"My listings":onlySavedListings?"Saved items":"Marketplace picks";document.getElementById("myListingsReset").hidden=!(onlyMyListings||onlySavedListings);
- grid.innerHTML=list.length?list.map(item=>`<article class="card"><div class="art ${escapeHtml(item.t||"")}">${itemArtwork(item)}<span class="tag">${item.c==="Trading Cards"?"TCG":item.c==="Video Games"?"GAME":item.c==="Collectibles"?"COLLECTIBLE":"GAMING GEAR"}</span><button class="heart" type="button" aria-label="${saved.has(item.id)?"Remove from saved items":"Save item"}" aria-pressed="${saved.has(item.id)}" data-heart="${escapeHtml(item.id)}" ${window.favoriteActions?.pending(item.id)?'disabled aria-busy="true"':''}>${saved.has(item.id)?"♥":"♡"}</button></div><div class="cardbody"><div class="kind">${item.trades?"Trades accepted":"Community seller"}</div><h3>${escapeHtml(item.n)}</h3>${listingLotBadge(item.description)?`<p class="listing-lot-badge" style="margin:0 0 8px;color:#294bd2;font-size:12px;font-weight:700">${escapeHtml(listingLotBadge(item.description))}</p>`:""}<div class="seller">${item.sellerId?`<button type="button" class="seller-link" data-card-profile="${escapeHtml(item.sellerId)}">${escapeHtml(item.s)}</button>`:escapeHtml(item.s)}${item.gameLabel?` · ${escapeHtml(item.gameLabel)}`:""}${sellerRatingCache.has(item.sellerId)?`<span class="listing-seller-rating"> ★ ${sellerRatingCache.get(item.sellerId).average} (${sellerRatingCache.get(item.sellerId).count})</span>`:""}</div><div class="price-row"><span class="price">$${item.p.toFixed(2)}</span><span class="condition">${escapeHtml(item.cond)}</span></div><button class="view" type="button" data-view="${escapeHtml(item.id)}">View item</button>${onlyMyListings&&item.databaseId?`<div class="listing-manage"><button class="ghost" type="button" data-edit-listing="${escapeHtml(item.id)}">Edit details</button><button class="ghost" type="button" data-sold="${escapeHtml(item.id)}">Mark sold</button><button class="ghost danger" type="button" data-delete-listing="${escapeHtml(item.id)}">Delete</button></div>`:""}</div></article>`).join(""):`<div class="empty" role="status">${listingSource==="error"?(onlySavedListings?'Saved listings cannot be checked right now. Your saved selections are kept; retry when the marketplace is available. <button type="button" class="ghost" data-retry-marketplace>Retry live listings</button>':'Live listings could not load. No demo items are shown. <button type="button" class="ghost" data-retry-marketplace>Retry live listings</button>'):listingSource==="loading"?"Loading live listings…":hasSearchFilters?'No listings match your search and filters. <button type="button" class="ghost" data-refresh-marketplace>Refresh listings</button> <button type="button" class="ghost" data-reset-market-search>Clear search and filters</button> '+(!onlyMyListings&&!onlySavedListings?'<button type="button" class="ghost" data-wanted-from-search>Post a wanted request</button> ':'')+'<button type="button" class="ghost" data-market-search-feedback="empty">Tell us what was missing</button>':onlyMyListings?"You have no active listings yet. Use Sell an item to post your first one.":onlySavedListings?"No saved items to show yet. Save a listing with the heart button.":"No listings are available yet. <button type='button' class='ghost' data-wanted-from-search>Post a wanted request</button> <button type='button' class='ghost' data-market-search-feedback='empty'>Tell us what you hoped to find</button>"}</div>`;
+ grid.innerHTML=list.length?(listingSource==="partial"?'<div class="empty" role="status">Search and sorting cover loaded items only. More results may exist. <button type="button" class="ghost" data-more-marketplace>Load more listings</button> <button type="button" class="ghost" data-refresh-marketplace>Refresh listings</button></div>':"")+list.map(item=>`<article class="card"><div class="art ${escapeHtml(item.t||"")}">${itemArtwork(item)}<span class="tag">${item.c==="Trading Cards"?"TCG":item.c==="Video Games"?"GAME":item.c==="Collectibles"?"COLLECTIBLE":"GAMING GEAR"}</span><button class="heart" type="button" aria-label="${saved.has(item.id)?"Remove from saved items":"Save item"}" aria-pressed="${saved.has(item.id)}" data-heart="${escapeHtml(item.id)}" ${window.favoriteActions?.pending(item.id)?'disabled aria-busy="true"':''}>${saved.has(item.id)?"♥":"♡"}</button></div><div class="cardbody"><div class="kind">${item.trades?"Trades accepted":"Community seller"}</div><h3>${escapeHtml(item.n)}</h3>${listingLotBadge(item.description)?`<p class="listing-lot-badge" style="margin:0 0 8px;color:#294bd2;font-size:12px;font-weight:700">${escapeHtml(listingLotBadge(item.description))}</p>`:""}<div class="seller">${item.sellerId?`<button type="button" class="seller-link" data-card-profile="${escapeHtml(item.sellerId)}">${escapeHtml(item.s)}</button>`:escapeHtml(item.s)}${item.gameLabel?` · ${escapeHtml(item.gameLabel)}`:""}${sellerRatingCache.has(item.sellerId)?`<span class="listing-seller-rating"> ★ ${sellerRatingCache.get(item.sellerId).average} (${sellerRatingCache.get(item.sellerId).count})</span>`:""}</div><div class="price-row"><span class="price">$${item.p.toFixed(2)}</span><span class="condition">${escapeHtml(item.cond)}</span></div><button class="view" type="button" data-view="${escapeHtml(item.id)}">View item</button>${onlyMyListings&&item.databaseId?`<div class="listing-manage"><button class="ghost" type="button" data-edit-listing="${escapeHtml(item.id)}">Edit details</button><button class="ghost" type="button" data-sold="${escapeHtml(item.id)}">Mark sold</button><button class="ghost danger" type="button" data-delete-listing="${escapeHtml(item.id)}">Delete</button></div>`:""}</div></article>`).join(""):`<div class="empty" role="status">${listingSource==="error"?(onlySavedListings?'Saved listings cannot be checked right now. Your saved selections are kept; retry when the marketplace is available. <button type="button" class="ghost" data-retry-marketplace>Retry live listings</button>':'Live listings could not load. No demo items are shown. <button type="button" class="ghost" data-retry-marketplace>Retry live listings</button>'):listingSource==="loading"?"Loading live listings…":listingSource==="partial"?'No matching listings in the loaded results. More listings may exist. <button type="button" class="ghost" data-more-marketplace>Search more listings</button> <button type="button" class="ghost" data-refresh-marketplace>Refresh listings</button>':hasSearchFilters?'No listings match your search and filters. <button type="button" class="ghost" data-refresh-marketplace>Refresh listings</button> <button type="button" class="ghost" data-reset-market-search>Clear search and filters</button> '+(!onlyMyListings&&!onlySavedListings?'<button type="button" class="ghost" data-wanted-from-search>Post a wanted request</button> ':'')+'<button type="button" class="ghost" data-market-search-feedback="empty">Tell us what was missing</button>':onlyMyListings?"You have no active listings yet. Use Sell an item to post your first one.":onlySavedListings?"No saved items to show yet. Save a listing with the heart button.":"No listings are available yet. <button type='button' class='ghost' data-wanted-from-search>Post a wanted request</button> <button type='button' class='ghost' data-market-search-feedback='empty'>Tell us what you hoped to find</button>"}</div>`;
 }
 let listingsLoadVersion=0;
 function readableListingDescription(value){return marketplaceCurrentSearchDescription(value).replace(/\r\n/g,"\n").replace(/(^|\n)\[Complete Deck\](?=\n|$)/g,"$1Complete deck").replace(/(^|\n)\[Listing contents\]\n/g,"$1Included items\n").replace(/\n\[End listing contents\](?=\n|$)/g,"").replace(/(^|\n)\[Listing classification\]\n/g,"$1Item details\n").replace(/\n\[End classification\](?=\n|$)/g,"")}
@@ -1243,42 +1243,68 @@ async function readMarketplaceRequest(request,timeoutMs){
  try{return await Promise.race([operation,timeout])}
  finally{clearTimeout(deadline)}
 }
-async function loadListings(){
+const MARKET_PAGE_SIZE=200,MARKET_MAX_PAGES=11,MARKET_BATCH_ROWS=2000,MARKET_LOAD_BUDGET_MS=25000;
+let marketplaceCatalogState=null;
+function marketplaceCatalogCursor(row){
+ if(!row||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(row.created_at||"")||!Number.isFinite(Date.parse(row.created_at))||!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(row.id))throw Error("Marketplace cursor is invalid.");
+ return "created_at.lt."+row.created_at+",and(created_at.eq."+row.created_at+",id.lt."+row.id+")";
+}
+function validMarketplaceRow(row){
+ return !!(row&&typeof row.id==="string"&&row.id.trim()&&typeof row.seller_id==="string"&&row.seller_id.trim()&&typeof row.title==="string"&&row.title.trim()&&typeof row.category==="string"&&row.category.trim()&&row.price!==null&&row.price!==undefined&&Number.isFinite(Number(row.price))&&Number(row.price)>=0);
+}
+async function loadListings(append=false){
+ const owner=currentUser?.id,epoch=listingAccountVersion;
+ if(append===true&&(!marketplaceCatalogState||marketplaceCatalogState.owner!==owner||marketplaceCatalogState.epoch!==epoch||marketplaceCatalogState.complete||marketplaceCatalogState.busy))return;
  const requestId=++listingsLoadVersion;
- listingSource="loading";items=[];render();
+ if(append!==true)marketplaceCatalogState={owner,epoch,rows:new Map(),profiles:new Map(),cursor:null,complete:false,busy:false};
+ const state=marketplaceCatalogState;
+ const current=()=>requestId===listingsLoadVersion&&currentUser?.id===owner&&listingAccountVersion===epoch&&marketplaceCatalogState===state;
+ const deadline=Date.now()+MARKET_LOAD_BUDGET_MS,rows=state.rows,initialCount=rows.size;
+ let complete=false,cursor=state.cursor;
+ state.busy=true;
+ if(append!==true){listingSource="loading";items=[];render()}
  try{
-  const request=supabaseClient.from("listings").select("id,title,description,category,tcg_game,collectible_subcategory,price,condition,accepts_trades,accepts_price_offers,image_urls,created_at,seller_id")
-   .eq("status","active").order("created_at",{ascending:false});
-  const {data,error}=await readMarketplaceRequest(request,12000);
-  if(requestId!==listingsLoadVersion)return;
-  if(error)throw error;
-  // A partial or malformed catalog cannot be presented as genuinely empty.
-  // In particular, an absent seller ID could bypass the buyer's blocked-seller filter.
-  if(!Array.isArray(data)||!data.every(row=>row&&typeof row.id==="string"&&row.id.trim()&&typeof row.seller_id==="string"&&row.seller_id.trim()&&typeof row.title==="string"&&row.title.trim()&&typeof row.category==="string"&&row.category.trim()&&row.price!==null&&row.price!==undefined&&Number.isFinite(Number(row.price))&&Number(row.price)>=0))throw Error("Marketplace listings response was incomplete.");
-  const visibleData=data.filter(row=>!blockedCollectorIds.has(row.seller_id));
-  // Show items immediately: a slow/missing public profile must never hide a
-  // valid listing or prevent a collector from opening a trade.
-  items=visibleData.map(row=>marketplaceItemFromRow(row,null));
-  listingSource="live";render();
-  if(!visibleData.length)return;
-  const sellerIds=[...new Set(visibleData.map(row=>row.seller_id).filter(Boolean))];
-  if(!sellerIds.length)return;
-  try{
-   const profileRequest=supabaseClient.from("profiles").select("id,username,display_name").in("id",sellerIds);
-   const {data:publicProfiles,error:profilesError}=await readMarketplaceRequest(profileRequest,5000);
-   if(requestId!==listingsLoadVersion)return;
-   if(profilesError){console.warn("Seller display names are unavailable",profilesError);return}
-   const sellersById=new Map((publicProfiles||[]).map(profile=>[profile.id,profile]));
-   items=visibleData.map(row=>marketplaceItemFromRow(row,sellersById.get(row.seller_id)));
-   render();
-  }catch(profileError){
-   if(requestId===listingsLoadVersion)console.warn("Seller names temporarily unavailable",profileError);
+  for(let page=0;page<MARKET_MAX_PAGES;page++){
+   if(!current())return;
+   const timeLeft=deadline-Date.now();
+   if(timeLeft<=0)break;
+   let request=supabaseClient.from("listings").select("id,title,description,category,tcg_game,collectible_subcategory,price,condition,accepts_trades,accepts_price_offers,image_urls,created_at,seller_id")
+    .eq("status","active").order("created_at",{ascending:false}).order("id",{ascending:false}).limit(MARKET_PAGE_SIZE);
+   if(cursor)request=request.or(cursor);
+   const {data,error}=await readMarketplaceRequest(request,Math.min(timeLeft,12000));
+   if(!current())return;
+   if(error)throw error;
+   if(!Array.isArray(data)||!data.every(validMarketplaceRow))throw Error("Marketplace listings response was incomplete.");
+   if(!data.length){complete=true;break}
+   const next=marketplaceCatalogCursor(data[data.length-1]);
+   if(next===cursor||data.some(row=>rows.has(row.id))||new Set(data.map(row=>row.id)).size!==data.length)throw Error("Marketplace page repeated a cursor or listing.");
+   // Never truncate a fetched page before advancing its cursor.
+   for(const row of data)rows.set(row.id,row);
+   cursor=next;state.cursor=cursor;
+   if(rows.size-initialCount>=MARKET_BATCH_ROWS)break;
+   // A short nonempty page may be a lower server row cap: only an empty page proves exhaustion.
   }
- }catch(error){
-  if(requestId!==listingsLoadVersion)return;
-  console.warn("Live marketplace listings unavailable",error);
-  items=[];listingSource="error";render();
+ }catch(error){if(!current())return;console.warn("Live marketplace page unavailable",error)}
+ if(!current())return;
+ const visibleData=[...rows.values()].filter(row=>!blockedCollectorIds.has(row.seller_id));
+ state.complete=complete;
+ items=visibleData.map(row=>marketplaceItemFromRow(row,state.profiles.get(row.seller_id)));
+ listingSource=complete?"live":rows.size?"partial":"error";render();
+ if(!visibleData.length){state.busy=false;render();return}
+ // Profile enrichment stays optional. Small chunks avoid oversized PostgREST URLs.
+ const sellersById=state.profiles,sellerIds=[...new Set(visibleData.map(row=>row.seller_id))].filter(id=>!sellersById.has(id));
+ for(let offset=0;offset<sellerIds.length;offset+=100){
+  if(!current()||Date.now()>=deadline)break;
+  try{
+   const {data,error}=await readMarketplaceRequest(supabaseClient.from("profiles").select("id,username,display_name").in("id",sellerIds.slice(offset,offset+100)),Math.min(5000,Math.max(1,deadline-Date.now())));
+   if(!current())return;
+   if(error||!Array.isArray(data))continue;
+   for(const profile of data)if(profile?.id)sellersById.set(profile.id,profile);
+  }catch(error){if(!current())return;console.warn("Seller names temporarily unavailable",error)}
  }
+ if(!current())return;
+ items=visibleData.filter(row=>!blockedCollectorIds.has(row.seller_id)).map(row=>marketplaceItemFromRow(row,sellersById.get(row.seller_id)));
+ state.busy=false;render();
 }
 function updateAccountUI(){
  const button=document.getElementById("accountButton"),label=document.getElementById("accountLabel"),avatar=document.getElementById("headerAvatar");
@@ -1858,7 +1884,7 @@ document.getElementById("consoleItemType").addEventListener("change",()=>{
  }
 });
 document.getElementById("search").addEventListener("input",event=>{rememberInboxDraft();query=event.target.value;if(["deckplay-home","inbox-focus","profile-focus"].some(name=>document.body.classList.contains(name)))showMainMarketplace();render()});
-grid.addEventListener("click",async event=>{const retry=event.target.closest("[data-retry-marketplace]");if(retry){retry.disabled=true;const ok=await loadBlockedCollectors();if(ok)await loadListings();else{items=[];listingSource="error";render()}return}const refresh=event.target.closest("[data-refresh-marketplace]");if(refresh){refresh.disabled=true;const ok=await loadBlockedCollectors();if(ok)await Promise.all([loadSavedListings(),loadListings()]);else{items=[];listingSource="error";render()}return}const profile=event.target.closest("[data-card-profile]");if(profile){await showPublicProfile(profile.dataset.cardProfile);return}const manage=event.target.closest("[data-sold],[data-delete-listing]");
+grid.addEventListener("click",async event=>{const more=event.target.closest("[data-more-marketplace]");if(more){if(more.disabled||marketplaceCatalogState?.busy)return;const owner=currentUser?.id,epoch=listingAccountVersion;more.disabled=true;more.textContent="Loading more…";const ready=await loadBlockedCollectors();if(currentUser?.id!==owner||listingAccountVersion!==epoch)return;if(ready)await loadListings(true);else{++listingsLoadVersion;items=[];marketplaceCatalogState=null;listingSource="error";render()}return}const retry=event.target.closest("[data-retry-marketplace]");if(retry){retry.disabled=true;const ok=await loadBlockedCollectors();if(ok)await loadListings();else{items=[];listingSource="error";render()}return}const refresh=event.target.closest("[data-refresh-marketplace]");if(refresh){refresh.disabled=true;const ok=await loadBlockedCollectors();if(ok)await Promise.all([loadSavedListings(),loadListings()]);else{items=[];listingSource="error";render()}return}const profile=event.target.closest("[data-card-profile]");if(profile){await showPublicProfile(profile.dataset.cardProfile);return}const manage=event.target.closest("[data-sold],[data-delete-listing]");
 if(manage){
  if(!currentUser||manage.disabled)return;
  const id=manage.dataset.sold||manage.dataset.deleteListing;
@@ -3434,7 +3460,7 @@ function syncInboxDraftUser(){
   ++messageAccountVersion;
   resetWantedForAccount(id,messageAccountVersion);
   resetWantedPublisher();closeModal("wantedModal");
-  ++listingAccountVersion;listingPublishRetry.clear();document.getElementById("checkListingSubmission").disabled=false;document.getElementById("checkListingSubmission").hidden=true;document.getElementById("listingForm").classList.remove("busy");document.getElementById("publishButton").disabled=false;document.getElementById("publishButton").textContent="Post listing";++cloudDraftRequestVersion;cloudDraftBusy=false;cloudDraftControls(false);document.getElementById("listingCloudDraftStatus").textContent="";document.getElementById("listingForm").reset();document.getElementById("listingType").dispatchEvent(new Event("change"));listingSelectedPhotos=[];renderListingPhotos();syncCategoryFields();syncGradedCondition();document.getElementById("deckFields").hidden=true;document.getElementById("listingStatus").textContent="";closeModal("sellModal");
+  ++listingAccountVersion;++listingsLoadVersion;marketplaceCatalogState=null;items=[];listingSource="loading";listingPublishRetry.clear();document.getElementById("checkListingSubmission").disabled=false;document.getElementById("checkListingSubmission").hidden=true;document.getElementById("listingForm").classList.remove("busy");document.getElementById("publishButton").disabled=false;document.getElementById("publishButton").textContent="Post listing";++cloudDraftRequestVersion;cloudDraftBusy=false;cloudDraftControls(false);document.getElementById("listingCloudDraftStatus").textContent="";document.getElementById("listingForm").reset();document.getElementById("listingType").dispatchEvent(new Event("change"));listingSelectedPhotos=[];renderListingPhotos();syncCategoryFields();syncGradedCondition();document.getElementById("deckFields").hidden=true;document.getElementById("listingStatus").textContent="";closeModal("sellModal");
   profileInventoryFilter={search:"",status:"all",category:"all"};window.listingEditor?.reset?.();window.sellerOverview?.reset?.();window.privateMessagePhotos?.reset?.();inboxDrafts.clear();messageSendAttempts.clear();inboxMessageInflight.clear();tradeSendAttempts.clear();inboxOlderMessages.clear();inboxOlderExhausted.clear();inboxNegotiationPages.clear();inboxConversationCursor=null;inboxConversationExhausted=false;inboxOlderPriceOffers.clear();inboxOlderTradeOffers.clear();inboxPriceCursor=null;inboxTradeCursor=null;inboxPriceExhausted=false;inboxTradeExhausted=false;inboxConversationFilter={search:"",unread:false,negotiations:false};inboxDraftUser=id;if(id)restoreInboxDrafts(id);++tradePickerVersion;tradeTargetId=null;tradeRecipientId=null;document.getElementById("tradeComposeForm").reset();document.getElementById("tradeCashAmount").disabled=true;document.getElementById("tradeOfferStatus").textContent="";closeModal("tradeComposeModal");tradeBundleSelection=[];document.getElementById("tradeBundleItems").replaceChildren();document.getElementById("tradeBundleCount").textContent="";
   ++blockedCollectorsLoadVersion;blockedCollectorIds.clear();document.getElementById("blockedUsersList").replaceChildren();document.getElementById("settingsBlockCount").textContent="";
   ++reportDialogVersion;reportTargetUser=null;reportTargetListing=null;reportTargetBlocked=false;document.getElementById("reportForm").reset();document.getElementById("reportStatus").textContent="";document.querySelector('#reportForm button[type="submit"]').disabled=false;closeModal("reportModal");
